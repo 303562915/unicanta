@@ -1,0 +1,188 @@
+name: 🏗️ Push Build
+
+# Push build: tests, debug APK and (when the signing secret is configured)
+# the release APK. All compilation happens here in GitHub Actions — local
+# builds are not supported, so this is the only place a build is produced.
+#
+# Tests, debug and release run as three parallel jobs after the test job, so
+# the runners compile concurrently instead of serially; the Gradle build cache
+# (org.gradle.caching) lets the two APK jobs reuse the compilation done here.
+
+on:
+  # Master builds are required after merge. Feature branches use PR Check so
+  # they do not run both this and Fork CI before opening a PR.
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+concurrency:
+  # push 之间照旧互相取消（新推送取代旧构建，省得排队）。
+  #
+  # 手动 dispatch 单独一组，否则它会被后续 push 顶掉：master 上有人每 1–2 分钟推一次时，
+  # 「补一次完整构建拿 app-debug」永远补不上——2026-11-24 连试两次都是 28 秒被取消。
+  # 分组带上 github.event_name 就够了：push 与 workflow_dispatch 从此不在同一组。
+  group: push-build-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
+env:
+  JAVA_VERSION: "21"
+
+jobs:
+  tests:
+    name: 🧪 Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: ⬇️ Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: ⚙️ Setup Java
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: "temurin"
+
+      - name: ⚙️ Setup Gradle
+        uses: gradle/actions/setup-gradle@34200a0beec884c862797c4cb3a7f0a9a0ce5c28 # v6
+        with:
+          cache-provider: enhanced
+
+      - name: 🔧 Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: 🧪 Run the test suite
+        run: ./gradlew :composeApp:desktopTest :packages:desktopTest --stacktrace --no-daemon
+
+      - name: 📤 Upload test reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: test-reports
+          path: |
+            **/build/reports/tests/**
+            **/build/test-results/**
+          retention-days: 7
+
+  apkDebug:
+    name: 🤖 Debug APK
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: ⬇️ Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: ⚙️ Setup Java
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: "temurin"
+
+      - name: ⚙️ Setup Gradle
+        uses: gradle/actions/setup-gradle@34200a0beec884c862797c4cb3a7f0a9a0ce5c28 # v6
+        with:
+          cache-provider: enhanced
+
+      - name: 🔧 Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: 🏗️ Assemble debug
+        run: ./gradlew :androidApp:assembleDebug --stacktrace --no-daemon
+
+      - name: 📝 Checksums and package name
+        run: |
+          cd androidApp/build/outputs/apk/debug
+          sha256sum *.apk | tee SHA256SUMS.txt
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)
+          "$AAPT2" dump badging *.apk | head -1
+
+      - name: 📦 Upload debug APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: app-debug
+          path: androidApp/build/outputs/apk/debug/
+          retention-days: 14
+
+  apkRelease:
+    name: 📦 Release APK
+    # Only when the signing secret is configured. The check happens inside the
+    # job (steps skip themselves), so the workflow itself stays valid without it.
+    #
+    # Master already gets a signed APK from 🧪 Development APK on every push, so building one here
+    # too compiled the same release twice per push. A manual dispatch still wants it.
+    if: github.ref != 'refs/heads/master' || github.event_name == 'workflow_dispatch'
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: ⬇️ Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: ⚙️ Setup Java
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: "temurin"
+
+      - name: ⚙️ Setup Gradle
+        uses: gradle/actions/setup-gradle@34200a0beec884c862797c4cb3a7f0a9a0ce5c28 # v6
+        with:
+          cache-provider: enhanced
+
+      - name: 🔍 Check whether the keystore secret is configured
+        id: keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.CANTA_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "configured=true" >> $GITHUB_OUTPUT
+          else
+            echo "configured=false" >> $GITHUB_OUTPUT
+            echo "::notice::CANTA_KEYSTORE_BASE64 is not set; the release APK steps are skipped"
+          fi
+
+      - name: 🔐 Write the keystore (stable, so builds upgrade each other)
+        if: steps.keystore.outputs.configured == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.CANTA_KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$GITHUB_WORKSPACE/release.jks"
+
+      - name: 📝 Write key.properties
+        if: steps.keystore.outputs.configured == 'true'
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          {
+            echo "storeFile=$GITHUB_WORKSPACE/release.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > "$GITHUB_WORKSPACE/key.properties"
+
+      - name: 🔧 Make gradlew executable
+        if: steps.keystore.outputs.configured == 'true'
+        run: chmod +x gradlew
+
+      - name: 🏗️ Assemble release (R8 + resource shrinking)
+        if: steps.keystore.outputs.configured == 'true'
+        run: ./gradlew :androidApp:assembleRelease --stacktrace --no-daemon
+
+      - name: 📝 Checksums, sizes and the package name the APK really has
+        if: steps.keystore.outputs.configured == 'true'
+        run: |
+          cd androidApp/build/outputs/apk/release
+          sha256sum *.apk | tee SHA256SUMS.txt
+          ls -l --block-size=K *.apk
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)
+          "$AAPT2" dump badging *.apk | head -1
+
+      - name: 📦 Upload release APK
+        if: steps.keystore.outputs.configured == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: app-release
+          path: androidApp/build/outputs/apk/release/
+          retention-days: 14

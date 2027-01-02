@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "useDefineForClassFields": true,
+    "module": "ESNext",
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "types": ["vite/client"],
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "jsx": "preserve",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "ignoreDeprecations": "6.0",
+    "paths": { "@/*": ["./src/*"] }
+  },
+  "include": ["src/main.ts", "src/App.vue", "src/api/**/*.ts", "src/stores/**/*.ts", "src/routers/**/*.ts", "src/layouts/**/*.vue", "src/views/admin/**/*.vue", "src/views/login/**/*.vue", "src/styles/**/*.scss"]
+}

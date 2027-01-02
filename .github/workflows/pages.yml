@@ -1,0 +1,529 @@
+name: 🌐 Deploy download page
+
+# 公开仓库后，Release 资产本身就能被任何人直接下载，
+# 所以这里只负责把 site/ 的静态页面发布到 GitHub Pages。
+#
+# 发布方式：把生成好的 _site 推到 gh-pages 分支，由 GitHub 做分支部署。
+# 不用 deploy-pages@v4：那条链路要 pages: write + github-pages environment，
+# 在这个仓库上会卡在 deploy 阶段；分支部署只依赖 contents: write，最稳。
+#
+# 站点地址：https://303562915.github.io/unicanta/
+
+on:
+  release:
+    types: [published]
+  push:
+    branches: [master]
+    paths:
+      - "site/**"
+      - ".github/workflows/pages.yml"
+  workflow_run:
+    workflows: ["🧪 Development APK"]
+    types: [completed]
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "要展示的 tag（留空 = 最新 release）"
+        required: false
+        type: string
+      announce:
+        description: "部署后是否发钉钉/群公告（手工补发才打开；自动流程不传这个）"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  REPO: 303562915/unicanta
+
+jobs:
+  publish:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # 通知（钉钉 + 群公告）要用的那几样，只在真的部署了一版时才有值：见「📣 What to announce」。
+    # 完整 URL 一律不进 output —— 仓库名里有 `canta`，GitHub 会把含该子串的 output 当 secret 丢掉。
+    outputs:
+      notify_kind: ${{ steps.notice.outputs.kind }}
+      notify_version: ${{ steps.notice.outputs.version }}
+      notify_build: ${{ steps.notice.outputs.build }}
+      notify_commit: ${{ steps.notice.outputs.commit }}
+      notify_tag: ${{ steps.notice.outputs.tag }}
+      notify_apk_file: ${{ steps.notice.outputs.apk_file }}
+    steps:
+      - name: Check development publication
+        id: development_publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" != workflow_run ]; then
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+          else
+            jobs=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs" \
+              --jq '.jobs[] | select(.name == "Build and publish signed development APK") | .steps[] | select(.name == "Publish rolling prerelease" and .conclusion == "success") | .name')
+            if [ "$jobs" = 'Publish rolling prerelease' ]; then
+              echo "proceed=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "proceed=false" >> "$GITHUB_OUTPUT"
+              echo "Development publication was skipped."
+            fi
+          fi
+
+      - name: ⬇️ Checkout
+        if: steps.development_publication.outputs.proceed == 'true'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: 🏷️ Resolve release
+        if: steps.development_publication.outputs.proceed == 'true'
+        id: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ github.event.inputs.tag || github.event.release.tag_name }}"
+          if [ "$TAG" = "dev" ]; then
+            TAG=""
+          fi
+
+          if [ -z "$TAG" ]; then
+            TAG=$(gh release view --repo "$REPO" --json tagName --jq '.tagName' 2>/dev/null || echo "")
+          fi
+
+          if [ -z "$TAG" ]; then
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::仓库还没有 published release，本次只发布页面骨架"
+            exit 0
+          fi
+
+          gh release view "$TAG" --repo "$REPO" \
+            --json tagName,publishedAt,body,assets > release.json
+
+          echo "found=true" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "解析到 $TAG"
+          cat release.json
+
+      - name: Resolve development release
+        if: steps.development_publication.outputs.proceed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --paginate --slurp "repos/$REPO/releases?per_page=100" > releases.json
+          python3 - <<'PY'
+          import json, pathlib
+          releases = json.loads(pathlib.Path('releases.json').read_text(encoding='utf-8'))
+          matches = [release for page in releases for release in page if release['tag_name'] == 'dev' and not release['draft']]
+          if len(matches) > 1:
+              raise SystemExit('Multiple dev releases found')
+          pathlib.Path('development-release.json').write_text(json.dumps(matches[0] if matches else None), encoding='utf-8')
+          PY
+
+      - name: 🧬 Assemble site
+        if: steps.development_publication.outputs.proceed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ env.REPO }}
+        run: |
+          set -euo pipefail
+          mkdir -p _site
+          cp -r site/. _site/
+          : > _site/.nojekyll
+
+          if [ "${{ steps.release.outputs.found }}" = "true" ]; then
+            TAG=$(python3 -c "import json;print(json.load(open('release.json'))['tagName'])")
+            export TAG
+            VERSION_CODE=$(gh api "repos/$REPO/contents/gradle.properties" -f "ref=$TAG" --method GET --jq .content | base64 -d | grep '^version_code=' | cut -d'=' -f2)
+            export VERSION_CODE
+
+            # 校验和文件是可选的，取不到就留空
+            if gh release download "$TAG" --repo "$REPO" \
+                 --pattern 'SHA256SUMS.txt' --dir . --clobber; then
+              echo "已取得 SHA256SUMS.txt"
+            fi
+
+            python3 - <<'PY'
+          import json, os, pathlib
+
+          import re
+          import urllib.request
+
+          BOILER = ('- 下载页：', '- 包名：', '下载页：', '包名：', '校验和')
+
+          def clean_notes(text):
+              """发布脚本写的样板行不带信息量，日志里只保留真正的更新内容。"""
+              keep = []
+              for line in (text or '').splitlines():
+                  s = line.strip()
+                  if (not s or s.startswith(BOILER) or re.fullmatch(r'Canta \d+(\.\d+)*', s)
+                          or re.match(r'(?:-\s+)?chore\(db-backup\):', s)):
+                      continue
+                  keep.append(line.rstrip())
+              return '\n'.join(keep).strip()
+
+          repo = os.environ["REPO"]
+          rel = json.loads(pathlib.Path("release.json").read_text(encoding="utf-8"))
+          tag = rel["tagName"]
+          version = tag[1:] if tag.startswith("v") else tag
+
+          assets = [a for a in rel.get("assets", []) if a["name"].lower().endswith(".apk")]
+          if not assets:
+              raise SystemExit("release 中没有 APK 资产")
+
+          apk = assets[0]
+          sums = next((a for a in rel.get("assets", []) if a["name"] == "SHA256SUMS.txt"), None)
+
+          digest = ""
+          sums_path = pathlib.Path("SHA256SUMS.txt")
+          if sums and sums_path.exists():
+              for line in sums_path.read_text(encoding="utf-8", errors="ignore").splitlines():
+                  parts = line.split()
+                  if len(parts) >= 2 and parts[-1].lstrip("*") == apk["name"]:
+                      digest = parts[0]
+                      break
+
+          base = f"https://github.com/{repo}/releases/download/{tag}"
+          # 稳定版也镜像到图床（见 release.yml 的「Mirror stable APK to the image bed」）。
+          # 镜像可能没传成功，所以这里真去读一次：拿到 `PK` 头才算数，否则留空让客户端走 GitHub 那条。
+          BED_APK_STABLE = f"https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apk/stable-{version}.apk"
+
+          def bed_apk(url):
+              try:
+                  req = urllib.request.Request(url, headers={"User-Agent": "Canta-CI", "Range": "bytes=0-1"})
+                  with urllib.request.urlopen(req, timeout=30) as resp:
+                      head = resp.read(2)
+                      ok = resp.status in (200, 206) and head == b"PK"
+                      print(f"image bed probe {url} -> status={resp.status} head={head!r} ok={ok}")
+                      return ok
+              except Exception as e:
+                  print(f"image bed probe failed: {url} -> {e}")
+                  return False
+
+          bed_apk_file = BED_APK_STABLE if bed_apk(BED_APK_STABLE) else None
+
+          entry = {
+              "version_name": version,
+              "version_code": int(os.environ.get("VERSION_CODE") or 0),
+              "tag": tag,
+              "published_at": rel.get("publishedAt"),
+              "file": f"{base}/{apk['name']}",
+              "file_name": apk["name"],
+              "size": apk.get("size", 0),
+              "sha256": digest,
+              "checksum_file": f"{base}/{sums['name']}" if sums else None,
+              # 国内线路：图床镜像（探测过才写），客户端下载时排在最前面。
+              "file_bed": bed_apk_file,
+              "notes": clean_notes(rel.get("body")),
+          }
+
+          # 近几个稳定版一起输出，页面可逐版本展开看日志。
+          pages = json.loads(pathlib.Path("releases.json").read_text(encoding="utf-8"))
+          releases_all = [r for page in pages for r in page]
+          stable = [r for r in releases_all
+                    if not r["draft"] and not r["prerelease"] and r["tag_name"].startswith("v")
+                    and any(a["name"].lower().endswith(".apk") for a in r["assets"])]
+          stable.sort(key=lambda r: r.get("published_at") or "", reverse=True)
+
+          history = []
+          for r in stable[:6]:
+              r_tag = r["tag_name"]
+              r_apk = next(a for a in r["assets"] if a["name"].lower().endswith(".apk"))
+              r_sums = next((a for a in r["assets"] if a["name"] == "SHA256SUMS.txt"), None)
+              history.append({
+                  "version_name": r_tag[1:] if r_tag.startswith("v") else r_tag,
+                  "version_code": entry["version_code"] if r_tag == tag else 0,
+                  "tag": r_tag,
+                  "published_at": r.get("published_at"),
+                  "file": r_apk["browser_download_url"],
+                  "file_name": r_apk["name"],
+                  "size": r_apk.get("size", 0),
+                  "sha256": entry["sha256"] if r_tag == tag else "",
+                  "checksum_file": r_sums["browser_download_url"] if r_sums else None,
+                  "notes": clean_notes(r.get("body")),
+              })
+
+          data = dict(entry)
+          data["history"] = history
+          pathlib.Path("_site/latest.json").write_text(
+              json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+          )
+          print(json.dumps(data, ensure_ascii=False, indent=2))
+          PY
+          else
+            cat > _site/latest.json <<'JSON'
+          {
+            "version_name": null,
+            "version_code": 0,
+            "tag": null,
+            "published_at": null,
+            "file": null,
+            "file_name": null,
+            "size": 0,
+            "sha256": "",
+            "checksum_file": null,
+            "file_bed": null,
+            "notes": "",
+            "history": []
+          }
+          JSON
+          fi
+
+          python3 - <<'PY'
+          import json, os, pathlib, re, subprocess
+          import urllib.request
+
+          rel = json.loads(pathlib.Path('development-release.json').read_text(encoding='utf-8'))
+          # 图床上那份开发版 APK：development-release 每次以 `latest-<构建号>.apk` 上传新对象
+          # （每版一个新 URL，不会被旧对象/缓存顶掉），页面被镜像到图床后下载按钮走这一条。
+          BED_APK_TEMPLATE = 'https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apk/latest-{build}.apk'
+
+          def bed_apk(url):
+              """图床上那份对象真的读得到才算数：拿不到 `PK` 头就当没镜像，客户端走 GitHub。"""
+              try:
+                  req = urllib.request.Request(url, headers={'User-Agent': 'Canta-CI', 'Range': 'bytes=0-1'})
+                  with urllib.request.urlopen(req, timeout=30) as resp:
+                      head = resp.read(2)
+                      ok = resp.status in (200, 206) and head == b'PK'
+                      print(f'image bed probe {url} -> status={resp.status} head={head!r} ok={ok}')
+                      return ok
+              except Exception as e:
+                  print(f'image bed probe failed: {url} -> {e}')
+                  return False
+          if rel is None or (rel.get('body') or '').strip() == 'Preparing the first development build.':
+              data = {'version_name': None, 'version_code': 0, 'build_number': None, 'tag': None,
+                      'published_at': None, 'file': None, 'file_name': None, 'size': 0,
+                      'sha256': '', 'checksum_file': None, 'file_bed': None, 'notes': '', 'history': []}
+          else:
+              body = rel.get('body') or ''
+              def field(name, pattern):
+                  matches = re.findall(rf'(?m)^{re.escape(name)}: ({pattern})\s*$', body)
+                  if len(matches) != 1:
+                      raise SystemExit(f'Invalid development release {name}')
+                  return matches[0]
+              version = field('version', r'[^\s]+')
+              build = int(field('development-build', r'[1-9][0-9]*'))
+              commit = field('Commit', r'[0-9a-fA-F]{40}')
+              name = f'androidApp-release-{build}.apk'
+              sums_name = f'SHA256SUMS-{build}.txt'
+              assets = rel.get('assets', [])
+              apks = [asset for asset in assets if asset['name'] == name]
+              sums = [asset for asset in assets if asset['name'] == sums_name]
+              if len(apks) != 1 or len(sums) != 1:
+                  raise SystemExit('Development release must contain exactly one matching APK and checksum')
+              subprocess.run(['gh', 'release', 'download', 'dev', '--repo', os.environ['REPO'],
+                              '--pattern', sums_name, '--dir', '.', '--clobber'], check=True)
+              lines = pathlib.Path(sums_name).read_text(encoding='utf-8').splitlines()
+              digests = [parts[0] for line in lines if len(parts := line.split()) == 2
+                         and parts[1].lstrip('*') == name and re.fullmatch(r'[0-9a-fA-F]{64}', parts[0])]
+              if len(digests) != 1:
+                  raise SystemExit('Invalid development APK checksum')
+              props = subprocess.check_output(['gh', 'api', f"repos/{os.environ['REPO']}/contents/gradle.properties?ref={commit}",
+                                               '--jq', '.content'], text=True)
+              import base64
+              codes = re.findall(r'(?m)^version_code=([0-9]+)\s*$', base64.b64decode(props).decode('utf-8'))
+              if len(codes) != 1:
+                  raise SystemExit('Invalid development version_code')
+              apk, checksum = apks[0], sums[0]
+              # 滚动 dev release 只创建一次，release 级 published_at 停在首发时刻；
+              # 页面"更新于"要用当前 build APK 资产的上传时间。
+              dev_notes = '\n'.join(ln for ln in body.splitlines()
+                                    if ln.strip() and not ln.strip().startswith('Signed with'))
+              dev_notes += f"\n提交：https://github.com/{os.environ['REPO']}/commit/{commit}"
+              # 国内线路：图床镜像（探测过才写），客户端下载时排在最前面。
+              dev_bed = BED_APK_TEMPLATE.format(build=build)
+              entry = {'version_name': version, 'version_code': int(codes[0]), 'build_number': build,
+                       'tag': 'dev',
+                       'published_at': apk.get('created_at') or apk.get('updated_at') or rel.get('published_at'),
+                       'file': apk['browser_download_url'], 'file_name': name, 'size': apk.get('size', 0),
+                       'sha256': digests[0], 'checksum_file': checksum['browser_download_url'],
+                       'file_bed': dev_bed if bed_apk(dev_bed) else None,
+                       'notes': dev_notes}
+              # 滚动 release 里每个 build 都是一个资产，历史列表取最近 8 个。
+              hist = []
+              apk_assets = [a for a in assets if re.fullmatch(r'androidApp-release-[0-9]+\.apk', a['name'])]
+              apk_assets.sort(key=lambda a: a.get('created_at') or '', reverse=True)
+              for a in apk_assets[:8]:
+                  b = int(re.fullmatch(r'androidApp-release-([0-9]+)\.apk', a['name']).group(1))
+                  sums_b = next((s for s in assets if s['name'] == f'SHA256SUMS-{b}.txt'), None)
+                  hist.append({'version_name': version, 'version_code': int(codes[0]), 'build_number': b,
+                               'tag': 'dev', 'published_at': a.get('created_at'),
+                               'file': a['browser_download_url'], 'file_name': a['name'],
+                               'size': a.get('size', 0), 'sha256': digests[0] if b == build else '',
+                               'checksum_file': sums_b['browser_download_url'] if sums_b else None,
+                               'notes': dev_notes if b == build else ''})
+              data = dict(entry, history=hist)
+          pathlib.Path('_site/development.json').write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+          PY
+
+          echo "--- _site ---"
+          ls -la _site
+
+      - name: 🖼️ Mirror to image bed
+        if: steps.development_publication.outputs.proceed == 'true'
+        run: |
+          set -euo pipefail
+          # 图床（cloudflare-imgbed）的直链是公开免鉴权的，`/file/<id>` 会按扩展名给出
+          # `text/html` / `application/json` + `Content-Disposition: inline`，所以整份页面 + 两份 json
+          # 直接挂上去就是一个能用的下载页：https://cloudflare-imgbed-erh.pages.dev/file/unicanta/download/index.html
+          #
+          # **APK 不在这里传**：开发版包由 `development-release.yml` 的「Mirror APK to the image bed」
+          # 以 `unicanta/apk/latest-<构建号>.apk` 上传（每次一个新对象、带 sha256 校验，并删掉更早的
+          # `latest-<旧构建号>.apk`），`file_bed` 字段也在上面「🧬 Assemble site」里按构建号写好。
+          # 这一步骤曾经把两个通道都覆盖成固定名 `latest.apk`，结果是 dev 的链接指向了稳定版包——
+          # 别再往这里加 APK 上传，`file_bed` 也不要在这里改写。
+          BED_URL="https://cloudflare-imgbed-erh.pages.dev/api/upload"
+          BED_BASE="https://cloudflare-imgbed-erh.pages.dev/file"
+          BED_TOKEN="imgbed_a9ca1aaf9b3ada8ef67725bc04122824f1db3123dc4a5b46434f1fad2c24cb20"
+          PAGE_FOLDER="unicanta/download"
+          # 自带列表（bloat_list.json + _sync_meta.json）的镜像目录，换名单源时改这里。
+          BLOAT_FOLDER="unicanta/bloat"
+          HAOKA_FOLDER="unicanta/haoka"
+          MIRROR_URL="$BED_BASE/$PAGE_FOLDER/index.html"
+          HAOKA_MIRROR_URL="$BED_BASE/$HAOKA_FOLDER/index.html"
+
+          # upload <本地路径> <文件名> <MIME> <目录> → stdout 只有图床直链
+          upload() {
+            local resp
+            resp=$(curl -sS --fail-with-body -X POST "$BED_URL" \
+              -F "file=@$1;type=$3;filename=$2" \
+              -F "uid=$BED_TOKEN" \
+              -F "fileName=$2" \
+              -F "folder=$4" \
+              -F "overwrite=1") || return 1
+            echo "$resp" >&2
+            echo "$resp" | jq -er '.url' || return 1
+          }
+
+          # 镜像是锦上添花：失败只在日志里记一条，不让下载页本身的发布变红。
+          OK=true
+          upload _site/index.html index.html text/html "$PAGE_FOLDER" > /dev/null || OK=false
+          upload _site/latest.json latest.json application/json "$PAGE_FOLDER" > /dev/null || OK=false
+          upload _site/development.json development.json application/json "$PAGE_FOLDER" > /dev/null || OK=false
+          # 自带列表的托管副本（site/bloat/），客户端名单默认源；见 bloat-list-sync.yml。
+          upload _site/bloat/bloat_list.json bloat_list.json application/json "$BLOAT_FOLDER" > /dev/null || OK=false
+          upload _site/bloat/_sync_meta.json _sync_meta.json application/json "$BLOAT_FOLDER" > /dev/null || OK=false
+          upload _site/haoka/index.html index.html text/html "$HAOKA_FOLDER" > /dev/null || OK=false
+          if [ "$OK" != true ]; then
+            echo "::warning::图床镜像没传全，GitHub Pages 那一份不受影响"
+          fi
+          {
+            echo ""
+            echo "- 图床镜像：$MIRROR_URL"
+            echo "- 私域卡网页（图床）：$HAOKA_MIRROR_URL"
+            # 开发版 APK 不在这里传（见上面那段注释），直链看 _site/development.json 的 file_bed。
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 🚀 Push to gh-pages
+        if: steps.development_publication.outputs.proceed == 'true'
+        run: |
+          set -euo pipefail
+          cd _site
+          git init -q
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "site: ${{ steps.release.outputs.tag || 'skeleton' }}"
+          git push --force \
+            "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" \
+            HEAD:gh-pages
+
+      - name: 📣 What to announce
+        id: notice
+        # 只在「这次真的部署了一版」时准备通知参数：release published 与开发版发布成功后的
+        # workflow_run。手工 dispatch 默认不发（要补发就自己把 announce 打开）。
+        # 通道判定见下面那段 run：dispatch 的 tag 是 dev 才算开发版，其余都算稳定版。
+        if: |
+          steps.development_publication.outputs.proceed == 'true' &&
+          (github.event_name == 'release' ||
+           github.event_name == 'workflow_run' ||
+           (github.event_name == 'workflow_dispatch' && inputs.announce))
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_SHA: ${{ github.sha }}
+          DEV_SHA: ${{ github.event.workflow_run.head_sha }}
+          DISPATCH_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          # 通道不能只看事件：正式版也可能是 workflow_dispatch 派起来的。release.yml 建 release 用的是
+          # GITHUB_TOKEN，GitHub 的递归保护让 `release: published` 不会触发别的 workflow，所以它只能
+          # 自己 dispatch（v4.3.6 那次就是这么发的）。dispatch 时按 tag 判：明确给 dev 才算开发版，
+          # 其余（v*、空 = 最新稳定版）都算稳定版 —— 手工补发基本都是在补正式版。
+          if [ "$EVENT_NAME" = "release" ]; then
+            KIND=stable
+          elif [ "$EVENT_NAME" = "workflow_run" ]; then
+            KIND=development
+          elif [ "${DISPATCH_TAG:-}" = "dev" ]; then
+            KIND=development
+          else
+            KIND=stable
+          fi
+          # 参数一律从刚生成的 json 取，不另抄一份：通知里说的版本必须就是下载页上那一版。
+          if [ "$KIND" = "stable" ]; then
+            JSON=_site/latest.json
+            TAG=$(jq -r '.tag // ""' "$JSON")
+            BUILD=""
+            COMMIT="$RELEASE_SHA"
+          else
+            JSON=_site/development.json
+            TAG=dev
+            BUILD=$(jq -r '.build_number // ""' "$JSON")
+            COMMIT="$DEV_SHA"
+          fi
+          VERSION=$(jq -r '.version_name // ""' "$JSON")
+          # 图床直链必须使用 file_bed 里的对象名。稳定版的 Release 资产名始终是
+          # androidApp-release.apk，但图床对象名是 stable-<version>.apk；误用 file_name
+          # 会让公告里的图床 APK 直链变成 404。开发版和稳定版也在这里统一取值。
+          APK_FILE=$(jq -r '(.file_bed // "") | split("/") | last' "$JSON")
+          if [ -z "$VERSION" ]; then
+            echo "站点里没有版本号（骨架部署），这次不发通知"
+            exit 0
+          fi
+          {
+            echo "kind=$KIND"
+            echo "version=$VERSION"
+            echo "build=$BUILD"
+            echo "commit=$COMMIT"
+            echo "tag=$TAG"
+            echo "apk_file=$APK_FILE"
+          } >> "$GITHUB_OUTPUT"
+          echo "announce: kind=$KIND version=$VERSION build=$BUILD commit=$COMMIT apk_file=$APK_FILE"
+
+      - name: 🧾 Summary
+        if: steps.development_publication.outputs.proceed == 'true'
+        run: |
+          {
+            echo "### 已发布 ${{ steps.release.outputs.tag || '（无 release，仅骨架）' }}"
+            echo ""
+            echo "- 站点：https://303562915.github.io/unicanta/"
+            echo "- 分支：gh-pages"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # 通知放在这份工作流里，而不是发版工作流里：钉钉与群公告必须晚于下载页。
+  # 以前它们是 development-release.yml / release.yml 的 job —— 那两条跑完时 gh-pages 还没推
+  # （本工作流正是由 development-release.yml 的 workflow_run 触发的），于是「已发布」里的链接
+  # 点开装的还是上一版。通知挂在部署之后，说的才一定是现在站点上那一份。
+  notify:
+    name: 📣 DingTalk notice
+    needs: publish
+    if: needs.publish.outputs.notify_kind != ''
+    uses: ./.github/workflows/daily-device-report.yml
+    secrets:
+      CLOUDFLARE_D1_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+      DINGTALK_WEBHOOK: ${{ secrets.DINGTALK_WEBHOOK }}
+    with:
+      release_kind: ${{ needs.publish.outputs.notify_kind }}
+      version_name: ${{ needs.publish.outputs.notify_version }}
+      build_number: ${{ needs.publish.outputs.notify_build }}
+      commit_sha: ${{ needs.publish.outputs.notify_commit }}
+      release_tag: ${{ needs.publish.outputs.notify_tag }}
+      apk_mirror_file: ${{ needs.publish.outputs.notify_apk_file }}

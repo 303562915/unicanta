@@ -1,0 +1,342 @@
+[
+ {
+  "agrees": 4,
+  "applied": false,
+  "applied_at": null,
+  "author": "mix",
+  "author_id": "26401",
+  "created_at": "2026-12-16T17:50:05.345000Z",
+  "disagrees": 0,
+  "id": 1797443405345824,
+  "notes": {
+   "en": "一加导致读取不到储存卡",
+   "zh": "一加导致读取不到储存卡"
+  },
+  "pkg": "com.android.providers.media.module",
+  "removal": "Unsafe",
+  "superseded_at": null
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "applied_at": null,
+  "author": "森宇",
+  "author_id": "23197",
+  "created_at": "2026-12-16T18:21:37.762000Z",
+  "disagrees": 0,
+  "id": 1797445297762865,
+  "notes": {
+   "en": "",
+   "zh": ""
+  },
+  "pkg": "com.mediatek.gbaservice",
+  "removal": "Unsafe",
+  "superseded_at": null
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "applied_at": null,
+  "author": "好心人",
+  "author_id": "26619",
+  "created_at": "2026-12-17T03:22:24.530000Z",
+  "disagrees": 0,
+  "id": 1797477744530024,
+  "notes": {
+   "en": "",
+   "zh": ""
+  },
+  "pkg": "com.xiaomi.registration",
+  "removal": "Recommended",
+  "superseded_at": null
+ },
+ {
+  "agrees": 2,
+  "applied": false,
+  "applied_at": null,
+  "author": "昔涟我爱你",
+  "author_id": "25746",
+  "created_at": "2026-12-17T03:50:09.772000Z",
+  "disagrees": 0,
+  "id": 1797479409772551,
+  "notes": {
+   "en": "会增加耗电",
+   "zh": "会增加耗电"
+  },
+  "pkg": "com.miui.analytics",
+  "removal": "Advanced",
+  "superseded_at": null
+ },
+ {
+  "agrees": 20,
+  "applied": false,
+  "applied_at": null,
+  "author": "Nearly",
+  "author_id": "12261",
+  "created_at": "2026-12-19T15:16:09.636000Z",
+  "disagrees": 0,
+  "id": 1797693369636478,
+  "notes": {
+   "en": "",
+   "zh": ""
+  },
+  "pkg": "com.xiaomi.bluetooth",
+  "removal": "Expert",
+  "superseded_at": null
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "applied_at": null,
+  "author": "akasc",
+  "author_id": "22502",
+  "created_at": "2026-12-19T16:10:23.755000Z",
+  "disagrees": 0,
+  "id": 1797696623755777,
+  "notes": {
+   "en": "",
+   "zh": ""
+  },
+  "pkg": "com.qualcomm.qti.services.systemhelper",
+  "removal": "Unsafe",
+  "superseded_at": null
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "applied_at": null,
+  "author": "未知用户001",
+  "author_id": "25867",
+  "created_at": "2026-12-20T02:35:42.563000Z",
+  "disagrees": 0,
+  "id": 1797734142563129,
+  "notes": {
+   "en": "纯日志记录软件，如果有下载那个遥感权限监测的，谨慎删除这个，这个和风驰内核有关，打游戏删除这个可能会导致调度异常或者是配置错误",
+   "zh": "纯日志记录软件，如果有下载那个遥感权限监测的，谨慎删除这个，这个和风驰内核有关，打游戏删除这个可能会导致调度异常或者是配置错误"
+  },
+  "pkg": "com.oplus.olc",
+  "removal": "Unsafe",
+  "superseded_at": null
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "applied_at": null,
+  "author": "小伙爱玩机。",
+  "author_id": "28839",
+  "created_at": "2026-12-20T07:19:13.877000Z",
+  "disagrees": 0,
+  "id": 1797751153877244,
+  "notes": {
+   "en": "",
+   "zh": ""
+  },
+  "pkg": "com.android.ondevicepersonalization.services",
+  "removal": "Advanced",
+  "superseded_at": null
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "applied_at": null,
+  "author": "小伙爱玩机。",
+  "author_id": "28839",
+  "created_at": "2026-12-20T07:41:35.606000Z",
+  "disagrees": 0,
+  "id": 1797752495606317,
+  "notes": {
+   "en": "",
+   "zh": ""
+  },
+  "pkg": "android",
+  "removal": "Unsafe",
+  "superseded_at": null
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "applied_at": null,
+  "author": "Nearly",
+  "author_id": "12261",
+  "created_at": "2026-12-20T08:07:09.328000Z",
+  "disagrees": 0,
+  "id": 1797754029328063,
+  "notes": {
+   "en": "nfc相关",
+   "zh": "nfc相关"
+  },
+  "pkg": "com.miui.tsmclient",
+  "removal": "Advanced",
+  "superseded_at": null
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "applied_at": null,
+  "author": "小伙爱玩机。",
+  "author_id": "28839",
+  "created_at": "2026-12-20T08:08:03.927000Z",
+  "disagrees": 0,
+  "id": 1797754083927229,
+  "notes": {
+   "en": "可能会影响到正常定位组件。",
+   "zh": "可能会影响到正常定位组件。"
+  },
+  "pkg": "com.qti.qcc",
+  "removal": "Expert",
+  "superseded_at": null
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "applied_at": null,
+  "author": "akasc",
+  "author_id": "22502",
+  "created_at": "2026-12-21T16:17:49.850000Z",
+  "disagrees": 0,
+  "id": 1797869869850499,
+  "notes": {
+   "en": "",
+   "zh": ""
+  },
+  "pkg": "com.miui.hybrid",
+  "removal": "Recommended",
+  "superseded_at": null
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "applied_at": null,
+  "author": "我的世界从来",
+  "author_id": "29038",
+  "created_at": "2026-12-22T16:59:39.774000Z",
+  "disagrees": 0,
+  "id": 1797958779774000,
+  "notes": {
+   "en": "",
+   "zh": ""
+  },
+  "pkg": "com.coloros.digitalwellbeing",
+  "removal": "Recommended",
+  "superseded_at": null
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "applied_at": null,
+  "author": "小伙爱玩机。",
+  "author_id": "28839",
+  "created_at": "2026-12-24T17:13:24.946000Z",
+  "disagrees": 0,
+  "id": 1798132404946341,
+  "notes": {
+   "en": "",
+   "zh": ""
+  },
+  "pkg": "com.unionpay.tsmservice.mi",
+  "removal": "Advanced",
+  "superseded_at": null
+ },
+ {
+  "agrees": 0,
+  "applied": true,
+  "applied_at": "2026-12-26T03:40:11.686000Z",
+  "author": "",
+  "author_id": "",
+  "created_at": "2026-12-26T03:40:11.686000Z",
+  "disagrees": 0,
+  "id": 1798256411686311,
+  "notes": {
+   "en": "",
+   "zh": ""
+  },
+  "pkg": "com.mobiletools.systemhelper",
+  "removal": "Recommended",
+  "superseded_at": "2026-12-26T10:17:08.145615Z"
+ },
+ {
+  "agrees": 1,
+  "applied": false,
+  "applied_at": null,
+  "author": "elias",
+  "author_id": "10003",
+  "created_at": "2026-11-26T11:10:35.402370Z",
+  "disagrees": 0,
+  "id": 35,
+  "notes": {
+   "en": "可以卸载",
+   "zh": "可以卸载"
+  },
+  "pkg": "com.xiaomi.aiservice",
+  "removal": "Recommended",
+  "superseded_at": null
+ },
+ {
+  "agrees": 1,
+  "applied": false,
+  "applied_at": null,
+  "author": "elias",
+  "author_id": "10003",
+  "created_at": "2026-11-26T14:58:43.225415Z",
+  "disagrees": 0,
+  "id": 36,
+  "notes": {
+   "en": "不要卸载",
+   "zh": "不要卸载"
+  },
+  "pkg": "com.android.htmlviewer",
+  "removal": "Unsafe",
+  "superseded_at": null
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "applied_at": null,
+  "author": "Nearly",
+  "author_id": "13992",
+  "created_at": "2026-11-27T15:42:40.716420Z",
+  "disagrees": 0,
+  "id": 69,
+  "notes": {
+   "en": "微信指纹支付",
+   "zh": "微信指纹支付"
+  },
+  "pkg": "com.tencent.soter.soterserver",
+  "removal": "Unsafe",
+  "superseded_at": null
+ },
+ {
+  "agrees": 0,
+  "applied": false,
+  "applied_at": null,
+  "author": "Nearly",
+  "author_id": "13976",
+  "created_at": "2026-11-28T01:45:39.319557Z",
+  "disagrees": 0,
+  "id": 70,
+  "notes": {
+   "en": "",
+   "zh": ""
+  },
+  "pkg": "com.tencent.soter.soterserver",
+  "removal": "Unsafe",
+  "superseded_at": null
+ },
+ {
+  "agrees": 26,
+  "applied": false,
+  "applied_at": null,
+  "author": "Starking^",
+  "author_id": "12063",
+  "created_at": "2026-11-28T07:19:14.817224Z",
+  "disagrees": 0,
+  "id": 75,
+  "notes": {
+   "en": "卸载后无法使用小布自动指令和三方应用上流体云",
+   "zh": "卸载后无法使用小布自动指令和三方应用上流体云"
+  },
+  "pkg": "com.oplus.metis",
+  "removal": "Advanced",
+  "superseded_at": null
+ }
+]

@@ -1,0 +1,58 @@
+name: 🪪 Edge shadow identity rekey
+
+# 手动触发的一次性重编号：把 CF 侧长影子号（deriveUserId）改成短顺序号，并同步所有引用列。
+# 默认 dry-run（只打印映射，不写库）；只有勾选 apply 才会写 D1。
+# 不随 push 自动运行 —— 这会改线上身份主键。
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: "真正写 D1（不勾则只做 dry-run）"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: edge-shadow-identity-rekey
+  cancel-in-progress: false
+
+jobs:
+  rekey:
+    name: Rekey shadow identities
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Syntax gate
+        run: node --check edge/scripts/rekey-shadow-identities.mjs
+
+      - name: Run rekey
+        env:
+          CLOUDFLARE_D1_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ "${{ inputs.apply }}" = "true" ]; then
+            node edge/scripts/rekey-shadow-identities.mjs --apply
+          else
+            node edge/scripts/rekey-shadow-identities.mjs
+          fi
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Edge shadow identity rekey"
+            echo ""
+            echo "- apply: \`${{ inputs.apply }}\`"
+            echo "- 触发提交: \`${{ github.sha }}\`"
+            echo ""
+            echo "dry-run 只打印映射；apply 后输出每列更新行数与校验结果。"
+          } >> "$GITHUB_STEP_SUMMARY"

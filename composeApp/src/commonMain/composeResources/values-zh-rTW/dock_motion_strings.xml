@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dock_ball_motion_title">底欄球體物理效果</string>
+    <string name="dock_ball_motion_desc">開啟後搖晃手機讓球體碰撞並改變順序，靜止後吸到磁吸位。預設關閉。</string>
+</resources>

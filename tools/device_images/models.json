@@ -1,0 +1,747 @@
+[
+  {
+    "brand": "HONOR",
+    "model": "AAP-AN00",
+    "market_name": "荣耀WIN"
+  },
+  {
+    "brand": "HONOR",
+    "model": "ABR-AN00",
+    "market_name": "荣耀X70i"
+  },
+  {
+    "brand": "HONOR",
+    "model": "AMG-AN00",
+    "market_name": "HONOR GT"
+  },
+  {
+    "brand": "HONOR",
+    "model": "BKQ-AN10",
+    "market_name": "荣耀Magic8 Pro"
+  },
+  {
+    "brand": "HONOR",
+    "model": "BKQ-AN90",
+    "market_name": "荣耀Magic8 Pro"
+  },
+  {
+    "brand": "HONOR",
+    "model": "BRT-AN00",
+    "market_name": "荣耀WIN RT2"
+  },
+  {
+    "brand": "HONOR",
+    "model": "BRT-W09",
+    "market_name": "HONOR Pad View7 Pro"
+  },
+  {
+    "brand": "HONOR",
+    "model": "BVL-AN16",
+    "market_name": "荣耀Magic6 Pro"
+  },
+  {
+    "brand": "HONOR",
+    "model": "LGE-AN10",
+    "market_name": "荣耀Magic4 Pro"
+  },
+  {
+    "brand": "HONOR",
+    "model": "MAA-AN10",
+    "market_name": "HONOR 100 Pro"
+  },
+  {
+    "brand": "HONOR",
+    "model": "MEY-AN00",
+    "market_name": "HONOR 500"
+  },
+  {
+    "brand": "HONOR",
+    "model": "MLM-AN00",
+    "market_name": "荣耀Magic9 超能版"
+  },
+  {
+    "brand": "HONOR",
+    "model": "MLY-AN00",
+    "market_name": "荣耀Magic9"
+  },
+  {
+    "brand": "HONOR",
+    "model": "PGT-AN00",
+    "market_name": "荣耀Magic5"
+  },
+  {
+    "brand": "HONOR",
+    "model": "PPG-AN00",
+    "market_name": "荣耀GT Pro"
+  },
+  {
+    "brand": "HONOR",
+    "model": "PTP-AN10",
+    "market_name": "荣耀Magic7 Pro"
+  },
+  {
+    "brand": "HONOR",
+    "model": "TNA-AN00",
+    "market_name": "HONOR 60 Pro"
+  },
+  {
+    "brand": "HONOR",
+    "model": "WKL-AN20",
+    "market_name": "荣耀Magic9 Pro Max"
+  },
+  {
+    "brand": "Meizu",
+    "model": "meizu 17 Pro",
+    "market_name": ""
+  },
+  {
+    "brand": "Nubia",
+    "model": "NX741J",
+    "market_name": ""
+  },
+  {
+    "brand": "OnePlus",
+    "model": "OPD2404",
+    "market_name": "一加平板 Pro"
+  },
+  {
+    "brand": "OnePlus",
+    "model": "PGKM10",
+    "market_name": "一加 Ace"
+  },
+  {
+    "brand": "OnePlus",
+    "model": "PHB110",
+    "market_name": "一加 11"
+  },
+  {
+    "brand": "OnePlus",
+    "model": "PHK110",
+    "market_name": "一加 Ace 2"
+  },
+  {
+    "brand": "OnePlus",
+    "model": "PJA110",
+    "market_name": "一加 Ace 2 Pro"
+  },
+  {
+    "brand": "OnePlus",
+    "model": "PJZ110",
+    "market_name": "一加 13"
+  },
+  {
+    "brand": "OnePlus",
+    "model": "PKG110",
+    "market_name": "一加 Ace 5"
+  },
+  {
+    "brand": "OnePlus",
+    "model": "PKR110",
+    "market_name": "一加 Ace 5 Pro"
+  },
+  {
+    "brand": "OnePlus",
+    "model": "PKX110",
+    "market_name": "一加 13T"
+  },
+  {
+    "brand": "OnePlus",
+    "model": "PLK110",
+    "market_name": "一加 15"
+  },
+  {
+    "brand": "OnePlus",
+    "model": "PLQ110",
+    "market_name": "一加 Ace 6"
+  },
+  {
+    "brand": "OnePlus",
+    "model": "PLZ110",
+    "market_name": "一加 15T"
+  },
+  {
+    "brand": "OnePlus",
+    "model": "PMS110",
+    "market_name": "一加 Ace 7 Pro"
+  },
+  {
+    "brand": "OnePlus",
+    "model": "PYB110",
+    "market_name": "一加 16"
+  },
+  {
+    "brand": "OnePlus",
+    "model": "PYF110",
+    "market_name": "一加 Ace 7"
+  },
+  {
+    "brand": "OPPO",
+    "model": "OPD2401",
+    "market_name": "OPPO Pad 3 Pro"
+  },
+  {
+    "brand": "OPPO",
+    "model": "PDCM00",
+    "market_name": "OPPO Reno3 5G"
+  },
+  {
+    "brand": "OPPO",
+    "model": "PHY110",
+    "market_name": "OPPO Find X7 Ultra"
+  },
+  {
+    "brand": "OPPO",
+    "model": "PJB110",
+    "market_name": "OPPO A2 5G"
+  },
+  {
+    "brand": "OPPO",
+    "model": "PJS110",
+    "market_name": "OPPO A2x 5G"
+  },
+  {
+    "brand": "OPPO",
+    "model": "PKB110",
+    "market_name": "OPPO Find X8"
+  },
+  {
+    "brand": "OPPO",
+    "model": "PKJ110",
+    "market_name": "OPPO Find X8 Ultra"
+  },
+  {
+    "brand": "OPPO",
+    "model": "PKT110",
+    "market_name": "OPPO Find X8s"
+  },
+  {
+    "brand": "OPPO",
+    "model": "PLB110",
+    "market_name": "OPPO Find X8s+"
+  },
+  {
+    "brand": "OPPO",
+    "model": "PLG110",
+    "market_name": "OPPO Find X9 Pro"
+  },
+  {
+    "brand": "OPPO",
+    "model": "PME110",
+    "market_name": "OPPO Find X9s Pro"
+  },
+  {
+    "brand": "Realme",
+    "model": "RMX3478",
+    "market_name": "真我Q5"
+  },
+  {
+    "brand": "Realme",
+    "model": "RMX3800",
+    "market_name": "真我GT6"
+  },
+  {
+    "brand": "Realme",
+    "model": "RMX3820",
+    "market_name": "真我GT5"
+  },
+  {
+    "brand": "Realme",
+    "model": "RMX5080",
+    "market_name": "真我Neo7 SE"
+  },
+  {
+    "brand": "Realme",
+    "model": "RMX5200",
+    "market_name": "真我GT8 Pro"
+  },
+  {
+    "brand": "Realme",
+    "model": "RMX6688",
+    "market_name": "真我GT7"
+  },
+  {
+    "brand": "Realme",
+    "model": "RMX8899",
+    "market_name": "真我Neo8"
+  },
+  {
+    "brand": "REDMAGIC",
+    "model": "NX809J",
+    "market_name": ""
+  },
+  {
+    "brand": "Redmi",
+    "model": "21091116AC",
+    "market_name": "Redmi Note 11 5G"
+  },
+  {
+    "brand": "Redmi",
+    "model": "22041211AC",
+    "market_name": "REDMI K50"
+  },
+  {
+    "brand": "Redmi",
+    "model": "22127RK46C",
+    "market_name": "Redmi K60 Pro"
+  },
+  {
+    "brand": "Redmi",
+    "model": "23113RKC6C",
+    "market_name": "Redmi K70"
+  },
+  {
+    "brand": "Redmi",
+    "model": "24117RK2CC",
+    "market_name": "REDMI K80"
+  },
+  {
+    "brand": "Redmi",
+    "model": "24122RKC7C",
+    "market_name": "REDMI K80 Pro"
+  },
+  {
+    "brand": "Redmi",
+    "model": "25060RK16C",
+    "market_name": "REDMI K80 Ultra"
+  },
+  {
+    "brand": "Redmi",
+    "model": "25102RKBEC",
+    "market_name": "REDMI K90 Pro Max"
+  },
+  {
+    "brand": "Redmi",
+    "model": "2510DRK44C",
+    "market_name": "REDMI K90"
+  },
+  {
+    "brand": "Redmi",
+    "model": "2602BRT18C",
+    "market_name": "REDMI Turbo 5 Max"
+  },
+  {
+    "brand": "Redmi",
+    "model": "2604FRK1EC",
+    "market_name": "REDMI K90 Max"
+  },
+  {
+    "brand": "Redmi",
+    "model": "M098FE",
+    "market_name": "REDMI K100 Pro Max"
+  },
+  {
+    "brand": "Redmi",
+    "model": "M332BF",
+    "market_name": "REDMI K90 Ultra"
+  },
+  {
+    "brand": "Samsung",
+    "model": "SM-F7760",
+    "market_name": "Galaxy Z Flip8"
+  },
+  {
+    "brand": "Samsung",
+    "model": "SM-F9560",
+    "market_name": ""
+  },
+  {
+    "brand": "Samsung",
+    "model": "SM-F9660",
+    "market_name": "Galaxy Z Fold7"
+  },
+  {
+    "brand": "Samsung",
+    "model": "SM-F9710",
+    "market_name": "Galaxy Z Fold8"
+  },
+  {
+    "brand": "Samsung",
+    "model": "SM-F9760",
+    "market_name": "Galaxy Z Fold8 Ultra"
+  },
+  {
+    "brand": "Samsung",
+    "model": "SM-S9180",
+    "market_name": ""
+  },
+  {
+    "brand": "Samsung",
+    "model": "SM-S9260",
+    "market_name": "Galaxy S24+"
+  },
+  {
+    "brand": "Samsung",
+    "model": "SM-S9280",
+    "market_name": ""
+  },
+  {
+    "brand": "Samsung",
+    "model": "SM-S9380",
+    "market_name": ""
+  },
+  {
+    "brand": "Universal",
+    "model": "universal",
+    "market_name": "通用"
+  },
+  {
+    "brand": "Vivo",
+    "model": "V1916A",
+    "market_name": "vivo iQOO Pro 5G"
+  },
+  {
+    "brand": "Vivo",
+    "model": "V2055A",
+    "market_name": "iQOO Neo5"
+  },
+  {
+    "brand": "Vivo",
+    "model": "V2219A",
+    "market_name": "vivo Y77"
+  },
+  {
+    "brand": "Vivo",
+    "model": "V2227A",
+    "market_name": "vivo X90 Pro+"
+  },
+  {
+    "brand": "Vivo",
+    "model": "V2232A",
+    "market_name": "iQOO Neo7 竞速版"
+  },
+  {
+    "brand": "Vivo",
+    "model": "V2314A",
+    "market_name": "iQOO Z8"
+  },
+  {
+    "brand": "Vivo",
+    "model": "V2314DA",
+    "market_name": "vivo Y100t"
+  },
+  {
+    "brand": "Vivo",
+    "model": "V2324HA",
+    "market_name": "vivo X100s Pro"
+  },
+  {
+    "brand": "Vivo",
+    "model": "V2329A",
+    "market_name": "iQOO 12 Pro"
+  },
+  {
+    "brand": "Vivo",
+    "model": "V2337A",
+    "market_name": "vivo X Fold3 Pro"
+  },
+  {
+    "brand": "Vivo",
+    "model": "V2364A",
+    "market_name": "vivo S19"
+  },
+  {
+    "brand": "Vivo",
+    "model": "V2408A",
+    "market_name": "iQOO 13"
+  },
+  {
+    "brand": "Vivo",
+    "model": "V2417A",
+    "market_name": "iQOO Z9 Turbo+"
+  },
+  {
+    "brand": "Vivo",
+    "model": "V2419A",
+    "market_name": "vivo X200 Pro mini"
+  },
+  {
+    "brand": "Vivo",
+    "model": "V2445A",
+    "market_name": "iQOO Z10x"
+  },
+  {
+    "brand": "Vivo",
+    "model": "V2452GA",
+    "market_name": "vivo Y300 GT"
+  },
+  {
+    "brand": "Vivo",
+    "model": "V2454A",
+    "market_name": "vivo X200 Ultra"
+  },
+  {
+    "brand": "Vivo",
+    "model": "V2505A",
+    "market_name": "iQOO 15"
+  },
+  {
+    "brand": "Vivo",
+    "model": "V2507A",
+    "market_name": "iQOO Z10 Turbo+"
+  },
+  {
+    "brand": "Vivo",
+    "model": "V2546A",
+    "market_name": "iQOO 15 Ultra"
+  },
+  {
+    "brand": "Vivo",
+    "model": "V2602A",
+    "market_name": "vivo X500 Pro Max"
+  },
+  {
+    "brand": "Vivo",
+    "model": "V2606A",
+    "market_name": "IQOO 16"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "21051182C",
+    "market_name": "Xiaomi Pad 5"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "2206123SC",
+    "market_name": "Xiaomi 12S"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "2211133C",
+    "market_name": "Xiaomi 13"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "23013RK75C",
+    "market_name": "Redmi K60"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "23049RAD8C",
+    "market_name": "Redmi Note 12 Turbo"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "2304FPN6DC",
+    "market_name": "Xiaomi 13 Ultra"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "23054RA19C",
+    "market_name": "Redmi Note 12T Pro"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "23077RABDC",
+    "market_name": "Redmi 12 5G"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "23078RKD5C",
+    "market_name": "Redmi K60 Ultra"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "23116PN5BC",
+    "market_name": "Xiaomi 14 Pro"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "23117RK66C",
+    "market_name": "Redmi K70 Pro"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "2311DRK48C",
+    "market_name": "Redmi K70E"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "23127PN0CC",
+    "market_name": "Xiaomi 14"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "24031PN0DC",
+    "market_name": "Xiaomi 14 Ultra"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "24053PY09C",
+    "market_name": "Xiaomi Civi 4 Pro"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "24069RA21C",
+    "market_name": "Redmi Turbo 3"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "2407FRK8EC",
+    "market_name": "Redmi K70 Ultra"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "24091RPADC",
+    "market_name": "Xiaomi Pad 7 Pro"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "2410DPN6CC",
+    "market_name": "Xiaomi 15 Pro"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "24129PN74C",
+    "market_name": "Xiaomi 15"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "25019PNF3C",
+    "market_name": "Xiaomi 15 Ultra"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "25032RP42C",
+    "market_name": "Xiaomi Pad 7 Ultra"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "25042PN24C",
+    "market_name": "Xiaomi 15S Pro"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "25053RP5CC",
+    "market_name": "Xiaomi Pad 7S Pro 12.5"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "25053RT47C",
+    "market_name": "REDMI Turbo 4 Pro"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "2505APX7BC",
+    "market_name": "Xiaomi MIX Flip 2"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "25079RPDCC",
+    "market_name": "REDMI K Pad"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "25098PN5AC",
+    "market_name": "Xiaomi 17 Pro"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "2509FPN0BC",
+    "market_name": "Xiaomi 17 Pro Max"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "25102RK69C",
+    "market_name": "REDMI K90 Pro Max ALSC"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "25104RADAC",
+    "market_name": "REDMI Note 15 Pro+ Edition"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "25113PN0EC",
+    "market_name": "Xiaomi 17"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "25128PNA1C",
+    "market_name": "Xiaomi 17 Ultra by Leica"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "2512BPNDAC",
+    "market_name": "MIX 8"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "2605EPN8EC",
+    "market_name": "Xiaomi 17 Max"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "2607DRA18C",
+    "market_name": "REDMI Note 17 Pro"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "2608BPX34C",
+    "market_name": "Xiaomi 18 Fold"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "M025EC",
+    "market_name": "Xiaomi 17T Wide"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "M154FF",
+    "market_name": "Xiaomi 18 Pro Max"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "M2006J10C",
+    "market_name": "Redmi K30 Ultra"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "M2007J1SC",
+    "market_name": "Mi 10 Ultra"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "M2007J3SC",
+    "market_name": "REDMI K30S Ultra"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "M2011K2C",
+    "market_name": "Xiaomi 11"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "M2012K10C",
+    "market_name": "Redmi K40 Gaming"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "M2012K11AC",
+    "market_name": "Redmi K40"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "M2102J2SC",
+    "market_name": "Mi 10S"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "M2104K10AC",
+    "market_name": "Redmi Note 10 Pro"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "M2105K81AC",
+    "market_name": "Xiaomi Pad 5 Pro"
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "Mi 10",
+    "market_name": ""
+  },
+  {
+    "brand": "Xiaomi",
+    "model": "Mi 10 Pro",
+    "market_name": ""
+  }
+]

@@ -1,0 +1,11 @@
+{
+  "name": "canta-telemetry-backend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node node/test/e2e.test.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.3.0"
+  }
+}

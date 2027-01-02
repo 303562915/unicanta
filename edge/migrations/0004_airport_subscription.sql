@@ -1,0 +1,38 @@
+-- Airport subscription flag: the one column the detail screen's 「获取订阅」 block gates on.
+--
+-- Why this exists: `AirportDetailScreen` draws the whole subscription block inside
+-- `if (loaded.hasSubscription)`, and the airports it renders come from `repo.airports(who)`. Once that
+-- list starts reading the D1 projection (`GET /api/v1/airport-entries`) instead of the Supabase RPC,
+-- the projection has to answer this question or the block never appears on the snapshot path.
+--
+-- Upstream shape (verified against the live database, not guessed): `public.airport_entries` has no
+-- boolean column for this. It carries `subscribe_url text not null default ''`, and the list RPC
+-- `public.airport_entries(p_voter,p_token)` derives the flag as
+-- `(btrim(e.subscribe_url) <> '') as has_subscription` — "has a subscription" means "a non-blank
+-- subscribe_url", not "some separate flag". `pg_get_functiondef` on the live function shows exactly
+-- that expression, and the same line is in the three migrations that define the RPC
+-- (20261124120000 / 20261126180000 / 20261128150000). So this column stores 0/1 of
+-- `btrim(subscribe_url) <> ''` and nothing else.
+--
+-- Privacy: the flag says "there is a link to unlock after you vote/rate", never the link itself.
+-- `subscribe_url` stays in Supabase, exactly like the rest of the projection: no URL lands in D1.
+
+-- SQLite's `ALTER TABLE ... ADD COLUMN` is enough here. What it refuses is a non-constant default
+-- (CURRENT_TIMESTAMP, or any parenthesised expression), UNIQUE, PRIMARY KEY, and a STORED generated
+-- column — a constant default plus a CHECK is accepted. So the 0003 widen-and-copy rebuild is not
+-- needed, and this stays a one-line additive change. Verified on the live database before this file
+-- was checked in: after the ALTER, `sqlite_master` reports
+-- `..., has_subscription INTEGER NOT NULL DEFAULT 0 CHECK(has_subscription IN (0,1))) STRICT` and all
+-- 72 existing rows read back as 0.
+--
+-- Not guarded by `IF NOT EXISTS` on purpose: SQLite has no `ADD COLUMN IF NOT EXISTS`, and
+-- `wrangler d1 migrations apply` records which files it has run, so a fresh database (CI/local) runs
+-- this once. The remote database got the identical DDL through the D1 HTTP API when this file was
+-- written, which is why re-running it there is not part of any flow.
+ALTER TABLE airport_entries_snapshot ADD COLUMN has_subscription INTEGER NOT NULL DEFAULT 0 CHECK(has_subscription IN (0,1));
+
+-- No separate backfill statement: the default lands on every existing row as 0, and 0 is what the
+-- source says today — 0 of the 72 `airport_entries` rows carry a non-blank `subscribe_url`
+-- (`select count(*) filter (where btrim(subscribe_url) <> '') from public.airport_entries` → 0).
+-- A later refresh fills in real values by selecting the flag from Supabase; until then every row is
+-- legitimately "no subscription", not "unknown".

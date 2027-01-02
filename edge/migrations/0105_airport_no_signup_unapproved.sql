@@ -1,0 +1,42 @@
+-- 0105_airport_no_signup_unapproved.sql
+-- 没有邀请链接的机场暂不审核：把这些机场的审核状态设为未审核。
+-- 有邀请链接的机场不动；之后补上邀请链接可在后台手动切换审核状态。
+
+INSERT INTO airport_admin_approval (entry_id, approved, updated_at) VALUES
+('11', 0, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z'),
+('14', 0, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z'),
+('17', 0, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z'),
+('1797926631392013', 0, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z'),
+('18', 0, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z'),
+('20', 0, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z'),
+('24', 0, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z'),
+('28', 0, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z'),
+('29', 0, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z'),
+('30', 0, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z'),
+('31', 0, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z'),
+('34', 0, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z'),
+('38', 0, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z'),
+('39', 0, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z'),
+('41', 0, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z'),
+('42', 0, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z'),
+('43', 0, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z'),
+('44', 0, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z'),
+('45', 0, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z'),
+('46', 0, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z'),
+('48', 0, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z'),
+('49', 0, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z'),
+('52', 0, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z'),
+('53', 0, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z'),
+('56', 0, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z'),
+('57', 0, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z'),
+('59', 0, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z'),
+('6', 0, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z'),
+('61', 0, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z'),
+('62', 0, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z'),
+('64', 0, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z'),
+('65', 0, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z'),
+('7', 0, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z'),
+('73', 0, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z'),
+('76', 0, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z'),
+('85', 0, strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z')
+ON CONFLICT(entry_id) DO UPDATE SET approved = 0, updated_at = excluded.updated_at;

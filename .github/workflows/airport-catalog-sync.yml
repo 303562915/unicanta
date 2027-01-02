@@ -1,0 +1,151 @@
+name: ✈️ Airport catalog sync
+
+# 每天抓一次机场目录（套餐 + 当前活动），写进 site/airports/catalog.json 并提交；
+# 客户端从 Pages 上读这份文件（与 site/db/plans.json 同一套路），不用发版就能更新。
+#
+# 目标站挂了 Cloudflare：直连 403、Playwright（headless / xvfb / stealth）90 秒都过不去。
+# 实测唯一稳的通道是 r.jina.ai（它自己的出口不受限），所以这里只发 HTTP 请求，不装浏览器。
+#
+# 只在内容真的变了才提交：updatedAt 每次都变，不比对就每天一条空提交。
+
+on:
+  schedule:
+    # 每小时第 23 分钟运行（UTC），避开整点，减少被节流的机会。
+    - cron: '23 * * * *'
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: '只抓前 N 家（调试解析用，留空 = 全部）'
+        required: false
+        default: ''
+      debug:
+        description: '打印解析不出套餐的页面正文'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: airport-catalog-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: master
+          fetch-depth: 0
+
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '20'
+
+      - name: Keep previous catalog for diff
+        run: |
+          mkdir -p site/airports
+          if [ -f site/airports/catalog.json ]; then
+            cp site/airports/catalog.json /tmp/catalog.old.json
+            echo "previous catalog kept"
+          else
+            echo "no previous catalog (first run)"
+          fi
+
+      - name: Sync catalog
+        env:
+          DEBUG: ${{ github.event.inputs.debug == 'true' && '1' || '' }}
+          # 可选：在仓库 Secrets 里加 JINA_API_KEY（r.jina.ai 免费申请）就能脱离匿名额度，
+          # 没那么紧的限速。没配也照跑，只是撞上 429/401 的概率高（脚本会退避重试 + 沿用上次数据）。
+          JINA_API_KEY: ${{ secrets.JINA_API_KEY }}
+        run: |
+          ARGS=""
+          if [ -n "${{ github.event.inputs.limit }}" ]; then ARGS="--limit ${{ github.event.inputs.limit }}"; fi
+          node tools/sync-airport-catalog.mjs $ARGS
+
+      - name: Commit when content changed
+        id: commit
+        run: |
+          OUT=site/airports/catalog.json
+          if [ ! -f "$OUT" ]; then
+            echo "::error::$OUT 没生成"
+            exit 1
+          fi
+          STATS=$(node -e 'const fs=require("fs");const d=JSON.parse(fs.readFileSync("site/airports/catalog.json","utf8"));const e=d.entries||[];process.stdout.write(e.length+" 家 / "+e.reduce((n,x)=>n+(x.plans?x.plans.length:0),0)+" 档 / "+e.filter(x=>x.promo).length+" 个活动")')
+          echo "::notice::机场目录 ${STATS}"
+          CHANGED=$(node -e 'const fs=require("fs");const now=JSON.parse(fs.readFileSync("site/airports/catalog.json","utf8")).entries||[];let old=null;try{old=JSON.parse(fs.readFileSync("/tmp/catalog.old.json","utf8")).entries}catch{}process.stdout.write(!old||JSON.stringify(old)!==JSON.stringify(now)?"1":"0")')
+          if [ "$CHANGED" = "0" ]; then
+            echo "::notice::机场目录没变化，跳过提交"
+            echo "changed=0" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git add site/airports
+          if git diff --cached --quiet; then
+            echo "::notice::没有需要提交的改动"
+            echo "changed=0" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git commit -m "chore(airports): 同步机场目录 ${STATS}"
+          # 别的会话也在推 master：直接 push 会被 "fetch first" 打回，先 rebase 再推，最多试 3 次。
+          for i in 1 2 3; do
+            if git pull --rebase --autostash origin master && git push origin HEAD:master; then
+              echo "pushed on attempt $i"
+              echo "changed=1" >> "$GITHUB_OUTPUT"
+              break
+            fi
+            echo "::warning::push attempt $i failed, retrying"
+            sleep 5
+          done
+
+      # ---------------------------------------------------------------- 图床镜像（国内第一渠道）
+      #
+      # 客户端读价目表时先读图床、再读 Pages、最后回随包那份（见 `AirportCatalog.load`）。
+      # 所以目录一更新就把同一份传上去；文件名固定 `airports.json` —— 客户端的
+      # `BED_AIRPORTS_URL` 指向它，名字一变那份地址就 404，客户端只能退回 Pages。
+      #
+      # 传完回读比对 sha256；失败只记 warning：图床是镜像，Pages 与仓库里那份不受影响。
+      #
+      # **不挂在「内容变了」上**：一是第一份总得有人传（内容没变时那份图床上还不存在，客户端会
+      # 一直回退到 Pages），二是图床那份被人删了/传坏了，每天这一趟顺手补回来。多传一次 65 KB
+      # 而已，比「少一份渠道」划算。
+      - name: 🪞 Mirror the catalog to the image bed
+        run: |
+          set -uo pipefail
+          # 地址 / Token / 根目录从客户端的 ImageBed.kt 读，不在这里另抄一份。
+          SRC=composeApp/src/commonMain/kotlin/io/github/samolego/canta/data/imagebed/ImageBed.kt
+          BASE_URL=$(sed -n 's/.*const val BASE_URL = "\([^"]*\)".*/\1/p' "$SRC")
+          TOKEN=$(sed -n 's/.*const val TOKEN = "\([^"]*\)".*/\1/p' "$SRC")
+          ROOT_DIR=$(sed -n 's/.*const val ROOT = "\([^"]*\)".*/\1/p' "$SRC")
+          if [ -z "$BASE_URL" ] || [ -z "$TOKEN" ] || [ -z "$ROOT_DIR" ]; then
+            echo "::warning::图床镜像跳过：$SRC 里没读到 BASE_URL / TOKEN / ROOT"
+            exit 0
+          fi
+          FILE=site/airports/catalog.json
+          NAME=airports.json
+          FOLDER="$ROOT_DIR/db"
+          RESP=$(curl -sS --fail-with-body --max-time 300 -X POST "$BASE_URL/api/upload" \
+            -F "file=@${FILE};type=application/json;filename=${NAME}" \
+            -F "uid=${TOKEN}" -F "fileName=${NAME}" -F "folder=${FOLDER}" -F "overwrite=1" || true)
+          URL=$(printf '%s' "$RESP" | jq -r '.url // empty' 2>/dev/null)
+          if [ -z "$URL" ]; then
+            echo "::warning::机场目录镜像失败：$(printf '%s' "$RESP" | head -c 200)"
+            exit 0
+          fi
+          EXPECT=$(sha256sum "$FILE" | cut -d' ' -f1)
+          if curl -sS -o /tmp/bed-catalog.json --fail --max-time 120 "$URL" \
+             && [ "$(sha256sum /tmp/bed-catalog.json | cut -d' ' -f1)" = "$EXPECT" ]; then
+            echo "mirrored: $URL"
+            {
+              echo ""
+              echo "- 机场目录图床直链：$URL"
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::机场目录图床副本读出来对不上（$URL）——客户端会退回 Pages / 随包那份"
+          fi

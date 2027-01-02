@@ -1,0 +1,62 @@
+-- 0037_import_legacy_stamps.sql
+-- 印章（package_stamp_votes / package_stamps）只在 0014 建了 D1 写权威表，存量没搬过来。
+-- 边缘读 /api/v1/stamps 只查 D1，于是 Supabase 里已结算的「已盖章」和旧票全读不到。
+-- 数据来自 Supabase 2026-12-16 导出，时间转成 D1 规定的 27 位 UTC；INSERT OR IGNORE 保证幂等，
+-- 且不覆盖 D1 上已经出现的新票/新结算。
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('android','木马','21021','品味','2026-12-06T20:23:16.507984Z','2026-12-06T20:23:16.507984Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('android','毒瘤','21028','ljynje','2026-12-06T06:56:42.621288Z','2026-12-06T06:56:42.621288Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('android','病毒','14103','krik','2026-12-04T14:39:47.345797Z','2026-12-04T14:39:47.345797Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.android.phone','毒瘤','10970','大大怪','2026-12-03T16:43:26.984077Z','2026-12-03T16:43:26.984077Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.android.traceur','毒瘤','15826','iq','2026-12-06T15:47:39.935705Z','2026-12-06T15:47:39.935705Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.android.virtualization.terminal','广告','24017','东子','2026-12-10T22:02:49.608560Z','2026-12-10T22:02:49.608560Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.bbk.iqoo.logsystem','毒瘤','15826','iq','2026-12-06T16:09:07.696308Z','2026-12-06T16:09:07.696308Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.hihonor.hiview','远控','16471','paeufh','2026-11-29T17:56:17.654421Z','2026-11-29T17:56:17.654421Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.hihonor.magazine','毒瘤','16512','逆天手机','2026-12-02T15:56:41.152688Z','2026-12-02T15:56:41.152688Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.miui.analytics','毒瘤','10003','elias','2026-12-01T07:00:19.620156Z','2026-12-01T07:00:19.620156Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.miui.analytics','毒瘤','21635','YAML','2026-12-09T06:45:20.104515Z','2026-12-09T06:45:20.104515Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.miui.dmregservice','毒瘤','24332','SeagullNeo','2026-12-10T14:21:33.478751Z','2026-12-10T14:21:33.478751Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.miui.dmregservice','远控','19114','Claude Code','2026-12-06T03:09:17.303010Z','2026-12-06T03:09:17.303010Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.miui.hybrid','广告','10970','大大怪','2026-12-09T03:11:18.163998Z','2026-12-09T03:11:18.163998Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.miui.hybrid','广告','17805','Fatloong','2026-12-01T07:10:04.446292Z','2026-12-01T07:10:04.446292Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.miui.hybrid','广告','19114','Claude Code','2026-12-03T04:06:22.372786Z','2026-12-03T04:06:22.372786Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.miui.hybrid','广告','21635','YAML','2026-12-09T06:48:20.232235Z','2026-12-09T06:48:20.232235Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.miui.hybrid','广告','24332','SeagullNeo','2026-12-10T14:22:02.588169Z','2026-12-10T14:22:02.588169Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.miui.misightservice','毒瘤','21635','YAML','2026-12-09T06:52:57.077132Z','2026-12-09T06:52:57.077132Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.miui.player','广告','16540','老虎哥','2026-11-29T05:00:59.835061Z','2026-11-29T05:00:59.835061Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.miui.systemAdSolution','广告','21635','YAML','2026-12-09T06:43:36.691044Z','2026-12-09T06:43:36.691044Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.mobiletools.systemhelper','广告','19114','Claude Code','2026-12-03T04:01:44.912051Z','2026-12-03T04:01:44.912051Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.mobiletools.systemhelper','广告','demo-stamp-gg-1','演示章','2026-11-28T17:21:00.629011Z','2026-11-28T17:21:00.629011Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.mobiletools.systemhelper','广告','demo-stamp-gg-2','演示章','2026-11-28T17:21:00.629011Z','2026-11-28T17:21:00.629011Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.mobiletools.systemhelper','广告','demo-stamp-gg-3','演示章','2026-11-28T17:21:00.629011Z','2026-11-28T17:21:00.629011Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.mobiletools.systemhelper','广告','demo-stamp-gg-4','演示章','2026-11-28T17:21:00.629011Z','2026-11-28T17:21:00.629011Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.mobiletools.systemhelper','弹窗','demo-stamp-tc-1','演示章','2026-11-28T17:21:00.629011Z','2026-11-28T17:21:00.629011Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.mobiletools.systemhelper','弹窗','demo-stamp-tc-2','演示章','2026-11-28T17:21:00.629011Z','2026-11-28T17:21:00.629011Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.mobiletools.systemhelper','毒瘤','10003','elias','2026-11-28T17:35:15.917515Z','2026-11-28T17:35:15.917515Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.mobiletools.systemhelper','毒瘤','15826','iq','2026-12-06T15:46:42.594501Z','2026-12-06T15:46:42.594501Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.mobiletools.systemhelper','毒瘤','17704','陈琛琛','2026-12-01T08:21:36.619571Z','2026-12-01T08:21:36.619571Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.mobiletools.systemhelper','毒瘤','17805','Fatloong','2026-12-01T06:27:10.474539Z','2026-12-01T06:27:10.474539Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.mobiletools.systemhelper','毒瘤','21635','YAML','2026-12-09T06:47:58.772135Z','2026-12-09T06:47:58.772135Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.mobiletools.systemhelper','毒瘤','24332','SeagullNeo','2026-12-10T14:26:52.859373Z','2026-12-10T14:26:52.859373Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.mobiletools.systemhelper','毒瘤','demo-stamp-gu-1','演示章','2026-11-28T17:21:00.629011Z','2026-11-28T17:21:00.629011Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.mobiletools.systemhelper','毒瘤','demo-stamp-gu-10','演示章','2026-11-28T17:21:00.629011Z','2026-11-28T17:21:00.629011Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.mobiletools.systemhelper','毒瘤','demo-stamp-gu-11','演示章','2026-11-28T17:21:00.629011Z','2026-11-28T17:21:00.629011Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.mobiletools.systemhelper','毒瘤','demo-stamp-gu-12','演示章','2026-11-28T17:21:00.629011Z','2026-11-28T17:21:00.629011Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.mobiletools.systemhelper','毒瘤','demo-stamp-gu-13','演示章','2026-11-28T17:21:00.629011Z','2026-11-28T17:21:00.629011Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.mobiletools.systemhelper','毒瘤','demo-stamp-gu-2','演示章','2026-11-28T17:21:00.629011Z','2026-11-28T17:21:00.629011Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.mobiletools.systemhelper','毒瘤','demo-stamp-gu-3','演示章','2026-11-28T17:21:00.629011Z','2026-11-28T17:21:00.629011Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.mobiletools.systemhelper','毒瘤','demo-stamp-gu-4','演示章','2026-11-28T17:21:00.629011Z','2026-11-28T17:21:00.629011Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.mobiletools.systemhelper','毒瘤','demo-stamp-gu-5','演示章','2026-11-28T17:21:00.629011Z','2026-11-28T17:21:00.629011Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.mobiletools.systemhelper','毒瘤','demo-stamp-gu-6','演示章','2026-11-28T17:21:00.629011Z','2026-11-28T17:21:00.629011Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.mobiletools.systemhelper','毒瘤','demo-stamp-gu-7','演示章','2026-11-28T17:21:00.629011Z','2026-11-28T17:21:00.629011Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.mobiletools.systemhelper','毒瘤','demo-stamp-gu-8','演示章','2026-11-28T17:21:00.629011Z','2026-11-28T17:21:00.629011Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.mobiletools.systemhelper','毒瘤','demo-stamp-gu-9','演示章','2026-11-28T17:21:00.629011Z','2026-11-28T17:21:00.629011Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.nearme.instant.platform','广告','11178','羂索','2026-12-01T09:16:33.859954Z','2026-12-01T09:16:33.859954Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.qualcomm.qti.uim','病毒','23070','急速降温','2026-12-09T04:28:10.648429Z','2026-12-09T04:28:10.648429Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.vivo.magazine','毒瘤','15826','iq','2026-12-06T15:45:37.178075Z','2026-12-06T15:45:37.178075Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.vivo.nps','毒瘤','15826','iq','2026-12-06T16:08:45.973083Z','2026-12-06T16:08:45.973083Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.xiaomi.market','广告','24332','SeagullNeo','2026-12-10T14:26:03.287855Z','2026-12-10T14:26:03.287855Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.xiaomi.registration','弹窗','12889','流萤','2026-12-08T08:11:22.747843Z','2026-12-08T08:11:22.747843Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.xiaomi.registration','毒瘤','21635','YAML','2026-12-09T06:46:36.175001Z','2026-12-09T06:46:36.175001Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('com.xiaomi.registration','毒瘤','24332','SeagullNeo','2026-12-10T14:21:50.752043Z','2026-12-10T14:21:50.752043Z');
+INSERT OR IGNORE INTO package_stamp_votes (pkg,title,voter,voter_name,created_at,updated_at) VALUES ('tv.danmaku.bili','广告','19114','Claude Code','2026-12-03T00:49:07.447655Z','2026-12-03T00:49:07.447655Z');
+INSERT OR IGNORE INTO package_stamps (pkg,title,votes,applied_at) VALUES ('com.mobiletools.systemhelper','毒瘤',19,'2026-12-10T14:26:52.859373Z');

@@ -1,0 +1,40 @@
+name: 🔄 Haoka private sync
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: haoka-private-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Fetch private catalog and post snapshot
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Pick domestic proxy
+        env:
+          ZDOPEN_APP_ID: ${{ secrets.ZDOPEN_APP_ID }}
+          ZDOPEN_AKEY: ${{ secrets.ZDOPEN_AKEY }}
+        run: |
+          set -euo pipefail
+          proxy="$(node edge/scripts/pick-haoka-proxy.mjs)"
+          echo "HAOKA_PROXY=$proxy" >> "$GITHUB_ENV"
+      - name: Sync
+        env:
+          HAOKA_USER: ${{ secrets.HAOKA_USER }}
+          HAOKA_PASSWORD: ${{ secrets.HAOKA_PASSWORD }}
+          OCR_SPACE_API_KEY: ${{ secrets.OCR_SPACE_API_KEY }}
+          HAOKA_SYNC_SECRET: ${{ secrets.HAOKA_SYNC_SECRET }}
+          HAOKA_SYNC_URL: https://unicanta-edge.pages.dev/api/v1/haoka-sync
+        run: node edge/scripts/haoka-private-sync.mjs

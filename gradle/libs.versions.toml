@@ -1,0 +1,97 @@
+[versions]
+# Build
+agp = "9.4.1"
+kotlin = "2.4.21"
+composeMultiplatform = "1.12.2"
+jvm = "21"
+android-compileSdk = "37"
+# compose 1.13 / backdrop 要求 minor SDK 37.1 以上（`requires compileSdk 37.1 or later`）
+android-compileSdkMinor = "2"
+android-targetSdk = "37"
+# Android 9: hidden API access (Shizuku and the ADB helper) is only handled from
+# there on. Also the floor desktop/web accept (see the device_android_too_old string).
+android-minSdk = "28"
+
+# Libraries
+androidxLifecycle = "2.11.0"
+navigationMpp = "2.10.0"
+kotlinxSerialization = "1.12.0"
+kotlinxDatetime = "0.8.0"
+kotlinxCoroutines = "1.11.0"
+ktor = "3.6.1"
+activityCompose = "1.13.0"
+biometric = "1.4.0-alpha07"
+coreKtx = "1.19.1"
+fragment = "1.9.1"
+hiddenapibypass = "6.2"
+shizuku = "13.1.5"
+# Dhizuku shares DeviceOwner instead of shell: same idea as Shizuku, narrower powers.
+dhizuku = "2.7.0"
+dadb = "2.0.0"
+kotlincrypto = "0.8.0"
+work = "2.10.2"
+# 底栏液态玻璃：把背后页面录一层再做高斯模糊 / 边缘折射（Android/desktop/wasm/ios 全平台产物）
+backdrop = "2.0.2"
+materialKolor = "4.1.1"
+# Pinned to the Android dependency set used by Eynnzerr/TelemetryCleaner 1.7.
+tcComposeBom = "2026.02.01"
+tcMaterial3 = "1.5.0-alpha08"
+tcNavigation3 = "1.0.1"
+tcKoin = "4.1.1"
+tcDatastore = "1.2.1"
+tcLifecycle = "2.8.3"
+tcLibsu = "6.0.0"
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+android-library = { id = "com.android.library", version.ref = "agp" }
+android-kotlin-multiplatform-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
+kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "composeMultiplatform" }
+compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+
+[libraries]
+androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
+androidx-biometric = { module = "androidx.biometric:biometric", version.ref = "biometric" }
+androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
+androidx-fragment = { module = "androidx.fragment:fragment", version.ref = "fragment" }
+androidx-lifecycle-viewmodel-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "androidxLifecycle" }
+androidx-lifecycle-runtime-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version.ref = "androidxLifecycle" }
+androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
+androidx-navigation-compose = { module = "org.jetbrains.androidx.navigation:navigation-compose", version.ref = "navigationMpp" }
+tc-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "tcComposeBom" }
+tc-compose-animation = { module = "androidx.compose.animation:animation" }
+tc-compose-material3 = { module = "androidx.compose.material3:material3", version.ref = "tcMaterial3" }
+tc-compose-ui = { module = "androidx.compose.ui:ui" }
+tc-compose-ui-graphics = { module = "androidx.compose.ui:ui-graphics" }
+tc-compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
+tc-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "tcDatastore" }
+tc-lifecycle-runtime-ktx = { module = "androidx.lifecycle:lifecycle-runtime-ktx", version.ref = "tcLifecycle" }
+tc-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "tcLifecycle" }
+tc-navigation3-runtime = { module = "androidx.navigation3:navigation3-runtime", version.ref = "tcNavigation3" }
+tc-navigation3-ui = { module = "androidx.navigation3:navigation3-ui", version.ref = "tcNavigation3" }
+tc-koin-android = { module = "io.insert-koin:koin-android", version.ref = "tcKoin" }
+tc-libsu-core = { module = "com.github.topjohnwu.libsu:core", version.ref = "tcLibsu" }
+tc-kotlinx-serialization-core = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core", version.ref = "kotlinxSerialization" }
+
+shizuku-api = { module = "dev.rikka.shizuku:api", version.ref = "shizuku" }
+shizuku-provider = { module = "dev.rikka.shizuku:provider", version.ref = "shizuku" }
+dhizuku-api = { module = "io.github.iamr0s:Dhizuku-API", version.ref = "dhizuku" }
+hiddenapibypass = { module = "org.lsposed.hiddenapibypass:hiddenapibypass", version.ref = "hiddenapibypass" }
+dadb = { module = "dev.mobile:dadb", version.ref = "dadb" }
+kotlincrypto-sha2 = { module = "org.kotlincrypto.hash:sha2", version.ref = "kotlincrypto" }
+backdrop = { module = "io.github.kyant0:backdrop", version.ref = "backdrop" }
+materialColorUtilities = { module = "com.materialkolor:material-color-utilities", version.ref = "materialKolor" }
+
+kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
+kotlinx-serialization-protobuf = { module = "org.jetbrains.kotlinx:kotlinx-serialization-protobuf", version.ref = "kotlinxSerialization" }
+kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinxDatetime" }
+kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
+kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "kotlinxCoroutines" }
+kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }
+ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
+ktor-client-websockets = { module = "io.ktor:ktor-client-websockets", version.ref = "ktor" }
+ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
+ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }

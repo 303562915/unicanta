@@ -1,0 +1,47 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "unicanta-edge",
+  "main": "src/index.js",
+  "compatibility_date": "2026-05-03",
+  "workers_dev": true,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "unicanta-edge",
+      "database_id": "3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // 聊天实时：每个会话一个 ChatRoom（src/chat-room.js）。`idFromName("chat:"+会话号)` 让同一个群
+  // 的所有连接落到同一个实例上，写侧发完消息往它打一下就能广播出去。Pages 那边通过
+  // `script_name = "unicanta-edge"` 绑同一个命名空间（见 edge-pages/wrangler.toml）。
+  "durable_objects": {
+    "bindings": [
+      { "name": "CHAT_ROOM", "class_name": "ChatRoom" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1-chat-room-sqlite", "new_sqlite_classes": ["ChatRoom"] }
+  ],
+  "vars": { "READINESS_RENEW_WHEN_SOURCE_DOWN": "true", "CHAT_ENABLED": "true", "HAOKA_SYNC_EXTERNAL": "true" },
+  "triggers": {
+    // 原来是 `*/2`：一天 720 轮。2026-12-15 实测把 D1 免费额度的「每日读取行数」(5,000,000)
+    // 烧穿了 —— 那一刻起所有端点都 fail-closed（`/api/v1/plans` 直接 503 not_ready），
+    // 要等 UTC 零点才恢复。
+    //
+    // 归因要说准：按小时看，cron 的基线是 ~40k 行/小时（约 960k/天，本身没超）；真正的 7.7M
+    // 是当天这一轮迁移 + 全量身份导入 + 若干条 `DELETE ... WHERE ... IN (SELECT ...)` 诊断查询
+    // 叠出来的。所以这次改频率是**保险**，不是根因修复：根因是「免费档只有 5M 行/天，
+    // 而整表 scan / count(*) / 导入比对这类操作一次就能吃掉几十万行」。
+    //
+    // Cron 保持 5 分钟，为 D1 留低读额度余量。后端看门狗复用这个触发器，每 10 分钟整点执行一次；
+    // 澎湃抓取任务自身每小时最多更新一次，所以共用 cron 不会增加 Hub 请求频率或大批量 D1 写入。
+    "crons": ["*/5 * * * *"]
+  },
+  "observability": {
+    "enabled": true
+  }
+}
+
+
+

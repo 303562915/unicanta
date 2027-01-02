@@ -1,0 +1,343 @@
+name: 🧪 Development APK
+
+on:
+  push:
+    branches:
+      - master
+    # 只在应用代码/构建可能变化时才编译开发版：纯后台（edge-pages / edge）、
+    # 文档站、仓库文档或运维数据提交不需要重编 APK，避免每次改管理端都推一个
+    # 与上一版完全相同的开发版给用户。workflow 文件自身不在忽略列表里，
+    # 所以改这个工作流仍会正常跑一次。
+    paths-ignore:
+      - "edge-pages/**"
+      - "edge/**"
+      - "docs/**"
+      - "site/**"
+      - "session-tasks/**"
+      - "ops/**"
+      - "backups/**"
+      - ".github/workflows/**"
+      - "*.md"
+  # 2026-11-27 加：**push 触发不够用。**
+  #
+  # 两个事实叠在一起会让开发版出不来：
+  #   1. `db-backup` 每 3～5 分钟往 master 提交一次，而它用的是 `GITHUB_TOKEN`——
+  #      GitHub 不会因为这种 push 再触发别的 workflow（防递归）。
+  #   2. 本工作流末尾那步 `Skip publication if this is no longer master HEAD`：
+  #      构建要几分钟，构建期间只要有人推了新提交，这一次就**构建成功但不发布**。
+  #
+  # 于是「代码刚推上去 → 构建中 → db-backup 又推了一条 → 跳过发布」会稳定发生，
+  # 表现成「明明构建成功了，下载页上还是旧包」。给一个手动入口，这种情况补一发就行。
+  workflow_dispatch:
+
+concurrency:
+  group: development-release-master
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    name: Build and publish signed development APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # published 只有真的把 dev prerelease 更新掉之后才是 true（跳过发布时为空），
+    # 钉钉通知 job 靠它判断「已经成功发布到新开发版本」。
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
+      version_name: ${{ steps.publish.outputs.version_name }}
+      # 图床上这份 APK 的文件名（含构建号）与是否传成功。**不能在这里传完整直链**：
+      # 直链里有 `unicanta`，而仓库某个 secret 的值是它的子串，GitHub 会以
+      # "may contain secret" 为由把含该子串的 job output 静默丢掉（logs 里是
+      # `Skip output '...' since it may contain secret`），下游拿到的就是空串。
+      # 所以直链由下游用这里传出的文件名自己拼（图床根地址在那边硬编码）。
+      apk_mirror_file: ${{ steps.imagebed.outputs.file }}
+      apk_mirror_ok: ${{ steps.imagebed.outputs.ok }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Java
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          java-version: "21"
+          distribution: temurin
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@34200a0beec884c862797c4cb3a7f0a9a0ce5c28 # v6
+        with:
+          cache-provider: enhanced
+
+      - name: Check signing secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.CANTA_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || { echo "CANTA_KEYSTORE_BASE64 is required" >&2; exit 1; }
+          test -n "$KEYSTORE_PASSWORD" || { echo "KEYSTORE_PASSWORD is required" >&2; exit 1; }
+          test -n "$KEY_ALIAS" || { echo "KEY_ALIAS is required" >&2; exit 1; }
+          test -n "$KEY_PASSWORD" || { echo "KEY_PASSWORD is required" >&2; exit 1; }
+
+      - name: Write signing files
+        env:
+          KEYSTORE_BASE64: ${{ secrets.CANTA_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$GITHUB_WORKSPACE/release.jks"
+          {
+            echo "storeFile=$GITHUB_WORKSPACE/release.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > "$GITHUB_WORKSPACE/key.properties"
+
+      - name: Build signed development APK
+        env:
+          CANTA_DEVELOPMENT_BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          chmod +x gradlew
+          ./gradlew :androidApp:assembleDev --stacktrace --no-daemon
+
+      - name: Prepare APK and checksums
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp androidApp/build/outputs/apk/dev/*.apk "dist/androidApp-release-${RUN_NUMBER}.apk"
+          cd dist
+          sha256sum "androidApp-release-${RUN_NUMBER}.apk" > "SHA256SUMS-${RUN_NUMBER}.txt"
+
+      - name: Upload R8 mapping (retrace crash stacks)
+        # 混淆之后线上堆栈只剩 `dp.l`、`yi3.setValue` 这种名字，光看堆栈定不到源码行
+        # （2026-11-28 那次「启动就闪退」就卡在这里）。mapping.txt 只有几十 KB，和这一版
+        # APK 一一对应，挂成 artifact 就能把堆栈原位翻回真名。
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: r8-mapping
+          path: androidApp/build/outputs/mapping/dev/mapping.txt
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Skip publication if this is no longer master HEAD
+        id: current
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch origin master
+          if [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/master)" ]; then
+            echo "is_head=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # 2026-11-27 改：**只比「是不是 HEAD」会把开发版永远卡在旧包。**
+          #
+          # `db-backup` 每 3～5 分钟往 master 提交一次，而这次构建也要三分钟左右 ——
+          # 于是「构建期间又进来一条提交」是常态，不是意外。实测连续两次构建都是
+          # `success` + `Publish rolling prerelease: skipped`，下载页停在 build 675。
+          #
+          # 但那些提交**只改数据/页面文件**（`site/` 整个目录：社区快照 JSON、榜单镜像清单
+          # `site/apps/mirror.json`、机场目录、下载页 HTML；`ops/db-backup/`；
+          # `composeApp/src/commonMain/composeResources/files/*_snapshot.json`），一行 Kotlin
+          # 都没动。用旧 HEAD 编出来的 APK 和新 HEAD 是同一份代码，
+          # 区别只有「打到包里的社区快照是哪一版」—— 而客户端拿到快照要从 GitHub 读，
+          # 内置那份只是断网兜底，旧一轮没有影响。
+          #
+          # `site/apps/mirror.json` 是 2026-12-15 补进来的：`github-actions[bot]` 推的这类清单
+          # 提交**不触发任何 workflow**，而它一落地就让正在跑的那一轮 `is_head=false`。于是
+          # 「bot 推清单 → 所有构建都跳过发布 → 下载页一直停在旧 build」，谁也发不出去。
+          #
+          # 所以判断改成：**我之后新增的提交里有没有非数据 JSON 的改动**。
+          # 没有 → 当作 HEAD，照发；有 → 真的等处在新 HEAD 的那次构建来发。
+          # 过滤目录与上面的 paths-ignore 对齐：edge / edge-pages / docs 等纯后台改动
+          # 不会触发新的开发版构建，也不能让正在跑的这轮把发布跳过。
+          changed=$(git diff --name-only HEAD origin/master || true)
+          code=$(printf '%s\n' "$changed" \
+            | grep -vE '^(site/|ops/|edge/|edge-pages/|docs/|session-tasks/|backups/|composeApp/src/commonMain/composeResources/files/|\.github/workflows/)' \
+            | grep -vE '^[^/]+\.md$' \
+            | grep -v '^$' || true)
+          if [ -z "$code" ]; then
+            echo "is_head=true" >> "$GITHUB_OUTPUT"
+            echo "Newer commits only touched snapshot JSON; code is identical, publishing anyway."
+          else
+            echo "is_head=false" >> "$GITHUB_OUTPUT"
+            echo "A newer master commit changes code; skipping this publication:"
+            printf '%s\n' "$code"
+          fi
+
+      - name: Publish rolling prerelease
+        id: publish
+        if: steps.current.outputs.is_head == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_NUMBER: ${{ github.run_number }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          VERSION_NAME=$(sed -n 's/^version_name=//p' gradle.properties)
+          test -n "$VERSION_NAME" || { echo "version_name is missing from gradle.properties" >&2; exit 1; }
+          test "$(printf '%s\n' "$VERSION_NAME" | wc -l)" -eq 1 || { echo "version_name must be unique in gradle.properties" >&2; exit 1; }
+          printf 'Development build\n\nversion: %s\ndevelopment-build: %s\n\nCommit: %s\n\nSigned with the same release key as stable APKs.\n' \
+            "$VERSION_NAME" "$RUN_NUMBER" "$COMMIT" > RELEASE_NOTES.md
+          if ! gh release view dev >/dev/null 2>&1; then
+            gh release create dev \
+              --target "$COMMIT" \
+              --title "Canta development builds" \
+              --notes "Preparing the first development build." \
+              --prerelease
+          fi
+          # --clobber: re-running this workflow for the same run number produces the same
+          # asset names, and without it the upload fails instead of replacing them.
+          gh release upload dev \
+            "dist/androidApp-release-${RUN_NUMBER}.apk" \
+            "dist/SHA256SUMS-${RUN_NUMBER}.txt" \
+            --clobber
+          gh release edit dev \
+            --title "Canta development build $RUN_NUMBER" \
+            --notes-file RELEASE_NOTES.md \
+            --prerelease
+          echo "published=true" >> "$GITHUB_OUTPUT"
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Prune old development APKs
+        # 2026-12-02 加：`dev` 是**滚动** prerelease，但 `gh release upload` 只会往上加，
+        # 从来没有删过旧的 —— 到 build 1109 时这个 release 上已经挂了 362 个 APK +
+        # 362 个 SHA256SUMS（合计 4.4 GB），release 页面被刷成几百行「安装包」。
+        # 下载页只需要最近几代（`pages.yml` 生成 `development.json` 的 history 取最近 8 个），
+        # 所以这里保留最近 KEEP 个构建，更老的 APK 与对应校验文件删掉。
+        # 放在发布之后、镜像之前：新包先落地，失败也不会把正在用的旧包删光。
+        if: steps.current.outputs.is_head == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP: 8
+        run: |
+          set -uo pipefail
+          RID=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/dev" --jq .id)
+          if [ -z "$RID" ]; then
+            echo "::warning::dev release not found, skip pruning"
+            exit 0
+          fi
+          TMP=$(mktemp -d)
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$RID/assets?per_page=100" \
+            --jq '.[] | "\(.name)\t\(.id)"' > "$TMP/assets.tsv"
+          awk -F'\t' '$1 ~ /^androidApp-release-[0-9]+\.apk$/ {
+              n = $1; sub(/^androidApp-release-/, "", n); sub(/\.apk$/, "", n);
+              print n "\t" $2;
+            }' "$TMP/assets.tsv" | sort -rn -k1 > "$TMP/apks.tsv"
+          TOTAL=$(wc -l < "$TMP/apks.tsv" | tr -d ' ')
+          echo "dev release has $TOTAL APK assets, keeping the newest $KEEP"
+          if [ "$TOTAL" -le "$KEEP" ]; then
+            exit 0
+          fi
+          tail -n +$((KEEP + 1)) "$TMP/apks.tsv" | while IFS=$'\t' read -r build asset_id; do
+            [ -z "$asset_id" ] && continue
+            if gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id" --silent; then
+              echo "deleted androidApp-release-$build.apk"
+            else
+              echo "::warning::failed to delete androidApp-release-$build.apk"
+              continue
+            fi
+            sum_id=$(awk -F'\t' -v want="SHA256SUMS-$build.txt" '$1 == want { print $2 }' "$TMP/assets.tsv")
+            if [ -n "$sum_id" ]; then
+              gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$sum_id" --silent \
+                && echo "deleted SHA256SUMS-$build.txt" \
+                || echo "::warning::failed to delete SHA256SUMS-$build.txt"
+            fi
+          done
+
+      - name: Mirror APK to the image bed
+        id: imagebed
+        # 只镜像真正发布出去的那一份（条件与上面同一个），而且失败不阻断发布：
+        # 图床只是国内下载更快的镜像，GitHub releases 上的直链才是权威产物。
+        if: steps.current.outputs.is_head == 'true'
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          # 地址、Token、根目录都不在 workflow 里另抄一份：直接读客户端里那份常量（ImageBed.kt），
+          # 以后换图床/换 Token/改目录只改一处。
+          SRC=composeApp/src/commonMain/kotlin/io/github/samolego/canta/data/imagebed/ImageBed.kt
+          BASE_URL=$(sed -n 's/.*const val BASE_URL = "\([^"]*\)".*/\1/p' "$SRC")
+          TOKEN=$(sed -n 's/.*const val TOKEN = "\([^"]*\)".*/\1/p' "$SRC")
+          ROOT_DIR=$(sed -n 's/.*const val ROOT = "\([^"]*\)".*/\1/p' "$SRC")
+          if [ -z "$BASE_URL" ] || [ -z "$TOKEN" ] || [ -z "$ROOT_DIR" ]; then
+            echo "::warning::image bed mirror skipped: BASE_URL / TOKEN / ROOT not found"
+            echo "file=" >> "$GITHUB_OUTPUT"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          APK="dist/androidApp-release-${RUN_NUMBER}.apk"
+          # 目录固定 <项目根>/apk：安装包单独一层，和头像（unicanta/头像）、群聊图（unicanta/群聊）分开。
+          FOLDER="${ROOT_DIR}/apk"
+          # 名字带构建号：每次发布都是一个**新 URL**，不会像固定名那样撞上已有对象
+          # （图床对同名文件不一定肯覆盖，2026-11-24 就出现过「上传成功但读到的还是旧包」）。
+          # 也不带项目名前缀：它要通过 job output 传给下游，含 `canta` 子串会被 GitHub 当 secret 丢掉。
+          NAME="latest-${RUN_NUMBER}.apk"
+          RESP=$(curl -sS --fail-with-body --max-time 600 -X POST "$BASE_URL/api/upload" \
+            -F "file=@${APK};type=application/vnd.android.package-archive;filename=${NAME}" \
+            -F "uid=${TOKEN}" \
+            -F "fileName=${NAME}" \
+            -F "folder=${FOLDER}" \
+            -F "overwrite=1" || true)
+          echo "$RESP"
+          # `|| true` 不能省：runner 的 `bash -e` 叠上 `set -o pipefail` 之后，图床回非 JSON（例如 500 的
+          # `error code: 1101`）会让 jq 非零退出，整步当场死掉 —— 下面那段「失败只 warning、不阻断发布」
+          # 的兜底就永远走不到。2026-12-16 就是这样：dev 已经发到 1774，却因为这一行让整轮判红，
+          # 连带 pages.yml 的 workflow_run 被跳过，下载页的 development.json 停在 1764。
+          URL=$(printf '%s' "$RESP" | jq -r '.url // empty' 2>/dev/null || true)
+          if [ -z "$URL" ]; then
+            echo "::warning::image bed mirror failed for $APK — the notice will carry the GitHub link only"
+            echo "file=" >> "$GITHUB_OUTPUT"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # 回读并把内容跟自己那份比对：图床"收下了"不等于"读出来就是这份"，
+          # 大小或摘要不对就当作没镜像（通知退回 GitHub 直链）。
+          EXPECT=$(sha256sum "$APK" | cut -d' ' -f1)
+          if curl -sS -o /tmp/mirror.apk --fail --max-time 300 "$URL" \
+             && [ "$(sha256sum /tmp/mirror.apk | cut -d' ' -f1)" = "$EXPECT" ]; then
+            echo "mirrored: $URL"
+            echo "file=$NAME" >> "$GITHUB_OUTPUT"
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::image bed copy does not match $APK (size/sha256 mismatch or unreadable)"
+            echo "file=" >> "$GITHUB_OUTPUT"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # 新包已经在图床上、且核对过了，才删旧的。
+          #
+          # **保留当前这一代 + 上一代**（2026-11-28 改，原来只留最新一份）：
+          # 客户端手里的 development.json 可能是缓存过的那份，里面的 `latest-<旧构建号>.apk`
+          # 一旦在图上被删掉，这次下载就先撞 404 再掉到 GitHub 那条——国内 GitHub 慢得离谱，
+          # 「怎么比浏览器慢多了」有一半是这么来的。两代最多 ~2×30 MB，图床放得下。
+          PREV_BUILDS=$(gh release view dev --repo "$GITHUB_REPOSITORY" --json assets \
+            --jq '.assets[].name' 2>/dev/null \
+            | sed -n 's/^androidApp-release-\([0-9][0-9]*\)\.apk$/\1/p' | sort -rn | head -12 || true)
+          KEPT_PREV=0
+          for b in $PREV_BUILDS; do
+            [ "$b" = "$RUN_NUMBER" ] && continue
+            KEPT_PREV=$((KEPT_PREV + 1))
+            if [ "$KEPT_PREV" -le 1 ]; then
+              echo "keep latest-${b}.apk (previous generation, for stale clients)"
+              continue
+            fi
+            DEL=$(curl -sS --max-time 60 -X POST "$BASE_URL/api/delete" \
+              -F "uid=${TOKEN}" -F "id=${FOLDER}/latest-${b}.apk" || true)
+            echo "cleanup latest-${b}.apk -> $DEL"
+          done
+          # 2026-11-24 之前那一轮用的固定名，一并清掉。
+          curl -sS --max-time 60 -X POST "$BASE_URL/api/delete" \
+            -F "uid=${TOKEN}" -F "id=${FOLDER}/latest.apk" > /dev/null || true
+
+  # 钉钉与群公告**不在这里**：它们由 pages.yml 在把 gh-pages 推上去之后发（见那边的 notify /
+  # notify-group）。本工作流跑完时下载页还是上一版，从这里发通知，用户点开装的会是旧包。
+

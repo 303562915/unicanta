@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dock_ball_motion_title">Dock ball physics</string>
+    <string name="dock_ball_motion_desc">Shake to let the balls collide and change order; when still they snap to magnetic slots. Off by default.</string>
+</resources>

@@ -1,0 +1,17 @@
+name: Autopilot PR Guard (retired)
+
+# Retired registration. Pull-request validation is owned by
+# `autopilot-pr-guard-v2.yml`; keep this legacy ID manual-only and harmless.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  retired:
+    name: Retired (use current PR Guard)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report replacement workflow
+        run: echo 'This workflow registration is retired; current PR checks use autopilot-pr-guard-v2.yml.'

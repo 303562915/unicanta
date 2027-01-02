@@ -1,0 +1,1105 @@
+name: 🗃️ Community DB backup
+
+# 把社区那一侧**用户真正贡献的内容**定时导出一份，提交进仓库。
+#
+# 为什么要有它：plans（方案）、community_comments（评论）、recommend_suggestions（推荐）、
+# description_fixes（描述修正）、level_fixes（档位修正）这些表是用户一条条攒出来的，库里丢了
+# 就是永久损失——代码可以重编，这些写不回来。Supabase 免费档的自动备份只是短周期，不能当存档。
+#
+# 数据源（2026-12-16 起）：默认路径「📤 Dump the community tables」只读 Cloudflare D1 HTTP API
+# （公开 *_visible 视图 + D1 本机权威增量，见 .github/scripts/d1-backup-export.py），不再调用
+# Supabase 导出公开内容；workflow_dispatch 的 backup_source=supabase 保留旧 Management API 路径作对照。
+#
+# 只导"该留的"，不导"不该进公开仓库的"（仓库是 public，这一点决定了下面这份名单）：
+#   * 不含 canta_users / canta_device_keys / update_reports / operation_failures 等身份、设备、
+#     遥测表——里面是 token、ip、机型与失败明细，导出来等于把用户的设备指纹公开。
+#   * plans.owner 是身份编号（canta_users.id），不是名字；名字走 owner_name 关联，这里只留编号，
+#     方案内容本身对社区可见（客户端本来就能读到全部方案）。
+#   * 评论作者同样只留编号（author），不留昵称之外的任何东西。
+#
+# 落点 ops/db-backup/（不是 backups/：那个是本地目录，被 gitignore 了）：
+#   旧 9 表：plans.json / plan_votes.json / comments.json / recommendations.json /
+#   description_fixes.json / level_fixes.json / airport_entries.json / crowd_airports.json /
+#   package_scores.json
+#   新公开内容（P1-7）：shared_plans / shared_plan_comments / shared_plan_votes /
+#   community_posts / post_comments / post_boosts / post_comment_boosts / post_likes /
+#   sponsor_entries / package_additions / package_addition_votes / level_fix_votes /
+#   level_fix_ballots / package_votes / comment_likes 各一份 JSON。shared_plan_* 只导 public
+#   可见行（private 行与 cover_image 不导出）；其余走 *_visible 公开投影、显式安全列或可见
+#   对象联查，绝不导出 token/device_key/android_id/邮箱等敏感列。新表由 D1 每轮整份替换，
+#   传入空表而旧文件非空时拒绝清空。
+#
+# 机场那两张（airport_entries / crowd_airports）2026-12-06 加：列表内容对所有人一样，与推荐条目
+# 同一条路子——数据库导出一份快照，客户端先读快照、读不到再问库。订阅链接
+# （airport_entries.subscribe_url）**不导出**：它只该按身份现发，列表接口本来也不带它。
+#   _meta.json —— 导出的时间、库的 ref、各表条数与指纹（sha256 前 16 位）、和上一版比的变化
+#   LATEST.md  —— 一眼能看懂的清单：导出时间、条数、比上次增了多少
+#
+#   site/db/plans.json —— **客户端也能直接读的那一份**：只含重启验证通过的方案，列名与
+#   `plans_for` / `plans_all` 的返回一致，点赞与评论数都已算好，按点赞排序。pages.yml 会把它一起
+#   发到 gh-pages，于是国内网络下 `https://303562915.github.io/unicanta/db/plans.json` 比
+#   raw.githubusercontent 稳。
+#
+#   2026-11-26 起它不只是兜底：客户端 `plansAll` / `plansFor` **优先读这份快照**，读不到才查库。
+#   原因是实测 `plans_all` 90 次调用读掉 596,253 个数据块（约 4.6 GB），而那台免费实例只有
+#   426 MB 内存、磁盘突发余额 0%。方案列表是所有人看同一份的只读内容，不该让每台手机各自
+#   去库里算一遍。**这份快照的鲜度因此直接决定列表的鲜度**，外部 cron 已提到 5 分钟一次。
+#
+# 频率与成本（2026-11-26 定）：
+#   * 现在由触发器写入轻量变更键；每轮按时间游标只读取受影响的行/聚合键，不再扫描并传输整张表。
+#     实际节省量以增量大小为准，不预估固定 MB 数。
+#   * 仓库是 **public**，Actions 对公开仓库**分钟数不计费**，所以 5 分钟一次不会产生账单；
+#     私有仓库才有每月 2,000 分钟的额度，不要把这个规则套错。
+#   * 数据库重启期间这一趟必然失败（`Database is possibly not accessible`），那是预期的，
+#     下一次就补上；**不要**为它加重试或改判失败语义。
+#
+# 隐私红线（改动时别破）：
+#   1. 只按下面的白名单列导出；新增一张表先想清楚它能不能公开。
+#   2. 任何"谁能看到什么"的判断都不在 SQL 里做——仓库保存的是完整快照，公开性由这张白名单保证。
+#   3. 评论正文里用户自己写的 @、链接照样在（客户端本来就看得到），不是这次新增的暴露面。
+#   4. 方案与评论的 `owner` / `author` 字段是**身份编号**（canta_users.id），不是 token：
+#      token 在 canta_users.token 里，那张表永远不导。
+
+on:
+  schedule:
+    # 仓库自带的定时：每小时一次（GitHub 的 schedule 会静默丢触发，所以这只是兜底，
+    # 真正的准点由外部 cron 打 workflow_dispatch；见 ops/ 下的说明）。
+    # 高频**不放在这里**：GitHub schedule 有最小间隔限制且丢触发概率更高。
+    - cron: "17 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "只跑导出、不提交（看形状用）"
+        type: boolean
+        default: false
+      backup_source:
+        description: "备份数据源：仅 Cloudflare D1"
+        type: choice
+        options:
+          - d1
+        default: d1
+
+permissions:
+  # contents: 提交快照；actions: 下面那步主动 dispatch pages.yml（见「补一次部署」）。
+  contents: write
+  actions: write
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+env:
+  OUT_DIR: ops/db-backup
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # ---------------------------------------------------------------- 最小间隔守卫
+      # 外部 cron（cron-job.org）现在**每 2 分钟**打一次 workflow_dispatch。仓库里那份
+      # ops/cron-job-org-db-backup.json 写的还是「每天 05:00」，和线上不一致，以线上为准。
+      #
+      # 以前每一轮都整趟导出：实测平均 22 秒、最长 64 秒的全量 SQL（九张表 + 一万两千多组
+      # jsonb_agg + 打包安全分数），会让小规格免费实例承受重复扫描。现在改为时间游标 + 变更键，
+      # 只读取受影响的行和分数包；仍保留 8 分钟守卫，避免高频触发对日志表和聚合查询造成额外压力。
+      # （2026-12-07 全量备份期间实测：inbox_summary_kinds 平均 205 ms、尖峰 2.9 s。）
+      #
+      # cron 那边改不到（账号不在仓库里），所以在自己这一侧兜一道：距上一轮**真的导出过**的
+      # 轮次不到 MIN_GAP_MINUTES 就整轮退出，连库都不碰。快照鲜度从 2 分钟变成 8 分钟——对
+      # 「方案列表 / 推荐 / 机场」这几份只读快照没有可见影响，它们本来就只在内容真变了才提交。
+      #
+      # ⚠️ 查「上一轮成功」时**不能**直接看 run 的 conclusion：被本守卫跳过的那一轮同样是
+      # success，于是 gap 永远是 2 分钟，守卫会把自己永久锁死（2026-12-07 06:38 实测踩到，
+      # 06:34 之后 4 轮全部空转）。所以要顺着 run 列表往前找「📤 Dump 那一步真的 success」
+      # 的那一轮，用它的 created_at 当天花板。
+      #
+      # 不挡的两种情况：上一轮失败（要补）、dry_run（手动跑就是想看形状）。
+      - name: ⏱️ 最小间隔守卫
+        id: guard
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          MIN_GAP_MINUTES=8
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            echo "dry_run：守卫不挡。"
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          API="https://api.github.com/repos/${GITHUB_REPOSITORY}/actions"
+          AUTH=(-H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json"
+                -H "X-GitHub-Api-Version: 2022-11-28")
+          # 每 2 分钟一个 run、每 8 分钟一次真导出 → 真实的那一轮就在最近 6 个里，足够了。
+          AGAIN=$(curl -sS -m 30 "${AUTH[@]}" \
+            "$API/workflows/db-backup.yml/runs?status=success&per_page=6" \
+          | jq -r '.workflow_runs[]? | "\(.id) \(.created_at)"' 2>/dev/null || true)
+          LAST=""
+          while read -r ID CREATED; do
+            [ -z "${ID:-}" ] && continue
+            # 只认这一步真的跑过、真的成功的那一轮。
+            DUMP=$(curl -sS -m 30 "${AUTH[@]}" "$API/runs/$ID/jobs" \
+              | jq -r '.jobs[0].steps[]? | select(.name | test("Dump the community")) | .conclusion' \
+              2>/dev/null || true)
+            if [ "$DUMP" = "success" ]; then
+              LAST=$CREATED
+              echo "最近一次真导出：run $ID @ $CREATED"
+              break
+            fi
+          done <<< "$AGAIN"
+          if [ -n "$LAST" ]; then
+            GAP=$(( ( $(date -u +%s) - $(date -u -d "$LAST" +%s) ) / 60 ))
+            if [ "$GAP" -lt "$MIN_GAP_MINUTES" ]; then
+              echo "上次真导出在 ${GAP} 分钟前（< ${MIN_GAP_MINUTES}），本轮整轮跳过，不碰库。"
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "上次真导出在 ${GAP} 分钟前，照常导出。"
+          else
+            echo "查不到真导出记录（首次 / API 失败），照常导出。"
+          fi
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        # 守卫跳过的那一轮不必克隆（fetch-depth: 0 是完整历史，克隆本身也要几十秒）。
+        if: ${{ steps.guard.outputs.skip != 'true' }}
+        with:
+          ref: master
+          # 完整历史：用 git 里上一版 JSON 算"比上次多了多少"，浅克隆会拿不到。
+          fetch-depth: 0
+
+      # ---------------------------------------------------------------- 导出
+      # 默认走 Cloudflare D1 HTTP API（只读 SELECT，见 .github/scripts/d1-backup-export.py）。
+      # workflow_dispatch 的 backup_source=supabase 保留旧的 Supabase Management API 路径作对照。
+      # 旧路径一整段 SQL 一次发出去（simple query protocol 下是隐式事务），回的是一个 JSON 对象。
+      - name: 📤 Dump the community tables
+        id: delta
+        if: ${{ steps.guard.outputs.skip != 'true' }}
+        env:
+          BACKUP_SOURCE: d1
+          CLOUDFLARE_D1_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: b26f72da84a182f2702ae1e1b175c467
+          CLOUDFLARE_D1_DATABASE_ID: 3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          PROJECT_REF: axuhfogeovtsbxokqccf
+        run: |
+          set -euo pipefail
+          if [ "$BACKUP_SOURCE" != "supabase" ]; then
+            # 默认：只读 Cloudflare D1 的 *_visible 投影 + 本机权威增量，拼成旧 Merge 脚本认识的 delta。
+            # D1 没有服务端时间游标；这一轮失败时不会写任何文件，下一轮重新全量读取可见状态即可。
+            # 导出脚本只发 SELECT；隐私白名单（不碰身份/设备/遥测/聊天/订阅链接）在脚本头注明。
+            echo "备份源：Cloudflare D1（默认）"
+            python3 .github/scripts/d1-backup-export.py \
+              --archive-dir "$OUT_DIR" \
+              --delta-out /tmp/delta.json \
+              --counts-out /tmp/plan_vote_counts.json
+            SNAPSHOT_AT=$(jq -r '.snapshot_at' /tmp/delta.json)
+            echo "snapshot_at=$SNAPSHOT_AT" >> "$GITHUB_OUTPUT"
+            echo "snapshot_at=$SNAPSHOT_AT"
+            jq -r '"D1 导出：plans=\(.dump.plans|length) plan_votes=\(.dump.plan_votes|length) comments=\(.dump.comments|length) recommendations=\(.dump.recommendations|length) description_fixes=\(.dump.description_fixes|length) level_fixes=\(.dump.level_fixes|length) airports=\(.dump.airport_entries|length) crowds=\(.dump.crowd_airports|length) package_scores=\(.dump.package_scores|map(.scores|length)|add // 0)"' /tmp/delta.json
+            jq -r '"D1 新公开表：shared_plans=\(.dump.shared_plans|length) shared_plan_comments=\(.dump.shared_plan_comments|length) shared_plan_votes=\(.dump.shared_plan_votes|length) posts=\(.dump.community_posts|length) post_comments=\(.dump.post_comments|length) post_boosts=\(.dump.post_boosts|length) post_comment_boosts=\(.dump.post_comment_boosts|length) post_likes=\(.dump.post_likes|length) sponsor=\(.dump.sponsor_entries|length) package_additions=\(.dump.package_additions|length) package_addition_votes=\(.dump.package_addition_votes|length) level_fix_votes=\(.dump.level_fix_votes|length) level_fix_ballots=\(.dump.level_fix_ballots|length) package_votes=\(.dump.package_votes|length) comment_likes=\(.dump.comment_likes|length)"' /tmp/delta.json
+            exit 0
+          fi
+          echo "备份源：Supabase（旧路径，仅对照）"
+          # 数据库端只返回上次游标之后变动的主键及对应行；时间游标在成功落地后推进。
+          SQL='select private.db_backup_delta_incremental() as dump'
+          echo "--- querying time-based delta ---"
+          RESP=""
+          CODE=1
+          for attempt in 1 2 3 4 5; do
+            set +e
+            RESP=$(printf '%s' "$SQL" | jq -Rs '{query: .}' | curl -sS --fail-with-body -X POST \
+              "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H "Content-Type: application/json" \
+              --data-binary @- 2>&1)
+            CODE=$?
+            set -e
+            if [ "$CODE" -eq 0 ] && printf '%s' "$RESP" | jq -e '.[0].dump.snapshot_at and .[0].dump.changes and .[0].dump.dump' > /dev/null 2>&1; then
+              break
+            fi
+            if [ "$attempt" -lt 5 ]; then
+              wait=$((attempt * 20))
+              echo "::warning::增量导出第 $attempt 次没成（code=$CODE）：$(printf '%s' "$RESP" | head -c 160)"
+              echo "  ${wait}s 后重试"
+              sleep "$wait"
+            fi
+          done
+          if [ "$CODE" -ne 0 ]; then
+            echo "::error::增量导出失败：$RESP"
+            exit 1
+          fi
+          echo "$RESP" | jq -e '.[0].dump' > /tmp/delta.json
+          SNAPSHOT_AT=$(jq -r '.snapshot_at' /tmp/delta.json)
+          echo "snapshot_at=$SNAPSHOT_AT" >> "$GITHUB_OUTPUT"
+          echo "snapshot_at=$SNAPSHOT_AT"
+          jq -r '"增量键数：plans=\(.changes.plans|length) plan_votes=\(.changes.plan_vote_plan_ids|length) comments=\(.changes.comments|length) recommendations=\(.changes.recommendations|length) description_fixes=\(.changes.description_fixes|length) level_fixes=\(.changes.level_fixes|length) airports=\(.changes.airport_entries|length) crowds=\(.changes.crowd_airports|length) score_groups=\(.changes.package_score_groups|length)"' /tmp/delta.json
+      # ---------------------------------------------------------------- 落地
+      # 一张表一个文件：diff 才读得懂，出事故也只回滚得动那一份。
+      - name: 🧩 Merge changed rows into the full snapshots
+        if: ${{ steps.guard.outputs.skip != 'true' }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          out = Path('ops/db-backup')
+          delta = json.load(open('/tmp/delta.json', encoding='utf-8'))
+          changes = delta['changes']
+          incoming = delta['dump']
+
+          def load_rows(name):
+              path = out / f'{name}.json'
+              if not path.exists():
+                  raise SystemExit(f'缺少已有完整快照：{path}；拒绝用增量覆盖成半份文件')
+              rows = json.load(open(path, encoding='utf-8'))
+              if not isinstance(rows, list):
+                  raise SystemExit(f'快照格式不是数组：{path}')
+              return rows
+
+          def write_rows(name, rows):
+              path = out / f'{name}.json'
+              with open(path, 'w', encoding='utf-8') as f:
+                  json.dump(rows, f, ensure_ascii=False, indent=1, sort_keys=True)
+                  f.write('\n')
+
+          def merge(name, changed_values, row_key, order_key=None):
+              changed = {str(value) for value in changed_values}
+              old = load_rows(name)
+              new = incoming.get(name) or []
+              if not changed:
+                  print(f'{name}: 0 个变更键，保留 {len(old)} 行（不重写文件）')
+                  return old
+              merged = {str(row.get(row_key)): row for row in old
+                        if str(row.get(row_key)) not in changed}
+              for row in new:
+                  merged[str(row.get(row_key))] = row
+              rows = list(merged.values())
+              rows.sort(key=order_key or (lambda row: str(row.get(row_key) or '')))
+              write_rows(name, rows)
+              print(f'{name}: 变更键 {len(changed)}，当前 {len(rows)} 行')
+              return rows
+
+          def merge_partition(name, changed_values, partition_key, order_key=None):
+              changed = {str(value) for value in changed_values}
+              old = load_rows(name)
+              if not changed:
+                  print(f'{name}: 0 个变更分区，保留 {len(old)} 行（不重写文件）')
+                  return old
+              new = incoming.get(name) or []
+              rows = [row for row in old if str(row.get(partition_key)) not in changed]
+              rows.extend(new)
+              rows.sort(key=order_key or (lambda row: str(row.get(partition_key) or '')))
+              write_rows(name, rows)
+              print(f'{name}: 替换 {len(changed)} 个分区，当前 {len(rows)} 行')
+              return rows
+
+          full = {}
+          full['plans'] = merge('plans', changes['plans'], 'id')
+          full['plan_votes'] = merge_partition(
+              'plan_votes', changes['plan_vote_plan_ids'], 'plan_id',
+              lambda row: (str(row.get('plan_id') or ''), row.get('created_at') or '', str(row.get('voter') or '')))
+          full['comments'] = merge('comments', changes['comments'], 'id')
+          full['recommendations'] = merge('recommendations', changes['recommendations'], 'id')
+          full['description_fixes'] = merge('description_fixes', changes['description_fixes'], 'id')
+          full['level_fixes'] = merge('level_fixes', changes['level_fixes'], 'id')
+          full['airport_entries'] = merge('airport_entries', changes['airport_entries'], 'id')
+          full['crowd_airports'] = merge('crowd_airports', changes['crowd_airports'], 'id')
+
+          # package_scores 是按 ROM 分组的安全分数快照。
+          # D1 路径每轮导出完整可见状态，带 changes.package_scores_full=true：整份替换，
+          # 不再读取 / 保留上一版由 Supabase 生成的分组。行已由导出脚本按 main_rom 归到
+          # rom_version=-1 分组，字段仍是旧快照的 pkg/uninstalls/small_batch/verdict/updated_at。
+          # Supabase 旧路径没有这个标记，继续走按 package_score_keys 的增量替换逻辑。
+          score_path = Path('site/db/package_scores.json')
+          def group_key(row):
+              return json.dumps([row.get('rom'), row.get('rom_version')], ensure_ascii=False, separators=(',', ':'))
+          def normalize_score_groups(groups):
+              merged_groups = {}
+              for row in groups:
+                  group = group_key(row)
+                  current = merged_groups.setdefault(group, {
+                      'rom': row.get('rom'), 'rom_version': row.get('rom_version'), 'scores': []})
+                  by_package = {str(item.get('pkg') or ''): item
+                                for item in (current.get('scores') or [])}
+                  for item in row.get('scores') or []:
+                      by_package[str(item.get('pkg') or '')] = item
+                  current['scores'] = sorted(by_package.values(), key=lambda item: str(item.get('pkg') or ''))
+              rows = [row for row in merged_groups.values() if row.get('scores')]
+              rows.sort(key=lambda row: (str(row.get('rom') or ''), int(row.get('rom_version') or 0)))
+              return rows
+
+          if changes.get('package_scores_full'):
+              score_groups = normalize_score_groups(incoming.get('package_scores') or [])
+              if not score_groups and score_path.exists():
+                  old_groups = json.load(open(score_path, encoding='utf-8'))
+                  if old_groups:
+                      raise SystemExit('D1 package_scores_snapshot 为空，拒绝清空已有的 site/db/package_scores.json')
+              with open(score_path, 'w', encoding='utf-8') as f:
+                  json.dump(score_groups, f, ensure_ascii=False, indent=1, sort_keys=True)
+                  f.write('\n')
+              print(f'package_scores: D1 全量替换，当前 {len(score_groups)} 组')
+          else:
+              if not score_path.exists():
+                  raise SystemExit('缺少 site/db/package_scores.json；拒绝用增量生成半份快照')
+              score_groups = json.load(open(score_path, encoding='utf-8'))
+              affected_packages = {}
+              for key in changes.get('package_score_keys', []):
+                  pkg = str(key.get('pkg') or '')
+                  for version in {key.get('rom_version'), -1}:
+                      group = group_key({'rom': key.get('rom'), 'rom_version': version})
+                      affected_packages.setdefault(group, set()).add(pkg)
+              if affected_packages:
+                  merged_groups = {}
+                  for row in score_groups:
+                      group = group_key(row)
+                      if group not in affected_packages:
+                          merged_groups[group] = row
+                          continue
+                      remaining = [item for item in (row.get('scores') or [])
+                                   if str(item.get('pkg') or '') not in affected_packages[group]]
+                      if remaining:
+                          merged_groups[group] = {**row, 'scores': remaining}
+                  for row in incoming.get('package_scores') or []:
+                      group = group_key(row)
+                      current = merged_groups.setdefault(group, {
+                          'rom': row.get('rom'), 'rom_version': row.get('rom_version'), 'scores': []})
+                      by_package = {str(item.get('pkg') or ''): item
+                                    for item in (current.get('scores') or [])}
+                      for item in row.get('scores') or []:
+                          by_package[str(item.get('pkg') or '')] = item
+                      current['scores'] = sorted(by_package.values(), key=lambda item: str(item.get('pkg') or ''))
+                  score_groups = [row for row in merged_groups.values() if row.get('scores')]
+                  score_groups.sort(key=lambda row: (str(row.get('rom') or ''), int(row.get('rom_version') or 0)))
+                  with open(score_path, 'w', encoding='utf-8') as f:
+                      json.dump(score_groups, f, ensure_ascii=False, indent=1, sort_keys=True)
+                      f.write('\n')
+                  print(f'package_scores: 更新 {len(affected_packages)} 个 ROM 分组内的变更包，当前 {len(score_groups)} 组')
+              else:
+                  print(f'package_scores: 0 个变更包，保留 {len(score_groups)} 组（不重写文件）')
+
+          full['package_scores'] = score_groups
+
+          # 新的 D1 权威公开内容表：整份替换 + 空表保护。只有 delta.changes 里带
+          # `<table>_full` 的表才动；Supabase 旧对照路径没有这些标记，已有归档保持原样。
+          import sys
+          sys.path.insert(0, '.github/scripts')
+          from db_backup_merge import merge_new_public_tables
+          merge_new_public_tables(out, incoming, changes)
+
+          with open('/tmp/dump.json', 'w', encoding='utf-8') as f:
+              json.dump(full, f, ensure_ascii=False, separators=(',', ':'))
+              f.write('\n')
+          print('增量已合并为本轮本地完整快照；数据库没有全表导出。')
+          PY
+      - name: 🧾 Write meta and the human list
+        id: content
+        if: ${{ steps.guard.outputs.skip != 'true' }}
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          BACKUP_SOURCE: d1
+          SNAPSHOT_AT: ${{ steps.delta.outputs.snapshot_at }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, hashlib, subprocess, datetime
+
+          out = os.environ['OUT_DIR']
+          tables = ['plans', 'plan_votes', 'comments', 'recommendations',
+                    'description_fixes', 'level_fixes', 'airport_entries', 'crowd_airports',
+                    'shared_plans', 'shared_plan_comments', 'shared_plan_votes',
+                    'community_posts', 'post_comments', 'post_boosts', 'post_comment_boosts',
+                    'post_likes', 'sponsor_entries', 'package_additions',
+                    'package_addition_votes', 'level_fix_votes', 'level_fix_ballots',
+                    'package_votes', 'comment_likes']
+
+          def load(path):
+              try:
+                  return json.load(open(path, encoding='utf-8'))
+              except Exception:
+                  return None
+
+          counts, digests, previous = {}, {}, {}
+          for t in tables:
+              path = f'{out}/{t}.json'
+              rows = load(path)
+              counts[t] = len(rows) if rows is not None else 0
+              digests[t] = hashlib.sha256(
+                  json.dumps(rows, ensure_ascii=False, sort_keys=True).encode('utf-8')
+              ).hexdigest()[:16]
+              # 上一版来自 git（工作区里这份已经被这一次覆盖），拿不到就当作 0。
+              try:
+                  raw = subprocess.run(
+                      ['git', 'show', f'HEAD:{path}'], capture_output=True, check=True
+                  ).stdout
+                  previous[t] = len(json.loads(raw))
+              except Exception:
+                  previous[t] = 0
+
+          # ---------------------------------------------------------------------------------
+          # 「内容没变就不提交」：15 分钟一次调度时，八张表绝大多数轮次是同一个指纹，只有
+          # exported_at 在变。照旧提交就会一天堆 96 个只改时间戳的 commit，历史彻底没法读。
+          #
+          # 判据只看**数据本身**：这次八张表的指纹串，和上一版 _meta.json 里记的那串比。
+          # 一样 → 写进 GITHUB_OUTPUT 并退出，不碰任何文件（连 _meta.json 都不改）。
+          # 不一样 → 正常写 meta 与 LATEST.md，后面的提交步骤会把这一份推上去。
+          #
+          # 特殊情形：仓库里还没有 _meta.json（第一次跑），或者上一版没有 digests 字段
+          # （老格式），一律当作「变了」，保证第一次一定能落地。
+          # ---------------------------------------------------------------------------------
+          # 指纹只管「八张表内容变没变」——提交信息里的「变化：…」是从它算的。
+          digest_fingerprint = '|'.join(f'{t}:{digests[t]}' for t in tables)
+          old_fingerprint = ''
+          try:
+              old_meta = json.loads(subprocess.run(
+                  ['git', 'show', f'HEAD:{out}/_meta.json'],
+                  capture_output=True, check=True
+              ).stdout)
+              old_digests = old_meta.get('digests') or {}
+              if old_digests:
+                  old_fingerprint = '|'.join(
+                      f'{t}:{old_digests.get(t, "")}' for t in tables)
+          except Exception:
+              old_meta = {}
+              old_fingerprint = ''
+
+          # 客户端快照也参与判断：只有票数变化时 plans.json 会变，而 plans 表本身没变。
+          snapshot_path = 'site/db/plans.json'
+          try:
+              old_snapshot = subprocess.run(
+                  ['git', 'show', f'HEAD:{snapshot_path}'], capture_output=True, check=True
+              ).stdout
+              old_snapshot_sha = hashlib.sha256(old_snapshot).hexdigest()
+          except Exception:
+              old_snapshot_sha = ''
+          try:
+              new_snapshot_sha = hashlib.sha256(
+                  open(snapshot_path, 'rb').read()).hexdigest()
+          except Exception:
+              new_snapshot_sha = ''
+
+          # 包的安全分数（package_scores_for 的快照）同理：它由只增不减的计数算出来，
+          # 表没变它也可能变（新事件落在没人上报过的 ROM 版本上就会多出一行）。
+          # 和 plans 一样按**文件内容**比：工作区里那份是上一轮工作流写下的。
+          scores_path = 'site/db/package_scores.json'
+          try:
+              old_scores_sha = hashlib.sha256(subprocess.run(
+                  ['git', 'show', f'HEAD:{scores_path}'], capture_output=True, check=True
+              ).stdout).hexdigest()
+          except Exception:
+              old_scores_sha = ''
+          try:
+              new_scores_sha = hashlib.sha256(open(scores_path, 'rb').read()).hexdigest()
+          except Exception:
+              new_scores_sha = ''
+
+          # 仓库里还没有 package_scores.json（这个快照刚落地）时 old_scores_sha 是空串，
+          # 那一份永远等不到「变化」——所以「文件不存在」也要单独当一次变化，
+          # 否则第一份要等到某张表变化才会生成。
+          missing_scores = (old_scores_sha == '' or new_scores_sha == '')
+
+          content_changed = (
+              old_fingerprint == ''                      # 没有上一版，或有但缺 digests
+              or old_fingerprint != digest_fingerprint    # 数据变了
+              or (old_snapshot_sha and old_snapshot_sha != new_snapshot_sha)
+              or old_scores_sha != new_scores_sha
+              or missing_scores
+          )
+
+          changed_tables = [t for t in tables
+                            if not old_fingerprint
+                            or f':{digests[t]}' not in old_fingerprint
+                            or old_fingerprint.split('|')[[f'{x}:' for x in tables].index(f'{t}:')]
+                               != f'{t}:{digests[t]}']
+          if old_scores_sha != new_scores_sha or missing_scores:
+              changed_tables.append('package_scores')
+
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as f:
+              f.write(f'changed={"true" if content_changed else "false"}\n')
+              f.write(f'changed_tables={",".join(changed_tables)}\n')
+              f.write(f'fingerprint={digest_fingerprint}\n')
+
+          if not content_changed:
+              print('内容未变（八张表指纹与上一版一致），不写 meta、不提交。')
+              print(f'fingerprint={digest_fingerprint}')
+              raise SystemExit(0)
+
+          print(f'指纹有变化，写文件。变了的是：{changed_tables or "全量（首次或旧格式）"}')
+
+          source = os.environ.get('BACKUP_SOURCE', 'd1')
+          exported_at = os.environ.get('SNAPSHOT_AT') or datetime.datetime.now(datetime.timezone.utc) \
+                                      .isoformat(timespec='seconds').replace('+00:00', 'Z')
+          if source == 'supabase':
+              meta = {
+                  '_about': 'User-contributed community content, exported from the Supabase project by '
+                            '.github/workflows/db-backup.yml. Identity, device and telemetry tables are '
+                            'deliberately excluded — see the workflow header for the exact list.',
+                  'project_ref': os.environ.get('PROJECT_REF', 'axuhfogeovtsbxokqccf'),
+                  'exported_at': exported_at,
+                  'tables': counts,
+                  'digests': digests,
+                  'previous_counts': previous,
+              }
+          else:
+              meta = {
+                  '_about': 'User-contributed community content, exported from Cloudflare D1 (public '
+                            '*_visible projections plus local authoritative rows) by '
+                            '.github/workflows/db-backup.yml. Identity, device and telemetry tables are '
+                            'deliberately excluded — see the workflow header for the exact list.',
+                  'source': 'cloudflare-d1',
+                  'd1_database_id': '3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b',
+                  'exported_at': exported_at,
+                  'tables': counts,
+                  'digests': digests,
+                  'previous_counts': previous,
+                  'gaps': {
+                      'plan_votes': 'D1 只保存本机增量 plan_votes；历史逐人票不在 D1。归档沿用上一版历史行并叠加本机增量，不伪造逐人票。',
+                      'package_scores': 'D1 package_scores_snapshot 只有全局聚合（每包一行，带 main_rom），没有按 ROM/版本的计数；快照按 main_rom 归入 rom_version=-1 分组，不能还原旧的逐版本分组。',
+                  },
+              }
+          with open(f'{out}/_meta.json', 'w', encoding='utf-8') as f:
+              json.dump(meta, f, ensure_ascii=False, indent=2)
+              f.write('\n')
+
+          labels = {
+              'plans': '方案 plans',
+              'plan_votes': '方案点赞 plan_votes',
+              'comments': '评论 community_comments',
+              'recommendations': '推荐条 recommend_suggestions',
+              'description_fixes': '描述修正 description_fixes',
+              'level_fixes': '档位修正 level_fixes',
+              'airport_entries': '机场 airport_entries',
+              'crowd_airports': '众筹机场 crowd_airports',
+              'shared_plans': '分享方案 shared_plans（仅 public）',
+              'shared_plan_comments': '分享方案评论 shared_plan_comments（仅 public、非隐藏）',
+              'shared_plan_votes': '分享方案票 shared_plan_votes（仅 public 方案）',
+              'community_posts': '帖子 community_posts',
+              'post_comments': '回帖 post_comments',
+              'post_boosts': '顶帖 post_boosts',
+              'post_comment_boosts': '楼层顶帖 post_comment_boosts（可见帖与楼层）',
+              'post_likes': '帖子赞 post_likes（有效行）',
+              'sponsor_entries': '赞助墙 sponsor_entries',
+              'package_additions': '包新增 package_additions',
+              'package_addition_votes': '包新增票 package_addition_votes',
+              'level_fix_votes': '级别修正提案票 level_fix_votes',
+              'level_fix_ballots': '级别三维选票 level_fix_ballots（聚合）',
+              'package_votes': '包级投票 package_votes（聚合）',
+              'comment_likes': '评论赞 comment_likes（可见评论）',
+          }
+          lines = [
+              '# 社区数据库备份',
+              '',
+              f'最近一次导出：{meta["exported_at"]}',
+              '',
+              '调度：仓库自带 `schedule`（见 `db-backup.yml`）或外部 cron 打 '
+              '`workflow_dispatch`。**内容没变时不写文件、不提交**——所以这里的「最近一次导出」'
+              '指的是「最近一次内容真的变了」。',
+              '',
+              '只含用户贡献的社区内容；身份表、设备表、遥测表不在里面（见工作流头部说明）。',
+              '',
+              '| 表 | 条数 | 上一次 | 变化 | 指纹 |',
+              '| --- | ---: | ---: | ---: | --- |',
+          ]
+          for t in tables:
+              delta = counts[t] - previous[t]
+              sign = f'+{delta}' if delta > 0 else ('—' if delta == 0 else str(delta))
+              lines.append(f'| {labels[t]} | {counts[t]} | {previous[t]} | {sign} | `{digests[t]}` |')
+          if source != 'supabase':
+              lines += [
+                  '',
+                  '> D1 备注：plan_votes 的历史逐人票不在 D1，归档 = 上一版历史基线行 + D1 本机增量；'
+                  '`package_scores` 来自 D1 全局聚合，按 main_rom 归入 rom_version=-1 分组（没有逐版本分组）。',
+              ]
+          lines += [
+              '',
+              '恢复：把对应 JSON 读回库里的那张表（`plans` 需要先补齐 `owner` 对应的 `canta_users` 行，',
+              '否则作者会显示成编号）。这一步是手工的，别在 CI 里做。',
+              '',
+          ]
+          print('\n'.join(lines))
+          PY
+
+      - name: 📦 Also drop a client snapshot
+        id: snapshot
+        if: ${{ steps.guard.outputs.skip != 'true' && (steps.content.outputs.changed == 'true' || inputs.dry_run) }}
+        # 客户端也能直接读的那一份：和 plan_public_snapshot() 的返回**同形状**（列名一致），
+        # 所以「后端连不上时先读 GitHub，再接后端」在客户端只需要一个 parser。
+        # 放在 site/db/ 下，pages.yml 会一起发到 gh-pages：国内走 Pages 比 raw.githubusercontent 稳。
+        #
+        # 上一步说「内容没变」时这一步整个跳过：新文件会覆盖工作区里那份旧的，
+        # 那样 `git add` 就会看到一个只差格式的脏文件，等于把「不提交」又绕开了。
+        run: |
+          set -euo pipefail
+          mkdir -p site/db
+          python3 - <<'PY'
+          import json
+
+          src = json.load(open('/tmp/dump.json', encoding='utf-8'))
+
+          # 先把两个计数汇总成字典再拼行。
+          #
+          # 原来写的是 `sum(1 for v in plan_votes if ...)` 塞在每行里 ——
+          # 那是 142 行 × 4398 条点赞 ≈ 62 万次字符串比较，而且加评论数会再翻一遍。
+          # 一次 group-by 之后每行只是查字典，源码也跟着短了。
+          vote_count = {}
+          for v in src.get('plan_votes', []):
+              k = str(v.get('plan_id'))
+              vote_count[k] = vote_count.get(k, 0) + 1
+
+          # D1 默认路径：plans_visible.votes 已经给出「快照基线 + 本机票」的聚合数，
+          # 历史逐人票不在 D1（归档 plan_votes 只保留上一版历史行 + 本机增量），所以票数优先用这份聚合。
+          # Supabase 旧路径没有这个文件，回退到按 plan_votes 逐行计数。
+          try:
+              with open('/tmp/plan_vote_counts.json', encoding='utf-8') as f:
+                  d1_vote_counts = json.load(f)
+          except Exception:
+              d1_vote_counts = {}
+
+          # 只算方案评论（kind = 'plan'），与 RPC 里那句
+          # `count(*) from community_comments where kind='plan' and target=p.id` 同一个口径。
+          comment_count = {}
+          for c in src.get('comments', []):
+              if c.get('kind') != 'plan':
+                  continue
+              k = str(c.get('target'))
+              comment_count[k] = comment_count.get(k, 0) + 1
+
+          # 和 RPC 的返回列对齐：客户端 parsePlans 读的就是这些键。
+          rows = []
+          for p in src.get('plans', []):
+              if not p.get('reboot_verified'):
+                  continue
+              pid = str(p['id'])
+              rows.append({
+                  'id': p['id'],
+                  'title': p['title'],
+                  'note': p.get('note') or '',
+                  'packages': p.get('packages') or [],
+                  'votes': int(d1_vote_counts[pid]) if pid in d1_vote_counts else vote_count.get(pid, 0),
+                  # 客户端优先读这份快照后，评论数必须在这里就算好 ——
+                  # 少了它卡片上的评论角标会一直是 0（plans_all 是后端算的，快照没人算）。
+                  'comments': comment_count.get(pid, 0),
+                  'created_at': p.get('created_at'),
+                  'rebooted_at': p.get('rebooted_at'),
+                  'owner': p.get('owner') or '',
+                  'is_test': p.get('is_test') or False,
+                  'owner_name': '',
+                  'brand': p.get('brand') or '',
+                  'model': p.get('model') or '',
+                  'market_name': p.get('market_name') or '',
+                  'rom': p.get('rom') or '',
+                  'rom_version': p.get('rom_version') or 0,
+                  'rom_build': p.get('rom_build') or '',
+                  'sdk': p.get('sdk') or 0,
+              })
+          rows.sort(key=lambda r: (-r['votes'], r['id']))
+
+          with open('site/db/plans.json', 'w', encoding='utf-8') as f:
+              json.dump(rows, f, ensure_ascii=False, indent=1, sort_keys=True)
+              f.write('\n')
+          print(f'site/db/plans.json: {len(rows)} verified plans')
+
+          # 同一份也放进 App 的打包资源：断网的人要靠它，见 PlanRepository.offlinePlans()
+          # 最后一层兜底。两个源都断时那份文件是唯一的内容来源，所以必须跟着一起更新，
+          # 否则装了个老版本 APK 的人会一直看到装机那天的社区。
+          bundled = 'composeApp/src/commonMain/composeResources/files/plans_snapshot.json'
+          with open(bundled, 'w', encoding='utf-8') as f:
+              json.dump(rows, f, ensure_ascii=False, separators=(',', ':'))
+              f.write('\n')
+          print(f'{bundled}: {len(rows)} verified plans')
+
+          # ---- 推荐条目（recommend_suggestions）----
+          #
+          # 这个接口实测 81,858 个数据块 / 524 次调用，是「还能搬的」里排第三的。
+          # 它的 SQL 里 `p_voter` **只影响 `mine` 一个字段**（我投过没），
+          # 其余（条目内容、agrees、disagrees、applied、needed、share）对所有人一样。
+          # 而 `needed` / `share` 是两个固定门槛（45 票、80%），客户端已经写死了同样的默认值
+          # （`SuggestedApp.VOTES_NEEDED` / `SHARE_NEEDED`），所以整份列表可以直接快照。
+          #
+          # `mine` 不入快照：它是「这台手机」的状态，客户端本来就该自己回答（见 suggestedApps）。
+          recs = []
+          for r in src.get('recommendations', []):
+              recs.append({
+                  'id': r.get('id'),
+                  'name': r.get('name') or '',
+                  'url': r.get('url') or '',
+                  'category': r.get('category') or '',
+                  'summary': r.get('summary') or '',
+                  'license': r.get('license') or '',
+                  'author': r.get('author') or '',
+                  'author_id': str(r.get('author_id') or ''),
+                  'icon': r.get('icon') or '',
+                  'created_at': r.get('created_at'),
+                  'applied': bool(r.get('applied')),
+                  'agrees': r.get('agree') or 0,
+                  'disagrees': r.get('disagree') or 0,
+              })
+          # 与后端同一个排序：先 applied，再 agree 多的，最后按创建时间。
+          recs.sort(key=lambda x: (not x['applied'], -x['agrees'], x['created_at'] or ''))
+
+          with open('site/db/recommendations.json', 'w', encoding='utf-8') as f:
+              json.dump(recs, f, ensure_ascii=False, indent=1, sort_keys=True)
+              f.write('\n')
+          print(f'site/db/recommendations.json: {len(recs)} entries')
+
+          # ---- 包的安全分数（package_scores_for / D1 全局聚合投影）----
+          #
+          # 这个函数是**只读、不带身份**的：同一个 ROM 上所有人拿到同一份数据，所以适合快照。
+          # 实测 377,695 个数据块，是「还能搬的」里的第二大（最大的 conversations_for 要身份，搬不了）。
+          # 客户端要回答的问题只是「这个 ROM 上这个包安不安全」——本地按 rom + rom_version 筛。
+          #
+          # 两层形状，故意不做成一层：
+          #   site/db/package_scores.json —— [{"rom","rom_version","scores":[...]}]
+          #     给客户端按 rom 查；rom_version = -1 是整个家族（后端也是这个约定）。
+          #     D1 路径的输入是 package_scores_snapshot 的全局聚合，导出脚本按 main_rom 归组、
+          #     rom_version 固定 -1，行字段保持旧形状；逐版本分组的精确计数不在 D1。
+          #   package_scores_snapshot.json —— 同一份内容展开成扁平行
+          #     给「APK 内置、连 GitHub 都读不到」那层：那层直接按 rom/rom_version 过滤即可，
+          #     不必再依赖任何分组结构。
+          groups = src.get('package_scores') or []
+          with open('site/db/package_scores.json', 'w', encoding='utf-8') as f:
+              json.dump(groups, f, ensure_ascii=False, indent=1, sort_keys=True)
+              f.write('\n')
+          flat = [dict(row, rom=g['rom'], rom_version=g['rom_version'])
+                  for g in groups for row in (g.get('scores') or [])]
+          scores_bundled = 'composeApp/src/commonMain/composeResources/files/package_scores_snapshot.json'
+          with open(scores_bundled, 'w', encoding='utf-8') as f:
+              json.dump(flat, f, ensure_ascii=False, separators=(',', ':'))
+              f.write('\n')
+          print(f'site/db/package_scores.json: {len(groups)} rom groups, {len(flat)} rows')
+          print(f'{scores_bundled}: {len(flat)} rows')
+
+          # ---- 机场列表（airport_entries）----
+          #
+          # 与 `airport_entries()` RPC 的返回同形状，但**不导出动态票数 / 评分**：
+          # 静态 JSON 一写就落后，客户端会把它当成社区真值，和线上对不上。
+          # `mine` / `my_stars` 同样按身份现发；订阅链接（subscribe_url）也不进来。
+          airports = []
+          rows = sorted(
+              src.get('airport_entries', []),
+              # 与后端同一排序：净认同 desc、星 desc、创建时间 desc（见 airport_entries()）。
+              key=lambda x: (-((x.get('agrees') or 0) - (x.get('disagrees') or 0)),
+                             -(x.get('stars') or 0), x.get('created_at') or ''),
+          )
+          for e in rows:
+              airports.append({
+                  'id': e.get('id'),
+                  'name': e.get('name') or '',
+                  'kind': e.get('kind') or 'airport',
+                  'url': e.get('url') or '',
+                  'summary': e.get('summary') or '',
+                  'author': e.get('author') or '',
+                  'author_id': str(e.get('author_id') or ''),
+                  'created_at': e.get('created_at'),
+                  'approved': bool(e.get('approved')),
+                  'detail': e.get('detail') or {},
+              })
+
+          with open('site/db/airport_entries.json', 'w', encoding='utf-8') as f:
+              json.dump(airports, f, ensure_ascii=False, indent=1, sort_keys=True)
+              f.write('\n')
+          print(f'site/db/airport_entries.json: {len(airports)} entries')
+
+          bundled_airports = 'composeApp/src/commonMain/composeResources/files/airports_snapshot.json'
+          with open(bundled_airports, 'w', encoding='utf-8') as f:
+              json.dump(airports, f, ensure_ascii=False, separators=(',', ':'))
+              f.write('\n')
+          print(f'{bundled_airports}: {len(airports)} entries')
+
+          # ---- 众筹机场（crowd_airports）----
+          crowds = []
+          for e in src.get('crowd_airports', []):
+              crowds.append({
+                  'id': e.get('id'),
+                  'name': e.get('name') or '',
+                  'url': e.get('url') or '',
+                  'share': e.get('share') or '',
+                  'summary': e.get('summary') or '',
+                  'author': e.get('author') or '',
+                  'author_id': str(e.get('author_id') or ''),
+                  'target': e.get('target') or 0,
+                  'joined': e.get('joined') or 0,
+                  'status': e.get('status') or 'open',
+                  'period': e.get('period') or '',
+                  'total_price': e.get('total_price'),
+                  'details': e.get('details') or '',
+                  'group_id': e.get('group_id'),
+                  'created_at': e.get('created_at'),
+              })
+          # 与后端同一排序：状态（open → funded → closed）、凑够比例 desc、创建时间 desc。
+          crowds.sort(key=lambda x: ({'open': 0, 'funded': 1}.get(x['status'], 2),
+                                     -(x['joined'] / max(x['target'], 1)),
+                                     x['created_at'] or ''))
+          with open('site/db/crowd_airports.json', 'w', encoding='utf-8') as f:
+              json.dump(crowds, f, ensure_ascii=False, indent=1, sort_keys=True)
+              f.write('\n')
+          print(f'site/db/crowd_airports.json: {len(crowds)} crowds')
+
+          bundled_crowds = 'composeApp/src/commonMain/composeResources/files/crowd_airports_snapshot.json'
+          with open(bundled_crowds, 'w', encoding='utf-8') as f:
+              json.dump(crowds, f, ensure_ascii=False, separators=(',', ':'))
+              f.write('\n')
+          print(f'{bundled_crowds}: {len(crowds)} crowds')
+          PY
+
+      - name: 🚀 Commit & push
+        id: commit
+        if: ${{ steps.guard.outputs.skip != 'true' && !inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          if [ "${{ steps.content.outputs.changed }}" != "true" ]; then
+            echo "内容未变（八张表指纹一致，客户端快照也没变），本轮不提交。"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$OUT_DIR" site/db composeApp/src/commonMain/composeResources/files
+          if git diff --cached --quiet; then
+            echo "要提交的内容和上一版一样，跳过。"
+            exit 0
+          fi
+          COUNTS=$(jq -r '.tables | to_entries | map("\(.key)=\(.value)") | join(" ")' "$OUT_DIR/_meta.json")
+          CHANGED="${{ steps.content.outputs.changed_tables }}"
+          git commit -m "chore(db-backup): 社区内容快照 ${COUNTS}${CHANGED:+（变化：$CHANGED）}"
+          git push origin HEAD:master
+          COMMIT_SHA=$(git rev-parse HEAD)
+          echo "commit_sha=$COMMIT_SHA" >> "$GITHUB_OUTPUT"
+
+      # ---------------------------------------------------------------- 图床镜像（国内第一渠道）
+      #
+      # 三个渠道，优先级就是下面这个顺序：
+      #   ① 图床 `unicanta/db` —— 国内直连最快，客户端读快照时第一顺位（`PlanRepository.BED_*`）；
+      #      它也是 GitHub 之外**另存的一份**，仓库丢了 / 被墙了，这份还在。
+      #   ② GitHub —— 仓库里的 `ops/db-backup`（存档）与 `site/db`（客户端快照），权威版本。
+      #   ③ 本地 —— 客户端磁盘落盘那份 + APK 内置那份，断网时唯一读得到的。
+      #
+      # 传两份东西，文件名都不改：
+      #   * `ops/db-backup/*.json` + `LATEST.md` → `unicanta/db/archive/`（恢复用的完整存档）
+      #   * `site/db/*.json`                     → `unicanta/db/`（客户端直接读的那几份）
+      #
+      # 每个文件传完都**回读比对 sha256**：图床"收下了"不等于"读出来就是这份"。
+      # 失败只记 warning：图床是镜像，仓库那份才是权威，不能因为镜像没传上就把备份变红。
+      # 地址 / Token / 根目录从 ImageBed.kt 读，不在这里另抄一份。
+      - name: ⏭️ Advance time cursor
+        # 只有旧的 Supabase 路径有数据库端时间游标；默认 D1 路径没有游标可推进（每轮只读可见状态）。
+        # 任一步失败都会让本步不执行，因此「错误不推进游标」保持不变。
+        if: ${{ steps.guard.outputs.skip != 'true' && !inputs.dry_run && inputs.backup_source == 'supabase' }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          PROJECT_REF: axuhfogeovtsbxokqccf
+          SNAPSHOT_AT: ${{ steps.delta.outputs.snapshot_at }}
+        run: |
+          set -euo pipefail
+          # 只有前面的 Git 快照落地成功后才推进游标；失败时下轮会重放同一时间段。
+          SQL="select private.db_backup_advance('$SNAPSHOT_AT'::timestamptz)"
+          RESP=$(printf '%s' "$SQL" | jq -Rs '{query: .}' | curl -sS --fail-with-body -X POST \
+            "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data-binary @-)
+          printf '%s' "$RESP" | jq -e '.[0]' > /dev/null
+          echo "数据库增量游标已推进到 $SNAPSHOT_AT"
+
+      - name: 🪞 Mirror to the image bed
+        if: ${{ steps.guard.outputs.skip != 'true' && !inputs.dry_run }}
+        env:
+          BACKUP_COMMIT_SHA: ${{ steps.commit.outputs.commit_sha }}
+        run: |
+          set -uo pipefail
+          SRC=composeApp/src/commonMain/kotlin/io/github/samolego/canta/data/imagebed/ImageBed.kt
+          BASE_URL=$(sed -n 's/.*const val BASE_URL = "\([^"]*\)".*/\1/p' "$SRC")
+          TOKEN=$(sed -n 's/.*const val TOKEN = "\([^"]*\)".*/\1/p' "$SRC")
+          ROOT_DIR=$(sed -n 's/.*const val ROOT = "\([^"]*\)".*/\1/p' "$SRC")
+          if [ -z "$BASE_URL" ] || [ -z "$TOKEN" ] || [ -z "$ROOT_DIR" ]; then
+            echo "::warning::图床镜像跳过：$SRC 里没读到 BASE_URL / TOKEN / ROOT"
+            exit 0
+          fi
+          LIVE_FOLDER="$ROOT_DIR/db"
+          ARCHIVE_FOLDER="$ROOT_DIR/db/archive"
+          FAILED=0
+
+          CHANGED_CONTENT="${{ steps.content.outputs.changed }}"
+
+          # 什么时候才发那次探测（一次 GET，问图床上 plans.json 的状态码）：
+          #   * 内容变了 → 探 + 照常传（这一轮有新东西）；
+          #   * 内容没变、但现在是 **UTC 0 点**那一轮 → 探一次自愈：图床上那份被人删了 / 传坏了
+          #     就补传，健康就什么都不做。每天留这一次，够用了。
+          #   * 其余轮次（外部 cron 每 2 分钟打一次，占绝大多数）→ **连探测都不发**，整个镜像跳过。
+          # 老写法每轮固定 1 次探测 + 3 份快照各 2 次请求 ≈ 7 次/轮、约 5000 次/天，免费档
+          # 10 万/天已经被打到 75%，其中一大半是「没变化的那两份」白传的。
+          UTC_HOUR=$(date -u +%H)
+          if [ "$CHANGED_CONTENT" != "true" ] && [ "$UTC_HOUR" != "00" ]; then
+            echo "内容未变，不探测图床；UTC 0 点那轮会自愈（补图床被删 / 传坏的那份）。本轮跳过镜像。"
+            exit 0
+          fi
+
+          PROBE_CODE=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 \
+            "$BASE_URL/file/$LIVE_FOLDER/plans.json" || echo 000)
+          if [ "$PROBE_CODE" = "200" ] && [ "$CHANGED_CONTENT" != "true" ]; then
+            echo "内容未变，图床上这份也在（HTTP 200）；UTC 0 点自愈探测通过，跳过镜像。"
+            exit 0
+          fi
+          echo "开始镜像：内容变化=$CHANGED_CONTENT，图床探测=HTTP $PROBE_CODE。"
+
+          # upload <本地文件> <文件名> <MIME> <目录>：传完回读比对 sha256，对不上按失败算。
+          upload() {
+            local resp url expect got
+            resp=$(curl -sS --fail-with-body --max-time 300 -X POST "$BASE_URL/api/upload" \
+              -F "file=@$1;type=$3;filename=$2" \
+              -F "uid=$TOKEN" -F "fileName=$2" -F "folder=$4" -F "overwrite=1") || {
+              echo "::warning::上传失败：$4/$2"
+              return 1
+            }
+            url=$(printf '%s' "$resp" | jq -r '.url // empty')
+            if [ -z "$url" ]; then
+              echo "::warning::$4/$2 没回 url：$(printf '%s' "$resp" | head -c 200)"
+              return 1
+            fi
+            expect=$(sha256sum "$1" | cut -d' ' -f1)
+            got=$(curl -sS --fail --max-time 120 "$url" | sha256sum | cut -d' ' -f1)
+            if [ "$expect" != "$got" ]; then
+              echo "::warning::$4/$2 回读对不上（$url）"
+              return 1
+            fi
+            echo "mirrored: $4/$2 -> $url"
+          }
+
+          # 图床上保持的是完整快照文件；只上传本次 Git commit 实际改过的文件，不重传未变文件。
+          # 无法确认本轮提交或探测到线上快照缺失时，过滤器关闭，退回全量补齐。
+          ARCHIVE_FILTER=0
+          ARCHIVE_CHANGES=""
+          SNAPSHOT_FILTER=0
+          SNAPSHOT_CHANGES=""
+          if [ "$CHANGED_CONTENT" = "true" ] && [ "$PROBE_CODE" = "200" ] && [ -n "$BACKUP_COMMIT_SHA" ]; then
+            if COMMIT_SUBJECT=$(git show -s --format=%s "$BACKUP_COMMIT_SHA" 2>/dev/null); then
+              case "$COMMIT_SUBJECT" in
+                'chore(db-backup)'*)
+                  if ARCHIVE_CHANGES=$(git diff --name-only "$BACKUP_COMMIT_SHA^" "$BACKUP_COMMIT_SHA" -- "$OUT_DIR/" 2>/dev/null); then
+                    ARCHIVE_FILTER=1
+                  fi
+                  if SNAPSHOT_CHANGES=$(git diff --name-only "$BACKUP_COMMIT_SHA^" "$BACKUP_COMMIT_SHA" -- site/db/ 2>/dev/null); then
+                    SNAPSHOT_FILTER=1
+                  fi
+                  ;;
+              esac
+            fi
+          fi
+          if [ "$ARCHIVE_FILTER" = "1" ]; then
+            echo "本轮未变的归档文件会跳过；变更清单："
+            if [ -n "$ARCHIVE_CHANGES" ]; then
+              printf '%s\n' "$ARCHIVE_CHANGES" | sed 's/^/  /'
+            else
+              echo "  （ops/db-backup 这一轮没有文件变化）"
+            fi
+          else
+            echo "归档变更清单不可用或图床缺失，退回全量上传。"
+          fi
+          if [ "$SNAPSHOT_FILTER" = "1" ]; then
+            echo "本轮提交实际改动的客户端快照："
+            if [ -n "$SNAPSHOT_CHANGES" ]; then
+              printf '%s\n' "$SNAPSHOT_CHANGES" | sed 's/^/  /'
+            else
+              echo "  （site/db 这一轮没有文件变化）"
+            fi
+          else
+            echo "::warning::没拿到本轮的提交变更清单，客户端快照退回全量上传。"
+          fi
+
+          ARCHIVE_SKIPPED=0
+          ARCHIVE_UPLOADED=0
+          for f in "$OUT_DIR"/*.json; do
+            base=$(basename "$f")
+            if [ "$ARCHIVE_FILTER" = "1" ] && ! printf '%s\n' "$ARCHIVE_CHANGES" | grep -qxF "$OUT_DIR/$base"; then
+              echo "归档未变，跳过：$base"
+              ARCHIVE_SKIPPED=$((ARCHIVE_SKIPPED + 1))
+              continue
+            fi
+            if upload "$f" "$base" application/json "$ARCHIVE_FOLDER"; then
+              ARCHIVE_UPLOADED=$((ARCHIVE_UPLOADED + 1))
+            else
+              FAILED=$((FAILED + 1))
+            fi
+          done
+          if [ -f "$OUT_DIR/LATEST.md" ]; then
+            if [ "$ARCHIVE_FILTER" = "1" ] && ! printf '%s\n' "$ARCHIVE_CHANGES" | grep -qxF "$OUT_DIR/LATEST.md"; then
+              echo "归档未变，跳过：LATEST.md"
+              ARCHIVE_SKIPPED=$((ARCHIVE_SKIPPED + 1))
+            elif upload "$OUT_DIR/LATEST.md" LATEST.md text/markdown "$ARCHIVE_FOLDER"; then
+              ARCHIVE_UPLOADED=$((ARCHIVE_UPLOADED + 1))
+            else
+              FAILED=$((FAILED + 1))
+            fi
+          fi
+
+          SKIPPED=0
+          LIVE_UPLOADED=0
+          for f in site/db/*.json; do
+            base=$(basename "$f")
+            if [ "$SNAPSHOT_FILTER" = "1" ] && ! printf '%s\n' "$SNAPSHOT_CHANGES" | grep -qxF "site/db/$base"; then
+              echo "未变，跳过：$base（这一轮的提交没动它）"
+              SKIPPED=$((SKIPPED + 1))
+              continue
+            fi
+            if upload "$f" "$base" application/json "$LIVE_FOLDER"; then
+              LIVE_UPLOADED=$((LIVE_UPLOADED + 1))
+            else
+              FAILED=$((FAILED + 1))
+            fi
+          done
+
+          if [ "$FAILED" -ne 0 ]; then
+            echo "::warning::图床镜像有 $FAILED 个文件没传成 / 没对上；仓库那份不受影响，客户端会回退 GitHub"
+          else
+            echo "图床镜像完成：归档传 $ARCHIVE_UPLOADED 份/跳过 $ARCHIVE_SKIPPED 份，客户端快照传 $LIVE_UPLOADED 份/跳过 $SKIPPED 份 → $LIVE_FOLDER，存档 → $ARCHIVE_FOLDER"
+          fi
+          {
+            echo ""
+            echo "### 图床镜像（国内第一渠道）"
+            echo ""
+            echo "- 客户端快照：$BASE_URL/file/$LIVE_FOLDER/（本轮传 $LIVE_UPLOADED 份，跳过 $SKIPPED 份未变的）"
+            echo "- 完整存档：$BASE_URL/file/$ARCHIVE_FOLDER/（本轮传 $ARCHIVE_UPLOADED 份，跳过 $ARCHIVE_SKIPPED 份未变的）"
+            echo "- 失败数：$FAILED"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 🌐 补一次部署
+        # 2026-11-27 加：**不能只靠 push 事件去触发 pages.yml。**
+        #
+        # 链路本来是「db-backup 提交 site/db/plans.json → pages.yml 的 push.paths 命中 →
+        # 部署到 gh-pages → 客户端读到新快照」。实测这条链会断：`f2d06da1`（176 条那次）
+        # 确实改了 `site/db/plans.json`、也确实在 master 上，但**一条 workflow 都没被触发**，
+        # 于是线上 Pages 停在 164 条，客户端怎么刷新都看不到新提交的方案
+        # （用户看到的现象就是「我提交了但列表里没有」）。
+        # GitHub 的事件投递本身就会丢，`schedule` 已经丢过两次，`push` 同样会丢。
+        #
+        # 所以这里主动补一发 `workflow_dispatch`：GitHub 丢了事件也能补上。
+        # 重复部署是幂等的（pages.yml 每次都整份重新发布），代价只是多跑一次。
+        if: ${{ steps.guard.outputs.skip != 'true' && !inputs.dry_run && steps.content.outputs.changed == 'true' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          # 用 curl + token 而不是 `gh workflow run`：runner 上不保证装了 gh。
+          code=$(curl -sS -m 30 -o /tmp/disp.json -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/pages.yml/dispatches" \
+            -d '{"ref":"master"}' || echo 000)
+          # 204 = 已接受。**失败不改写这一步的结论**：部署是「补一脚」，它没踢上
+          # 也不该让一次成功的备份变成红的（push 事件那条路通常已经把它跑了一遍）。
+          if [ "$code" = "204" ]; then
+            echo "已请求部署下载页（204）"
+          else
+            echo "::warning::请求部署返回 $code：$(head -c 200 /tmp/disp.json 2>/dev/null)"
+          fi
+
+      - name: 📦 Also keep it as an artifact
+        # 守卫跳过的那一轮不传：`ops/db-backup` 里是上一版存档，传上去只占保留期。
+        if: ${{ always() && steps.guard.outputs.skip != 'true' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: db-backup
+          path: ${{ env.OUT_DIR }}
+          retention-days: 14
+          if-no-files-found: ignore

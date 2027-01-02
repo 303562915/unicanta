@@ -1,0 +1,3374 @@
+[
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "android",
+  "votes": 6
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "android",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "android",
+  "votes": 4
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "android",
+  "votes": 6
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "android.ext.services",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "android.ext.services",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "android.ext.services",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "android.overlay.vivoresrro",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "android.overlay.vivoresrro",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.aiunit.aon",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.aiunit.aon",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.aiunit.aon",
+  "votes": 1
+ },
+ {
+  "choice": "unknown",
+  "dimension": "level",
+  "pkg": "com.android.adservices.api",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.android.appsearch.aiseal.config",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.android.appsearch.aiseal.config",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.appsearch.aiseal.config",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.android.appsearch.apk",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.android.appsearch.apk",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.appsearch.apk",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.android.bluetoothmidiservice",
+  "votes": 3
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.android.bluetoothmidiservice",
+  "votes": 2
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.android.bluetoothmidiservice",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.bluetoothmidiservice",
+  "votes": 3
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.android.browser",
+  "votes": 2
+ },
+ {
+  "choice": "unknown",
+  "dimension": "impact",
+  "pkg": "com.android.browser",
+  "votes": 2
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.android.browser",
+  "votes": 4
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.browser",
+  "votes": 5
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.android.calllogbackup",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.android.calllogbackup",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.calllogbackup",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.android.cameraextensions",
+  "votes": 3
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.android.cameraextensions",
+  "votes": 3
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.cameraextensions",
+  "votes": 3
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.android.carrierconfig",
+  "votes": 2
+ },
+ {
+  "choice": "Expert",
+  "dimension": "level",
+  "pkg": "com.android.carrierconfig",
+  "votes": 2
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.android.carrierdefaultapp",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.android.cellbroadcast.overlay",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.cellbroadcast.overlay",
+  "votes": 2
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.android.cellbroadcastreceiver.overlay.common",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.android.cellbroadcastreceiver.overlay.common",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.cellbroadcastreceiver.overlay.common",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.android.cellbroadcastservice",
+  "votes": 1
+ },
+ {
+  "choice": "Expert",
+  "dimension": "level",
+  "pkg": "com.android.cellbroadcastservice",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.cellbroadcastservice",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.android.companiondevicemanager.auto_generated_characteristics_rro",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.android.companiondevicemanager.auto_generated_characteristics_rro",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.companiondevicemanager.auto_generated_characteristics_rro",
+  "votes": 1
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.android.connectivity.resources",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.android.connectivity.resources",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.connectivity.resources",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.android.dynsystem",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.android.dynsystem",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.dynsystem",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.android.egg",
+  "votes": 3
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.egg",
+  "votes": 3
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.android.federatedcompute.services",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.federatedcompute.services",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.fileexplorer",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.android.health.connect.backuprestore",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.android.health.connect.backuprestore",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.health.connect.backuprestore",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.android.htmlviewer",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.android.incallui",
+  "votes": 2
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.android.inputmethod.latin",
+  "votes": 2
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.android.inputmethod.latin",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.inputmethod.latin",
+  "votes": 2
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.android.inputsettings.overlay.miui",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.internal.display.cutout.emulation.corner",
+  "votes": 1
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.android.internal.display.cutout.emulation.tall",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.android.internal.display.cutout.emulation.tall",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.internal.display.cutout.emulation.tall",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.android.internal.display.cutout.emulation.waterfall",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.android.internal.display.cutout.emulation.waterfall",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.internal.display.cutout.emulation.waterfall",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.android.internal.systemui.navbar.threebutton",
+  "votes": 4
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.android.internal.systemui.navbar.threebutton",
+  "votes": 1
+ },
+ {
+  "choice": "Expert",
+  "dimension": "level",
+  "pkg": "com.android.internal.systemui.navbar.threebutton",
+  "votes": 2
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.android.internal.systemui.navbar.threebutton",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.internal.systemui.navbar.threebutton",
+  "votes": 4
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.android.keychain",
+  "votes": 1
+ },
+ {
+  "choice": "Expert",
+  "dimension": "level",
+  "pkg": "com.android.keychain",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.android.launcher",
+  "votes": 4
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.android.localtransport",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.android.localtransport",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.localtransport",
+  "votes": 1
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.android.location.fused",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.android.location.fused",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.location.fused",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.managedprovisioning",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.android.managedprovisioning.overlay",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.managedprovisioning.overlay",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.android.microdroid.empty_payload",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.microdroid.empty_payload",
+  "votes": 1
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.android.modulemetadata",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.android.modulemetadata",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.modulemetadata",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.android.musicfx",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.android.musicfx",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.musicfx",
+  "votes": 1
+ },
+ {
+  "choice": "Expert",
+  "dimension": "level",
+  "pkg": "com.android.ncm.overlay.common",
+  "votes": 1
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.android.networkstack.overlay.miui",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.android.networkstack.overlay.miui",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.networkstack.overlay.miui",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.android.oemextensions",
+  "votes": 2
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.android.oemextensions",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.oemextensions",
+  "votes": 2
+ },
+ {
+  "choice": "unknown",
+  "dimension": "impact",
+  "pkg": "com.android.ondevicepersonalization.services",
+  "votes": 2
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.android.ondevicepersonalization.services",
+  "votes": 2
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.android.ondevicepersonalization.services",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.ondevicepersonalization.services",
+  "votes": 3
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.android.packageinstaller",
+  "votes": 4
+ },
+ {
+  "choice": "unknown",
+  "dimension": "impact",
+  "pkg": "com.android.packageinstaller",
+  "votes": 2
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.android.packageinstaller",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.android.packageinstaller",
+  "votes": 4
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.android.packageinstaller",
+  "votes": 3
+ },
+ {
+  "choice": "unknown",
+  "dimension": "level",
+  "pkg": "com.android.packageinstaller",
+  "votes": 1
+ },
+ {
+  "choice": "unknown",
+  "dimension": "system",
+  "pkg": "com.android.packageinstaller",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.packageinstaller",
+  "votes": 4
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.android.permissioncontroller",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.android.permissioncontroller",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.permissioncontroller",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.android.providers.downloads",
+  "votes": 4
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.android.providers.downloads",
+  "votes": 3
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.providers.downloads",
+  "votes": 2
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.android.providers.downloads.ui",
+  "votes": 2
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.android.providers.downloads.ui",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.providers.downloads.ui",
+  "votes": 2
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.android.providers.media.module",
+  "votes": 2
+ },
+ {
+  "choice": "unknown",
+  "dimension": "level",
+  "pkg": "com.android.providers.media.module",
+  "votes": 4
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.android.providers.settings",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.android.providers.settings",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.providers.settings",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.android.quicksearchbox",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.android.quicksearchbox",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.quicksearchbox",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.android.sdksandbox",
+  "votes": 1
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.android.se.overlay.target",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.android.se.overlay.target",
+  "votes": 1
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.android.server.telecom.overlay.common",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.android.server.telecom.overlay.common",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.server.telecom.overlay.common",
+  "votes": 1
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.android.settings",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.android.settings",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.settings",
+  "votes": 1
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.android.settings.overlay.common",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.android.settings.overlay.common",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.settings.overlay.common",
+  "votes": 1
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.android.shell",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.android.shell",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.shell",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.android.stk",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.android.stk",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.android.stk",
+  "votes": 2
+ },
+ {
+  "choice": "no",
+  "dimension": "system",
+  "pkg": "com.android.stk",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.stk",
+  "votes": 2
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.android.storagemanager",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.android.storagemanager",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.storagemanager",
+  "votes": 1
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.android.systemui",
+  "votes": 2
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.android.systemui",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.systemui",
+  "votes": 2
+ },
+ {
+  "choice": "unknown",
+  "dimension": "impact",
+  "pkg": "com.android.systemui.gesture.line.overlay",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.android.systemui.gesture.line.overlay",
+  "votes": 1
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.android.systemui.navigation.bar.overlay",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.android.systemui.navigation.bar.overlay",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.systemui.navigation.bar.overlay",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.android.systemui.overlay.fingerprint.anim.fy",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.systemui.overlay.fingerprint.anim.fy",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.android.theme.font.notoserifsource",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.android.theme.font.notoserifsource",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.theme.font.notoserifsource",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.android.traceur",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.traceur",
+  "votes": 1
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.android.uwb.resources",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.android.uwb.resources",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.uwb.resources",
+  "votes": 1
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.android.virtualization.terminal",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.android.wallpaper.livepicker",
+  "votes": 3
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.android.wallpaper.livepicker",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.android.wallpaper.livepicker",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.wallpaper.livepicker",
+  "votes": 3
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.android.wifi.dialog",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.android.wifi.dialog",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.wifi.dialog",
+  "votes": 1
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.android.wifi.resources",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.android.wifi.resources",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.wifi.resources",
+  "votes": 1
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.android.wifi.resources.overlay.common",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.android.wifi.resources.overlay.common",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.wifi.resources.overlay.common",
+  "votes": 1
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.android.wifi.resources.overlay.pineapple",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.android.wifi.resources.overlay.pineapple",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.wifi.resources.overlay.pineapple",
+  "votes": 1
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.android.wifi.resources.overlay.target",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.android.wifi.resources.overlay.target",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.wifi.resources.overlay.target",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.android.wifi.resources.xiaomi",
+  "votes": 2
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.android.wm.shell",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.android.wm.shell",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.android.wm.shell",
+  "votes": 1
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.bbk.account",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.bbk.iqoo.logsystem",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.bbk.iqoo.logsystem",
+  "votes": 1
+ },
+ {
+  "choice": "Expert",
+  "dimension": "level",
+  "pkg": "com.bbk.updater",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.bbk.updater",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.bsp.catchlog",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.bsp.catchlog",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.coloros.codebook",
+  "votes": 2
+ },
+ {
+  "choice": "Expert",
+  "dimension": "level",
+  "pkg": "com.coloros.codebook",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.coloros.codebook",
+  "votes": 2
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.coloros.digitalwellbeing",
+  "votes": 2
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.coloros.floatassistant",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.coloros.floatassistant",
+  "votes": 2
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.coloros.mapcom.frame",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.coloros.mapcom.frame",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.coloros.mapcom.frame",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.coloros.ocs.opencapabilityservice",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.coloros.ocs.opencapabilityservice",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.coloros.securityguard",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.coloros.securityguard",
+  "votes": 2
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.google.android.accessibility.switchaccess",
+  "votes": 2
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.google.android.accessibility.switchaccess",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.google.android.accessibility.switchaccess",
+  "votes": 2
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.google.android.apps.bard",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.google.android.cellbroadcastservice",
+  "votes": 2
+ },
+ {
+  "choice": "Expert",
+  "dimension": "level",
+  "pkg": "com.google.android.cellbroadcastservice",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.google.android.cellbroadcastservice",
+  "votes": 2
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.google.android.ext.services",
+  "votes": 2
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.google.android.ext.shared",
+  "votes": 2
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.google.android.ext.shared",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.google.android.ext.shared",
+  "votes": 2
+ },
+ {
+  "choice": "unknown",
+  "dimension": "impact",
+  "pkg": "com.google.android.gms.location.history",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.google.android.inputmethod.latin",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.google.android.marvin.talkback",
+  "votes": 5
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.google.android.marvin.talkback",
+  "votes": 5
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.google.android.marvin.talkback",
+  "votes": 5
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.google.android.overlay.modules.cellbroadcastservice",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.google.android.overlay.modules.cellbroadcastservice",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.google.android.overlay.modules.cellbroadcastservice",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.google.android.printservice.recommendation",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.google.android.printservice.recommendation",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.google.android.printservice.recommendation",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.google.android.projection.gearhead",
+  "votes": 2
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.google.android.uwb.resources.overlay.common",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.google.android.uwb.resources.overlay.common",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.google.android.webview",
+  "votes": 2
+ },
+ {
+  "choice": "Expert",
+  "dimension": "level",
+  "pkg": "com.google.android.webview",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.google.android.webview",
+  "votes": 2
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.google.android.wifi.resources.overlay.pineapple",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.google.android.wifi.resources.overlay.pineapple",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.google.android.wifi.resources.overlay.pineapple",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.heytap.browser",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.heytap.browser",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.heytap.cloud",
+  "votes": 2
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.heytap.cloud",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.heytap.cloud",
+  "votes": 2
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.heytap.mcs",
+  "votes": 2
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.heytap.mcs",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.heytap.mcs",
+  "votes": 2
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.heytap.pictorial",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.heytap.pictorial",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.heytap.quicksearchbox",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.heytap.speechassist",
+  "votes": 2
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.heytap.speechassist",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.heytap.speechassist",
+  "votes": 2
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.hihonor.hnpanpayservice",
+  "votes": 2
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.hihonor.hnpanpayservice",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.hihonor.magazine",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.hihonor.regservice",
+  "votes": 2
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.hihonor.searchservice",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.hihonor.searchservice",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.hihonor.searchservice",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.huawei.security.privacycenter",
+  "votes": 2
+ },
+ {
+  "choice": "Expert",
+  "dimension": "level",
+  "pkg": "com.huawei.security.privacycenter",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.huawei.security.privacycenter",
+  "votes": 2
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.lbe.security.miui",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.lbe.security.miui",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.lbe.security.miui",
+  "votes": 1
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.mediatek",
+  "votes": 2
+ },
+ {
+  "choice": "Expert",
+  "dimension": "level",
+  "pkg": "com.mediatek",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.mediatek",
+  "votes": 2
+ },
+ {
+  "choice": "Expert",
+  "dimension": "level",
+  "pkg": "com.mediatek.MtkSettingsResOverlay",
+  "votes": 2
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.mediatek.gbaservice",
+  "votes": 2
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.mediatek.gbaservice",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.mediatek.gbaservice",
+  "votes": 2
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.mediatek.location.mtkgeofence",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.meizu.telephonyengineermode",
+  "votes": 2
+ },
+ {
+  "choice": "unknown",
+  "dimension": "impact",
+  "pkg": "com.miui.analytics",
+  "votes": 5
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.miui.analytics",
+  "votes": 2
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.miui.analytics",
+  "votes": 6
+ },
+ {
+  "choice": "unknown",
+  "dimension": "level",
+  "pkg": "com.miui.analytics",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.miui.analytics",
+  "votes": 4
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.miui.autoui.ext",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.miui.autoui.ext",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.miui.bugreport",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.miui.carlink",
+  "votes": 2
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.miui.carlink",
+  "votes": 3
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.miui.carlink",
+  "votes": 3
+ },
+ {
+  "choice": "unknown",
+  "dimension": "impact",
+  "pkg": "com.miui.cleanmaster",
+  "votes": 1
+ },
+ {
+  "choice": "unknown",
+  "dimension": "level",
+  "pkg": "com.miui.cleanmaster",
+  "votes": 1
+ },
+ {
+  "choice": "unknown",
+  "dimension": "system",
+  "pkg": "com.miui.cleanmaster",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.miui.contentcatcher",
+  "votes": 2
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.miui.dmregservice",
+  "votes": 6
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.miui.dmregservice",
+  "votes": 3
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.miui.extraphoto",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.miui.extraphoto",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.miui.extraphoto",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.miui.guardprovider",
+  "votes": 1
+ },
+ {
+  "choice": "unknown",
+  "dimension": "system",
+  "pkg": "com.miui.guardprovider",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.miui.hybrid",
+  "votes": 3
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.miui.hybrid",
+  "votes": 9
+ },
+ {
+  "choice": "no",
+  "dimension": "system",
+  "pkg": "com.miui.hybrid",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.miui.hybrid",
+  "votes": 7
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.miui.micloudsync",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.miui.micloudsync",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.miui.misightservice",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.miui.misightservice",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.miui.notes",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.miui.notes",
+  "votes": 2
+ },
+ {
+  "choice": "no",
+  "dimension": "system",
+  "pkg": "com.miui.notes",
+  "votes": 1
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.miui.packageinstaller",
+  "votes": 4
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.miui.packageinstaller",
+  "votes": 3
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.miui.packageinstaller",
+  "votes": 3
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.miui.personalassistant",
+  "votes": 3
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.miui.personalassistant",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.miui.personalassistant",
+  "votes": 2
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.miui.player",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.miui.player",
+  "votes": 1
+ },
+ {
+  "choice": "no",
+  "dimension": "system",
+  "pkg": "com.miui.player",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.miui.qr",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.miui.qr",
+  "votes": 1
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.miui.rom",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.miui.rom",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.miui.rom",
+  "votes": 1
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.miui.securitycenter",
+  "votes": 2
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.miui.settings.rro.device.config.overlay",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.miui.settings.rro.device.config.overlay",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.miui.settings.rro.device.config.overlay",
+  "votes": 1
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.miui.settings.rro.device.systemui.overlay",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.miui.settings.rro.device.systemui.overlay",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.miui.settings.rro.device.systemui.overlay",
+  "votes": 1
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.miui.system",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.miui.system",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.miui.system",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.miui.systemAdSolution",
+  "votes": 2
+ },
+ {
+  "choice": "unknown",
+  "dimension": "impact",
+  "pkg": "com.miui.systemAdSolution",
+  "votes": 3
+ },
+ {
+  "choice": "Expert",
+  "dimension": "level",
+  "pkg": "com.miui.systemAdSolution",
+  "votes": 2
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.miui.systemAdSolution",
+  "votes": 4
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.miui.systemAdSolution",
+  "votes": 3
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.miui.systemui.carriers.overlay",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.miui.systemui.carriers.overlay",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.miui.systemui.carriers.overlay",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.miui.thirdappassistant",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.miui.thirdappassistant",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.miui.thirdappassistant",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.miui.tsmclient",
+  "votes": 2
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.miui.tsmclient",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.miui.tsmclient",
+  "votes": 2
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.miui.voiceassist",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.miui.voiceassist",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.miui.voiceassist",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.miuix.editor",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.miuix.editor",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.mobile.iroaming",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.mobiletools.systemhelper",
+  "votes": 5
+ },
+ {
+  "choice": "unknown",
+  "dimension": "impact",
+  "pkg": "com.mobiletools.systemhelper",
+  "votes": 2
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.mobiletools.systemhelper",
+  "votes": 11
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.mobiletools.systemhelper",
+  "votes": 9
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.motorola.launcher.themepack.campingtime",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.motorola.launcher.themepack.campingtime",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.motorola.launcher.themepack.motocsapling",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.motorola.launcher.themepack.motocsapling",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.motorola.livewallpaper3.prebuilt.chroma_plume",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.motorola.livewallpaper3.prebuilt.chroma_plume",
+  "votes": 2
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.motorola.regservice",
+  "votes": 2
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.motorola.regservice",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.motorola.regservice",
+  "votes": 2
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.nearme.instant.platform",
+  "votes": 1
+ },
+ {
+  "choice": "unknown",
+  "dimension": "impact",
+  "pkg": "com.nearme.instant.platform",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.nearme.instant.platform",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.nearme.instant.platform",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.newcall.overlay.miui",
+  "votes": 2
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.newcall.overlay.miui",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.newcall.overlay.miui",
+  "votes": 2
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.oplus.aicall",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.oplus.aicall",
+  "votes": 2
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.oplus.aimemory",
+  "votes": 2
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.oplus.aimemory",
+  "votes": 2
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.oplus.aimemory",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.oplus.aimemory",
+  "votes": 2
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.oplus.aiunit",
+  "votes": 3
+ },
+ {
+  "choice": "Expert",
+  "dimension": "level",
+  "pkg": "com.oplus.aiunit",
+  "votes": 3
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.oplus.aiunit",
+  "votes": 3
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.oplus.appdetail",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.oplus.appdetail",
+  "votes": 2
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.oplus.atlas",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.oplus.atlas",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.oplus.atlas",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.oplus.bttestmode",
+  "votes": 2
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.oplus.customize.coreapp",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.oplus.customize.coreapp",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.oplus.deepthinker",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.oplus.deepthinker",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.oplus.keyguard.personality.clocks",
+  "votes": 6
+ },
+ {
+  "choice": "Expert",
+  "dimension": "level",
+  "pkg": "com.oplus.keyguard.personality.clocks",
+  "votes": 4
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.oplus.keyguard.personality.clocks",
+  "votes": 2
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.oplus.locationproxy",
+  "votes": 2
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.oplus.metis",
+  "votes": 1
+ },
+ {
+  "choice": "unknown",
+  "dimension": "level",
+  "pkg": "com.oplus.metis",
+  "votes": 26
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.oplus.multiapp",
+  "votes": 2
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.oplus.multiapp",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.oplus.multiapp",
+  "votes": 2
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.oplus.olc",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.oplus.olc",
+  "votes": 2
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.oplus.olc",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.oplus.olc",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.oplus.omoji",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.oplus.omoji",
+  "votes": 2
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.oplus.pantanal.ums",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.oplus.pay",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.oplus.pay",
+  "votes": 2
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.oplus.smartengine",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.oplus.smartengine",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.oplus.sos",
+  "votes": 2
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.oplus.sos",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.oplus.sos",
+  "votes": 2
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.oplus.upgradeguide",
+  "votes": 2
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.oplus.viewtalk",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.oplus.viewtalk",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.oplus.viewtalk",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.oplus.wifibackuprestore",
+  "votes": 2
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.oplus.wifibackuprestore",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.oplus.wifibackuprestore",
+  "votes": 2
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.oppo.ctautoregist",
+  "votes": 2
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.oppo.ctautoregist",
+  "votes": 4
+ },
+ {
+  "choice": "no",
+  "dimension": "system",
+  "pkg": "com.oppo.ctautoregist",
+  "votes": 4
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.qti.qcc",
+  "votes": 2
+ },
+ {
+  "choice": "Expert",
+  "dimension": "level",
+  "pkg": "com.qti.qcc",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.qti.qcc",
+  "votes": 2
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.qti.service.colorservice",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.qti.service.colorservice",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.qualcomm.atfwd",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.qualcomm.atfwd",
+  "votes": 1
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.qualcomm.qti.gpudrivers.pineapple.api34",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.qualcomm.qti.gpudrivers.pineapple.api34",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.qualcomm.qti.gpudrivers.pineapple.api34",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.qualcomm.qti.qcolor",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.qualcomm.qti.qms.service.connectionsecurity",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.qualcomm.qti.qms.service.connectionsecurity",
+  "votes": 1
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.qualcomm.qti.qms.service.trustzoneaccess",
+  "votes": 2
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.qualcomm.qti.services.systemhelper",
+  "votes": 3
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.qualcomm.qti.services.systemhelper",
+  "votes": 3
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.qualcomm.qti.services.systemhelper",
+  "votes": 2
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.qualcomm.qti.workloadclassifier",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.qualcomm.qti.workloadclassifier",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.qualcomm.qti.xrcb",
+  "votes": 3
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.qualcomm.qti.xrcb",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.qualcomm.qti.xrcb",
+  "votes": 2
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.qualcomm.qtil.aptxacu",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.qualcomm.wfd.service",
+  "votes": 2
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.qualcomm.wfd.service",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.qualcomm.wfd.service",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.sohu.inputmethod.sogou.xiaomi",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.tencent.soter.soterserver",
+  "votes": 12
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.tencent.soter.soterserver",
+  "votes": 5
+ },
+ {
+  "choice": "Expert",
+  "dimension": "level",
+  "pkg": "com.tencent.soter.soterserver",
+  "votes": 7
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.tencent.soter.soterserver",
+  "votes": 1
+ },
+ {
+  "choice": "no",
+  "dimension": "system",
+  "pkg": "com.tencent.soter.soterserver",
+  "votes": 5
+ },
+ {
+  "choice": "unknown",
+  "dimension": "system",
+  "pkg": "com.tencent.soter.soterserver",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.tencent.soter.soterserver",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.unionpay.tsmservice.mi",
+  "votes": 4
+ },
+ {
+  "choice": "Expert",
+  "dimension": "level",
+  "pkg": "com.unionpay.tsmservice.mi",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.unionpay.tsmservice.mi",
+  "votes": 4
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.vivo.SmartKey",
+  "votes": 2
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.vivo.SmartKey",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.vivo.SmartKey",
+  "votes": 2
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.vivo.abe",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.vivo.daemonService",
+  "votes": 2
+ },
+ {
+  "choice": "Expert",
+  "dimension": "level",
+  "pkg": "com.vivo.daemonService",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.vivo.daemonService",
+  "votes": 2
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.vivo.devicereg",
+  "votes": 1
+ },
+ {
+  "choice": "unknown",
+  "dimension": "impact",
+  "pkg": "com.vivo.devicereg",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.vivo.devicereg",
+  "votes": 0
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.vivo.devicereg",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.vivo.devicereg",
+  "votes": 2
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.vivo.epm",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.vivo.epm",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.vivo.magazine",
+  "votes": 3
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.vivo.magazine",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.vivo.networkimprove",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.vivo.networkimprove",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.vivo.networkimprove",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.vivo.networkimprove",
+  "votes": 1
+ },
+ {
+  "choice": "unknown",
+  "dimension": "impact",
+  "pkg": "com.vivo.nps",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.vivo.nps",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.vivo.nps",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.vivo.pushservice",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.vivo.pushservice",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.vivo.pushservice",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.vivo.sps",
+  "votes": 3
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.vivo.sps",
+  "votes": 2
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.vivo.sps",
+  "votes": 2
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.xiaomi.aiasst.service",
+  "votes": 3
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.xiaomi.aiasst.service",
+  "votes": 2
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.xiaomi.aiasst.service",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.xiaomi.aiasst.service",
+  "votes": 3
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.xiaomi.aireco",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.xiaomi.aireco",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.xiaomi.aireco",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.xiaomi.aiservice",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.xiaomi.bluetooth",
+  "votes": 3
+ },
+ {
+  "choice": "Expert",
+  "dimension": "level",
+  "pkg": "com.xiaomi.bluetooth",
+  "votes": 3
+ },
+ {
+  "choice": "unknown",
+  "dimension": "level",
+  "pkg": "com.xiaomi.bluetooth",
+  "votes": 20
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.xiaomi.bluetooth",
+  "votes": 3
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.xiaomi.gamecenter.sdk.service",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.xiaomi.gamecenter.sdk.service",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.xiaomi.gnss.polaris",
+  "votes": 2
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.xiaomi.gnss.polaris",
+  "votes": 2
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.xiaomi.hypercomm",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.xiaomi.hypercomm",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.xiaomi.hypercomm",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.xiaomi.joyose",
+  "votes": 4
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.xiaomi.joyose",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.xiaomi.joyose",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.xiaomi.joyose",
+  "votes": 1
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.xiaomi.location.fused",
+  "votes": 2
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.xiaomi.location.fused",
+  "votes": 2
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.xiaomi.macro",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.xiaomi.macro",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.xiaomi.macro",
+  "votes": 2
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.xiaomi.market",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.xiaomi.market",
+  "votes": 1
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.xiaomi.metoknlp",
+  "votes": 1
+ },
+ {
+  "choice": "Unsafe",
+  "dimension": "level",
+  "pkg": "com.xiaomi.metoknlp",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.xiaomi.metoknlp",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.xiaomi.micloud.sdk",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.xiaomi.micloud.sdk",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.xiaomi.micloud.sdk",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.xiaomi.migameservice",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.xiaomi.migameservice",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.xiaomi.mtb",
+  "votes": 3
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.xiaomi.otrpbroker",
+  "votes": 1
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.xiaomi.registration",
+  "votes": 1
+ },
+ {
+  "choice": "unknown",
+  "dimension": "impact",
+  "pkg": "com.xiaomi.registration",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.xiaomi.registration",
+  "votes": 3
+ },
+ {
+  "choice": "no",
+  "dimension": "system",
+  "pkg": "com.xiaomi.registration",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.xiaomi.registration",
+  "votes": 3
+ },
+ {
+  "choice": "bootloop",
+  "dimension": "impact",
+  "pkg": "com.xiaomi.security.onetrack",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.xiaomi.security.onetrack",
+  "votes": 1
+ },
+ {
+  "choice": "Recommended",
+  "dimension": "level",
+  "pkg": "com.xiaomi.touchservice",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.xiaomi.touchservice",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.xiaomi.trustservice",
+  "votes": 2
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "com.xiaomi.ugd",
+  "votes": 1
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "com.xiaomi.ugd",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "com.xiaomi.ugd",
+  "votes": 1
+ },
+ {
+  "choice": "breaks",
+  "dimension": "impact",
+  "pkg": "org.ifaa.aidl.manager",
+  "votes": 7
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "org.ifaa.aidl.manager",
+  "votes": 1
+ },
+ {
+  "choice": "Expert",
+  "dimension": "level",
+  "pkg": "org.ifaa.aidl.manager",
+  "votes": 1
+ },
+ {
+  "choice": "no",
+  "dimension": "system",
+  "pkg": "org.ifaa.aidl.manager",
+  "votes": 1
+ },
+ {
+  "choice": "yes",
+  "dimension": "system",
+  "pkg": "org.ifaa.aidl.manager",
+  "votes": 2
+ },
+ {
+  "choice": "Advanced",
+  "dimension": "level",
+  "pkg": "tv.danmaku.bili",
+  "votes": 1
+ },
+ {
+  "choice": "no",
+  "dimension": "system",
+  "pkg": "tv.danmaku.bili",
+  "votes": 1
+ }
+]

@@ -1,0 +1,79 @@
+@use "./variable.scss" as *;
+
+/* 当前页面最大化CSS */
+.main-maximize {
+  .el-aside,
+  .el-header,
+  .el-footer,
+  .layout-column,
+  .layout-tabs {
+    display: none !important;
+  }
+}
+
+/* 各布局顶栏 el-header.layout-header */
+.el-header.layout-header {
+  --el-header-padding: 0 #{$layout-header-padding-x};
+}
+
+/* 图标颜色 */
+.koi-icon {
+  color: var(--el-header-text-color);
+  outline: none;
+
+  &:hover {
+    color: var(--el-color-primary);
+    cursor: pointer;
+  }
+}
+
+/* el-table 表头 */
+.el-table .el-table__header-wrapper th {
+  font-weight: 500;
+  color: var(--koi-table-header-text);
+}
+
+/* DIV 顶级自适应 */
+.koi-flex {
+  @apply flex flex-col flex-1 h-100% min-w-0;
+}
+
+/* DIV el-tabs 或 el-segmented 中 el-table 自适应 */
+.koi-flex-tabs {
+  @apply flex flex-col flex-1 overflow-hidden h-100% min-w-0;
+}
+
+/* el-table 表格样式和表格自适应 */
+.el-table {
+  flex: 1;
+
+  table {
+    width: 100%;
+  }
+
+  .el-table__empty-block {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+
+    .table-empty {
+      line-height: 30px;
+    }
+  }
+}
+
+/* 统一分页栏 */
+.pagination-bar {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--koi-pagination-margin-top);
+}
+
+/* 统一工具栏 */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--koi-toolbar-gap);
+  flex-wrap: wrap;
+}

@@ -1,0 +1,60 @@
+name: Import browser vault to D1
+
+# 一次性迁移：把 Supabase public.browser_vault 里的加密密文搬到 D1。
+# 只搬运，不打印 payload；迁移完成后客户端只走 /api/v1/browser-vault。
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Copy encrypted rows to D1
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: axuhfogeovtsbxokqccf
+          CLOUDFLARE_D1_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || 'b26f72da84a182f2702ae1e1b175c467' }}
+          CLOUDFLARE_D1_DATABASE_ID: 3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b
+        run: |
+          set -euo pipefail
+          test -n "${SUPABASE_ACCESS_TOKEN:-}" || { echo "SUPABASE_ACCESS_TOKEN is empty" >&2; exit 1; }
+          test -n "${CLOUDFLARE_D1_TOKEN:-}" || { echo "CLOUDFLARE_D1_TOKEN is empty" >&2; exit 1; }
+
+          RESP=$(curl -sS --fail-with-body -X POST \
+            "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d '{"query":"select user_id, payload, updated_at::text as updated_at from public.browser_vault"}')
+          COUNT=$(printf '%s' "$RESP" | jq 'length')
+          echo "browser_vault rows to import: $COUNT"
+
+          printf '%s' "$RESP" | jq -c '.[]' | while IFS= read -r row; do
+            BODY=$(jq -cn --argjson row "$row" '{
+              sql: "INSERT INTO browser_vault (user_id, payload, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET payload=excluded.payload, updated_at=excluded.updated_at",
+              params: [$row.user_id, $row.payload, $row.updated_at]
+            }')
+            printf '%s' "$BODY" | curl -sS --fail-with-body -X POST \
+              "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$CLOUDFLARE_D1_DATABASE_ID/query" \
+              -H "Authorization: Bearer $CLOUDFLARE_D1_TOKEN" \
+              -H "Content-Type: application/json" \
+              --data-binary @- | jq -e '.success == true' >/dev/null
+          done
+          echo "browser_vault import complete: $COUNT rows"
+
+      - name: Import legacy identity tokens for vault rekey
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: axuhfogeovtsbxokqccf
+          CLOUDFLARE_D1_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || 'b26f72da84a182f2702ae1e1b175c467' }}
+          CLOUDFLARE_D1_DATABASE_ID: 3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b
+          IDENTITY_HMAC_SECRET: ${{ secrets.IDENTITY_HMAC_SECRET }}
+        run: node .github/scripts/browser-vault-legacy-token-import.mjs

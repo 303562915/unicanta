@@ -1,0 +1,216 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <queries>
+        <package android:name="rikka.shizuku" />
+        <!-- 聊天栏的语音转文字走系统自带的识别服务，Android 11 起要能被「看见」才绑得上。 -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+    </queries>
+
+    <uses-permission
+        android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
+    <!-- The switch HyperOS/MIUI/ColorOS put on top of QUERY_ALL_PACKAGES. Unlike their other
+         switches this one is a real runtime permission and can be requested (same approach as
+         FlClash); ROMs without it simply never grant or ask for it. -->
+    <uses-permission android:name="com.android.permission.GET_INSTALLED_APPS" />
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Android 14+ reports screenshots only while the sponsor QR dialog is open. -->
+    <uses-permission android:name="android.permission.DETECT_SCREEN_CAPTURE" />
+    <!-- 聊天输入栏的「语音转文字」要录音；只在点麦克风时申请（运行权限），不后台听。 -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- The chat attachment panel can optionally show recent images, including Android 14's selected subset. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <!-- 全屏看图里的「下载」要写相册。Android 10 起走 MediaStore 的 scoped storage，不需要权限；
+         只有 Android 9 及更早要写公共目录，所以这条只在 maxSdk=28 上要（见 saveChatImage）。 -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+    <!-- Android 13 起通知是运行时权限。不给的话新消息只在 app 里计数，通知栏什么也不弹；
+         申请入口在设置的「消息通知」开关上（见 AndroidCantaPlatform.requestNotifyPermission）。 -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- The fallback when the silent `pm install` is refused: the APK goes to the system
+         installer, and that dialog cannot finish without this permission. Without it the
+         automatic update has no way out at all — the download lands, every privileged location
+         fails, and the installer refuses the last one. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Lets analytics (if enabled) report, after a reboot, whether uninstalled packages stayed gone. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- 锁屏自动冻结 Google 服务：前台服务是唯一能在 O+ 上收到 ACTION_SCREEN_OFF 的方式。 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- 工具页「调试开关」：用 Shizuku 一次性 pm grant 之后直接写 Global 设置（USB / 无线调试），
+         不走设置页的倒计时确认；按应用规则也靠它。 -->
+    <uses-permission
+        android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+    <!-- 按应用自动关调试：读前台应用要用「使用情况访问」（appops），在这里声明后由 Shizuku 授权。 -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-feature android:name="android.software.leanback"
+        android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen"
+        android:required="false" />
+
+    <!-- 运营商配置写入的最后一条路径（照 Nrfr）：普通 shell 委托被 ROM 拒绝时，由这个
+         instrumentation 进程在 shell 权限身份下调用 CarrierConfigManager.overrideConfig。 -->
+    <instrumentation
+        android:name="io.github.samolego.canta.core.sim.SimCarrierConfigInstrumentation"
+        android:targetPackage="${applicationId}" />
+
+    <application
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:banner="@mipmap/ic_launcher"
+        android:logo="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:localeConfig="@xml/locales_config"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Canta"
+        android:name=".CantaApplication"
+        tools:targetApi="37">
+        <!-- Predictive back is enabled so AndroidX Navigation Compose can receive system back
+             gesture progress and seek the active pop transition with the finger. -->
+        <!-- singleTop：点消息通知要把 intent 送到已经在跑的那一个实例（onNewIntent），
+             而不是在它上面再叠一层。没有它，点三条通知要按三次返回才回到原来的页面。 -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:enableOnBackInvokedCallback="true"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Canta">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <!-- 群邀请链接：群设置页复制出去的是 `unicanta://group/<邀请码>`，浏览器/短信/别的
+                 app 点它要能回到这个 app。host 固定 group，多一种链接就在这儿多一段 data。
+                 不加 autoVerify：那边只对 http(s) 的 App Links 有意义。 -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="unicanta" android:host="group" />
+            </intent-filter>
+        </activity>
+        <!-- 机场官网等链接的应用内浏览器（系统 WebView，无第三方依赖）。不导出，只由 app 自己拉起。 -->
+        <activity
+            android:name="io.github.samolego.canta.ui.web.InAppBrowserActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Canta" />
+        <!-- 下拉磁贴点下去之后真正执行冻结/解冻的透明页；由磁贴的 PendingIntent 拉起。 -->
+        <activity
+            android:name=".GoogleFreezeActionActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Canta.Transparent" />
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+        <!-- Opt-in daily reminder for the offline language-learning mode. -->
+        <receiver
+            android:name="io.github.samolego.canta.core.LearningReminderReceiver"
+            android:exported="false" />
+        <receiver
+            android:name="io.github.samolego.canta.core.LearningReminderBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+        <!-- 延迟冻结：AlarmManager 到点发一条显式广播，这里醒来执行 suspend。 -->
+        <receiver
+            android:name=".DeferredFreezeReceiver"
+            android:exported="false" />
+        <!-- 锁屏自动冻结 Google 服务组：设置里打开才会启动，关掉即停。 -->
+        <service
+            android:name="io.github.samolego.canta.core.GoogleAutoFreezeService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="freeze_google_services_after_screen_off" />
+        </service>
+        <!-- 更新包下载期间保活，切到后台继续走完断点续传和重试。 -->
+        <service
+            android:name="io.github.samolego.canta.core.UpdateDownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+        <!-- 后台聊天通知：前台服务保活，收到新消息才弹提醒（无 FCM 时的自包含方案）。 -->
+        <service
+            android:name="io.github.samolego.canta.core.ChatNoticeService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="chat_message_notifications" />
+        </service>
+        <!-- 按应用自动关调试：打开名单里的应用时关 USB / 无线调试，离开后恢复。 -->
+        <service
+            android:name="io.github.samolego.canta.core.DebugWatchService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="turn_off_debugging_while_listed_apps_are_foreground" />
+        </service>
+        <!-- 下拉快捷开关：只冻结 / 解冻「Google 服务」那一组。Android 7 起才有 QS tile。 -->
+        <service
+            android:name=".GoogleFreezeTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_qs_freeze"
+            android:label="@string/tile_google_freeze"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:enabled="true"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+        <!-- Serves downloaded update APKs to the system installer through a content:// URI it is
+             granted read access to; see AndroidCantaPlatform.requestInstall. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+    </application>
+</manifest>

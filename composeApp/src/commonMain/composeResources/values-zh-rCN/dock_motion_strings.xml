@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dock_ball_motion_title">底栏球体物理效果</string>
+    <string name="dock_ball_motion_desc">开启后摇晃手机让球体碰撞并改变顺序，静止后吸到磁吸位。默认关闭。</string>
+</resources>
