@@ -517,12 +517,13 @@ async function hitThrottle(env, bucket, key, limit) {
 }
 
 async function loadCredentialHashes(env) {
-  const hashes = new Set();
+  const environmentHashes = new Set();
   const configured = typeof env?.ADMIN_TOKEN_SHA256 === "string" ? env.ADMIN_TOKEN_SHA256 : "";
   for (const part of configured.split(/[\s,]+/)) {
     const hash = part.trim().toLowerCase();
-    if (/^[0-9a-f]{64}$/.test(hash)) hashes.add(hash);
+    if (/^[0-9a-f]{64}$/.test(hash)) environmentHashes.add(hash);
   }
+  const hashes = new Set(environmentHashes);
   try {
     const result = await env.DB.prepare(ADMIN_HASHES_SQL).all();
     for (const row of result.results ?? []) {
@@ -532,7 +533,7 @@ async function loadCredentialHashes(env) {
   } catch {
     // admin_credential 还没建（0069 未应用）时仍可用环境摘要；两处都没有则 fail-closed。
   }
-  return [...hashes];
+  return { hashes: [...hashes], environmentHashes };
 }
 
 async function verifyAdminToken(token, hashes) {
@@ -1319,7 +1320,7 @@ export async function adminConsole(request, env, action) {
     return json({ error: "service_unavailable" }, 503);
   }
 
-  const hashes = await loadCredentialHashes(env);
+  const { hashes, environmentHashes } = await loadCredentialHashes(env);
   if (hashes.length === 0) return json({ error: "admin_not_configured" }, 503);
 
   const token = tokenFromRequest(request, payload);
@@ -1343,7 +1344,12 @@ export async function adminConsole(request, env, action) {
   } catch {
     matchedHash = "";
   }
-  const role = matchedHash ? await roleForHash(env, matchedHash) : "superadmin";
+  const strict = action.startsWith("research-");
+  if (strict && !matchedHash) return json({ error: "service_unavailable" }, 503);
+  const role = matchedHash ? await roleForHash(env, matchedHash, {
+    strict, environmentAdmin: environmentHashes.has(matchedHash),
+  }) : "superadmin";
+  if (!role) return json({ error: "service_unavailable" }, 503);
   const ctx = {
     role,
     actor: `admin:${role}:${(matchedHash || "env").slice(0, 8)}`,

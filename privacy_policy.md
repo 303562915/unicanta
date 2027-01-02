@@ -21,6 +21,11 @@ Plans, posts, comments, votes, recommendations, sponsorship submissions and othe
 
 Current request handlers and access rules are published under [`edge/src/`](edge/src/) and [`edge-pages/functions/`](edge-pages/functions/).
 
+### Research Assistant applications (optional)
+The service checks your account's check-in history and application status to determine whether you can apply for or open Research Materials. On Android, you can preview the names and package names of installed non-system apps in your current profile. The preview stays on your device until you consent and submit the application.
+
+Submitting sends the displayed list to UniCanta for authorized administrators to check for relevant international apps. Cloudflare D1 stores the list with your account while the application is pending. Approval or rejection clears the list from the application record. The service retains the account, decision and timestamps. Applying again requires a new preview and consent.
+
 ### Package analytics (optional, opt-in)
 Package analytics is **off** unless you choose "Contribute" during onboarding or enable it in Settings.
 When enabled, Canta sends the following to this project's [Cloudflare Workers](https://workers.cloudflare.com/) service, which stores the analytics in Cloudflare D1:

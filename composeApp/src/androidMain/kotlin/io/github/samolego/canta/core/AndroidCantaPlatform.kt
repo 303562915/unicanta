@@ -42,7 +42,12 @@ import com.eynnzerr.telemetrycleaner.TelemetryCleanerLauncher
 import io.github.samolego.canta.core.root.rootMayBeAvailable
 import io.github.samolego.canta.core.shizuku.ShizukuPermission
 import io.github.samolego.canta.core.shizuku.ShizukuShell
+import io.github.samolego.canta.data.community.ResearchApp
 import io.github.samolego.canta.data.imagebed.ImageBed
+import io.github.samolego.canta.packages.hasSystemUpdate
+import io.github.samolego.canta.packages.isInstalledForUser
+import io.github.samolego.canta.packages.isSystem
+import io.github.samolego.canta.ui.permission.canReadInstalledApps
 import io.github.samolego.canta.ui.web.InAppBrowserActivity
 import io.github.samolego.canta.util.LogUtils
 import io.github.samolego.canta.util.recordPendingUpdateInstall
@@ -3262,6 +3267,39 @@ class AndroidCantaPlatform(
             )
         }
     }.getOrNull()
+
+    override suspend fun loadResearchApps(): List<ResearchApp>? = withContext(Dispatchers.IO) {
+        // Always use the calling Android profile, even when the package manager UI targets another user.
+        val pm = context.packageManager
+        try {
+            if (!context.canReadInstalledApps()) return@withContext null
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                context.checkSelfPermission(Manifest.permission.QUERY_ALL_PACKAGES) != PackageManager.PERMISSION_GRANTED
+            ) return@withContext null
+
+            val installed = pm.getInstalledApplications(PackageManager.MATCH_DISABLED_COMPONENTS)
+            if (installed.size < MIN_PLAUSIBLE_PACKAGES) return@withContext null
+            installed.asSequence()
+                .filter { it.isInstalledForUser && !it.isSystem && !it.hasSystemUpdate }
+                .distinctBy { it.packageName }
+                .map { app ->
+                    this@withContext.ensureActive()
+                    val label = try {
+                        app.loadLabel(pm).toString().replace('\u0000', ' ').trim()
+                    } catch (_: RuntimeException) {
+                        app.packageName
+                    }
+                    val name = label.take(512).dropLastWhile { it.isHighSurrogate() }.ifBlank { app.packageName }
+                    ResearchApp(app.packageName, name)
+                }
+                .sortedWith(compareBy(ResearchApp::name, ResearchApp::packageName))
+                .toList()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: RuntimeException) {
+            null
+        }
+    }
 
     /**
      * 打开刚刚从推荐详情页装好的那个第三方应用的主界面。

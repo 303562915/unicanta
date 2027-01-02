@@ -295,6 +295,7 @@ describe("总闸覆盖面", () => {
     "/api/v1/profile-bio",
     "/api/v1/follow",
     "/api/v1/airport-entries",
+    "/api/v1/research-access/apply",
     "/api/v1/airport-votes",
     "/api/v1/airport-ratings",
     "/api/v1/airport-subscriptions",
