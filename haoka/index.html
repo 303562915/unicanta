@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>私域卡 · 上新提醒</title>
+<meta name="description" content="私域号卡和宽带商品列表，支持邮箱订阅上新/下架提醒。">
+<meta name="theme-color" content="#EFEDF0">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff4444'/%3E%3Cpath d='M10 21l6-9 6 9z' fill='%23181C23'/%3E%3C/svg%3E">
+<style>
+  *,*::before,*::after{box-sizing:border-box}
+  [hidden]{display:none!important}
+  :root{
+    --bg:#EFEDF0;--card:#FCF8F9;--card-2:#F5F3F6;--line:rgba(24,28,35,.10);
+    --line-strong:rgba(24,28,35,.18);--fg:#181C23;--muted:#414755;--dim:#717786;
+    --primary:#007AFF;--red:#BA1A1A;--green:#15803D;--amber:#B45309;--radius:16px;
+  }
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI","Noto Sans SC","PingFang SC",sans-serif;line-height:1.55}
+  button,input{font:inherit}
+  a{color:inherit}
+  .app{width:min(560px,100%);margin:0 auto;min-height:100vh;background:var(--bg)}
+  .topbar{position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;background:rgba(252,248,249,.96);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+  .topbar-left{display:flex;align-items:center;gap:8px;min-width:0}
+  .topbar h1{margin:0;font-size:18px;font-weight:700;letter-spacing:-.01em}
+  .topbar-actions{display:flex;align-items:center;gap:6px;flex:none}
+  .text-btn{border:0;background:transparent;color:var(--muted);padding:6px 8px;border-radius:9px;cursor:pointer;font-size:13px}
+  .text-btn:hover{background:rgba(24,28,35,.06);color:var(--fg)}
+  .pill-btn{border:0;background:var(--primary);color:#fff;padding:7px 12px;border-radius:999px;font-size:13px;font-weight:650;cursor:pointer}
+  .pill-btn:hover{filter:brightness(1.05)}
+  main{padding:8px 14px 34px}
+  .agent-gate{padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card);margin-bottom:10px}
+  .agent-gate label{display:block;font-size:12px;color:var(--muted);margin-bottom:7px}
+  .agent-row{display:flex;gap:8px}
+  .agent-row input{flex:1;min-width:0;height:38px;border:1px solid var(--line-strong);border-radius:10px;background:#fff;color:var(--fg);padding:0 11px;outline:none;font-size:13px}
+  .agent-row input:focus{border-color:rgba(0,122,255,.65)}
+  .agent-btn{flex:none;height:38px;padding:0 14px;border:0;border-radius:10px;background:var(--primary);color:#fff;font-size:13px;font-weight:650;cursor:pointer}
+  .agent-btn.secondary{background:var(--card-2);color:var(--fg);border:1px solid var(--line)}
+  .login-state{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:var(--muted)}
+  .login-state b{color:var(--fg);font-weight:600;word-break:break-all}
+  .search{width:100%;height:44px;border:1px solid var(--line-strong);border-radius:14px;background:var(--card);color:var(--fg);padding:0 14px;outline:none;font-size:14px}
+  .search:focus{border-color:rgba(0,122,255,.65)}
+  .chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:none;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--muted);padding:7px 13px;font-size:13px;cursor:pointer}
+  .chip.active{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:650}
+  .summary{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 2px 8px;color:var(--dim);font-size:12px}
+  .list{display:grid;gap:10px}
+  .card{border:1px solid var(--line);border-radius:var(--radius);background:var(--card);padding:14px;box-shadow:0 1px 0 rgba(24,28,35,.02)}
+  .card-head{display:flex;flex-direction:column;gap:6px}
+  .card h3{margin:0;font-size:15px;line-height:1.4;font-weight:700}
+  .badges{display:flex;gap:6px;flex-wrap:wrap;font-size:11px}
+  .badge{padding:2px 8px;border-radius:999px;background:rgba(24,28,35,.06);color:var(--muted)}
+  .badge.new{background:rgba(21,128,61,.11);color:var(--green)}
+  .badge.hot{background:rgba(180,83,9,.13);color:var(--amber)}
+  .badge.recommend{background:rgba(186,26,26,.10);color:var(--red)}
+  .card-main{display:flex;gap:12px;margin-top:10px;align-items:flex-start}
+  .thumb{width:112px;height:104px;flex:none;border-radius:12px;background:var(--card-2);display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:12px;overflow:hidden}
+  .thumb img{width:100%;height:100%;object-fit:contain;display:block}
+  .info{flex:1;min-width:0;display:grid;gap:5px}
+  .price-row{display:flex;align-items:baseline;gap:5px;flex-wrap:wrap}
+  .price{font-size:22px;font-weight:800;color:var(--red);line-height:1.1}
+  .price-unit{font-size:11px;color:var(--muted)}
+  .old-price{font-size:11px;color:var(--dim);text-decoration:line-through}
+  .sales{margin-left:auto;font-size:11px;color:var(--dim)}
+  .data-line{font-size:13px;color:var(--fg);font-weight:550}
+  .attrs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .attr{min-width:0}
+  .attr b{display:block;font-size:12px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .attr small{display:block;font-size:10px;color:var(--dim)}
+  .commission{margin-top:10px;padding:8px 10px;border-radius:11px;background:rgba(21,128,61,.08);color:var(--green);font-size:13px;font-weight:700;display:flex;justify-content:space-between;gap:8px}
+  .commission small{font-size:11px;font-weight:400;color:var(--muted)}
+  .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+  .tag{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:2px 7px}
+  .actions{display:flex;gap:10px;margin-top:12px}
+  .btn{height:36px;border-radius:999px;display:flex;align-items:center;justify-content:center;text-decoration:none;font-size:13px;cursor:pointer;flex:1}
+  .btn-outline{border:1px solid var(--line-strong);background:transparent;color:var(--fg)}
+  .btn-primary{border:0;background:var(--primary);color:#fff;font-weight:650}
+  .btn:disabled{opacity:.5;cursor:default}
+  .load-more{display:block;margin:16px auto 0;height:38px;padding:0 22px;border:1px solid var(--line-strong);border-radius:999px;background:var(--card);color:var(--fg);cursor:pointer}
+  .empty{color:var(--dim);font-size:13px;text-align:center;padding:28px 0}
+  .sheet-backdrop{position:fixed;inset:0;z-index:30;background:rgba(24,28,35,.32);display:flex;align-items:flex-end;justify-content:center}
+  .sheet{width:min(560px,100%);max-height:88vh;overflow:auto;background:var(--card);border-radius:22px 22px 0 0;padding:10px 18px 24px;box-shadow:0 -10px 40px rgba(24,28,35,.18)}
+  .sheet-handle{width:36px;height:4px;border-radius:99px;background:var(--line-strong);margin:0 auto 10px}
+  .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .sheet h2{margin:0;font-size:18px}
+  .sheet-close{border:0;background:transparent;color:var(--muted);cursor:pointer;padding:6px 8px;border-radius:8px}
+  .sheet-close:hover{background:rgba(24,28,35,.06)}
+  .sheet-note{margin:8px 0 14px;color:var(--muted);font-size:13px}
+  .sheet-email{padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:var(--card-2);font-size:13px;color:var(--muted);word-break:break-all}
+  .option-list{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+  .option{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:11px;padding:10px 11px;background:var(--card-2);cursor:pointer;font-size:13px;color:var(--fg)}
+  .option input{accent-color:var(--primary);width:16px;height:16px}
+  .option.disabled{opacity:.5;cursor:not-allowed}
+  .full{width:100%;margin-top:14px}
+  .status{min-height:22px;margin-top:9px;font-size:13px;color:var(--muted)}
+  .status.ok{color:var(--green)}.status.err{color:var(--red)}
+  .status a{color:var(--primary)}
+  .tabs{display:flex;gap:8px;margin:12px 0}
+  .tab{flex:1;height:34px;border:1px solid var(--line);border-radius:10px;background:var(--card-2);color:var(--muted);cursor:pointer}
+  .tab.active{border-color:rgba(0,122,255,.5);background:rgba(0,122,255,.08);color:var(--primary);font-weight:650}
+  .history-list{display:grid;gap:7px}
+  .history-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:var(--card-2);cursor:pointer}
+  .history-row .kind{flex:none;font-size:11px;color:var(--green)}
+  .history-row.removed .kind{color:var(--red)}
+  .history-row .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+  .history-row time{flex:none;font-size:11px;color:var(--dim)}
+  .detail-image{width:100%;max-height:220px;object-fit:contain;background:var(--card-2);border-radius:14px;display:block;margin:12px 0}
+  .detail-rows{display:grid;gap:8px;font-size:13px}
+  .detail-row{display:flex;gap:10px}
+  .detail-row b{width:72px;flex:none;color:var(--dim);font-weight:500}
+  .detail-row span{color:var(--fg)}
+  .detail-commission{margin:12px 0;padding:10px 12px;border-radius:11px;background:rgba(21,128,61,.08);color:var(--green);font-weight:700}
+  @media(max-width:420px){.card-main{gap:10px}.thumb{width:96px;height:94px}.attrs{gap:4px}.option-list{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="topbar-left">
+      <h1>私域卡</h1>
+    </div>
+    <div class="topbar-actions">
+      <button class="text-btn" id="updatesBtn" type="button">上新</button>
+      <button class="pill-btn" id="watchBtn" type="button">邮件提醒</button>
+    </div>
+  </header>
+
+  <main>
+    <input class="search" id="search" type="search" placeholder="搜索商品名、运营商、标签、地区…">
+    <div class="chips" id="operatorChips"></div>
+    <div class="summary"><span id="count"></span><span id="checked"></span></div>
+    <div class="list" id="productList"><div class="empty">正在加载…</div></div>
+    <button class="load-more" id="moreBtn" type="button" hidden>加载更多</button>
+  </main>
+</div>
+
+<div class="sheet-backdrop" id="watchBackdrop" hidden>
+  <section class="sheet" role="dialog" aria-modal="true" aria-label="邮件提醒">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head"><h2>邮件提醒</h2><button class="sheet-close" id="watchClose" type="button">关闭</button></div>
+    <p class="sheet-note">先登录邮箱，再选择你想接收的通知，后续邮件里带退订链接。</p>
+    <div class="agent-gate">
+      <div id="loginPane">
+        <label for="agentEmail">邮箱登录</label>
+        <div class="agent-row">
+          <input id="agentEmail" type="email" inputmode="email" autocomplete="off" placeholder="输入邮箱" maxlength="254">
+          <button class="agent-btn" id="saveAgentEmail" type="button">登录</button>
+        </div>
+      </div>
+      <div class="login-state" id="loginState" hidden>
+        <span>已登录：<b id="loggedInEmail"></b></span>
+        <button class="agent-btn secondary" id="logoutBtn" type="button">退出</button>
+      </div>
+    </div>
+    <div class="option-list">
+      <label class="option"><input type="checkbox" id="catMobileAdded" checked> 号卡上新</label>
+      <label class="option"><input type="checkbox" id="catMobileRemoved" checked> 号卡下架</label>
+      <label class="option"><input type="checkbox" id="catBroadbandAdded" checked> 宽带上新</label>
+      <label class="option"><input type="checkbox" id="catBroadbandRemoved" checked> 宽带下架</label>
+    </div>
+    <button class="btn btn-primary full" id="subscribeBtn" type="button">保存订阅</button>
+    <div class="status" id="status"></div>
+  </section>
+</div>
+
+<div class="sheet-backdrop" id="updatesBackdrop" hidden>
+  <section class="sheet" role="dialog" aria-modal="true" aria-label="上新下架记录">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head"><h2>上新 / 下架记录</h2><button class="sheet-close" id="updatesClose" type="button">关闭</button></div>
+    <div class="tabs">
+      <button class="tab active" id="tabAdded" type="button">上架</button>
+      <button class="tab" id="tabRemoved" type="button">下架</button>
+    </div>
+    <div class="history-list" id="historyList"></div>
+  </section>
+</div>
+
+<div class="sheet-backdrop" id="detailBackdrop" hidden>
+  <section class="sheet" role="dialog" aria-modal="true" aria-label="商品详情">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head"><h2>商品详情</h2><button class="sheet-close" id="detailClose" type="button">关闭</button></div>
+    <div id="detailContent"></div>
+  </section>
+</div>
+
+<script>
+const API = "https://unicanta-edge.pages.dev";
+const $ = (id) => document.getElementById(id);
+const state = { data: null, tab: "added", query: "", operator: "全部", visible: 40, agentEmail: "" };
+const STORAGE_KEY = "haoka-web-watch";
+const LOGIN_KEY = "haoka-web-login-email";
+const categoryOptions = [
+  { id: "catMobileAdded", value: "mobile_added" },
+  { id: "catMobileRemoved", value: "mobile_removed" },
+  { id: "catBroadbandAdded", value: "broadband_added" },
+  { id: "catBroadbandRemoved", value: "broadband_removed" },
+];
+const operators = ["全部", "移动", "联通", "电信", "广电", "宽带"];
+
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+}
+function fmtTime(value) {
+  const text = String(value || "").replace("T", " ");
+  return text ? text.slice(0, 16) : "";
+}
+function commissionOf(product) {
+  if (product.commissionText) return product.commissionText;
+  if (product.commissionAmount) return "¥" + product.commissionAmount + (product.commissionType ? " · " + product.commissionType : "");
+  return "佣金待同步";
+}
+function salesText(value) {
+  const sales = Number(value) || 0;
+  if (sales <= 0) return "";
+  if (sales >= 10000) return (sales / 10000).toFixed(1).replace(/\.0$/, "") + "万";
+  return String(sales);
+}
+function productTags(product) {
+  return Array.isArray(product.tags) ? product.tags : [];
+}
+function productCard(product, hotIds, newIds) {
+  const category = product.category === "broadband" ? "宽带" : "号卡";
+  const image = product.image
+    ? `<img src="${esc(product.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
+    : "暂无图片";
+  const tags = productTags(product);
+  const keywords = tags.join(" ");
+  const chargeMatch = /(?:首充|强充)\s*(\d+)/.exec(keywords);
+  const charge = chargeMatch ? "¥" + chargeMatch[1] : "";
+  const age = product.age1 || product.age2 ? `${product.age1 || "?"}-${product.age2 || "?"}岁` : "";
+  const attrs = [];
+  if (charge) attrs.push([charge, "首充"]);
+  if (age) attrs.push([age, "下单年龄"]);
+  if (product.area) attrs.push([product.area, "归属地"]);
+  const attrHtml = attrs.length ? `<div class="attrs">${attrs.map(([value, label]) => `<div class="attr"><b>${esc(value)}</b><small>${esc(label)}</small></div>`).join("")}</div>` : "";
+  const dataParts = [];
+  if (product.generalData) dataParts.push(`${product.generalData}G 通用`);
+  if (product.directData) dataParts.push(`${product.directData}G 定向`);
+  if (product.minutes) dataParts.push(`${product.minutes} 分钟`);
+  const nowPrice = product.nowPrice ? `¥${product.nowPrice}` : "¥--";
+  const oldPrice = product.oldPrice && product.oldPrice !== product.nowPrice ? `<span class="old-price">¥${esc(product.oldPrice)}</span>` : "";
+  const sales = salesText(product.sales);
+  const badges = [`<span class="badge">${esc(category)}</span>`];
+  if (product.isp) badges.push(`<span class="badge">${esc(product.isp)}</span>`);
+  if (newIds.has(product.id)) badges.push(`<span class="badge new">新上架</span>`);
+  if (hotIds.has(product.id)) badges.push(`<span class="badge hot">热销</span>`);
+  if (product.recommended) badges.push(`<span class="badge recommend">推荐</span>`);
+  const order = product.shareUrl
+    ? `<a class="btn btn-primary" href="${esc(product.shareUrl)}" target="_blank" rel="noopener noreferrer">立即办理</a>`
+    : `<button class="btn btn-primary" type="button" disabled>暂无链接</button>`;
+  const commission = (product.commissionText || product.commissionAmount)
+    ? `<div class="commission"><span>代理佣金 ${esc(commissionOf(product))}</span>${product.maxMoney ? `<small>最高 ${esc(product.maxMoney)}</small>` : ""}</div>`
+    : "";
+  return `<article class="card">
+    <div class="card-head">
+      <h3>${esc(product.name || product.id)}</h3>
+      <div class="badges">${badges.join("")}</div>
+    </div>
+    <div class="card-main">
+      <div class="thumb">${image}</div>
+      <div class="info">
+        <div class="price-row"><span class="price">${esc(nowPrice)}</span>${product.priceUnit ? `<span class="price-unit">${esc(product.priceUnit)}</span>` : ""}${oldPrice}${sales ? `<span class="sales">已售 ${esc(sales)}</span>` : ""}</div>
+        ${dataParts.length ? `<div class="data-line">${esc(dataParts.join(" · "))}</div>` : ""}
+        ${attrHtml}
+      </div>
+    </div>
+    ${commission}
+    ${tags.length ? `<div class="tags">${tags.map((tag) => `<span class="tag">${esc(tag)}</span>`).join("")}</div>` : ""}
+    <div class="actions">
+      <button class="btn btn-outline" type="button" data-detail="${esc(product.id)}">详情</button>
+      ${order}
+    </div>
+  </article>`;
+}
+function setStatus(text, type, link) {
+  const node = $("status");
+  node.className = "status" + (type ? " " + type : "");
+  node.innerHTML = esc(text) + (link ? ` <a href="${esc(link)}">退订</a>` : "");
+}
+function openSheet(id) { $(id).hidden = false; }
+function closeSheet(id) { $(id).hidden = true; }
+function renderChips() {
+  $("operatorChips").innerHTML = operators.map((operator) => `<button class="chip ${state.operator === operator ? "active" : ""}" type="button" data-operator="${esc(operator)}">${esc(operator)}</button>`).join("");
+}
+function filteredProducts() {
+  const query = state.query.trim().toLowerCase();
+  const products = state.data?.products || [];
+  return products.filter((product) => {
+    if (state.operator === "宽带") {
+      if (product.category !== "broadband") return false;
+    } else if (state.operator !== "全部" && product.isp !== state.operator) {
+      return false;
+    }
+    if (!query) return true;
+    return [product.name, product.isp, product.area, product.disableArea, ...(product.tags || [])]
+      .join(" ").toLowerCase().includes(query);
+  });
+}
+function hotIdSet() {
+  const products = [...(state.data?.products || [])].sort((a, b) => Number(b.sales || 0) - Number(a.sales || 0));
+  return new Set(products.slice(0, 6).map((product) => product.id));
+}
+function newIdSet() {
+  const ids = new Set((state.data?.recentNew || []).map((item) => item.id));
+  for (const event of state.data?.updates || []) if (event.kind === "added") ids.add(event.productId);
+  return ids;
+}
+function renderProducts() {
+  const products = filteredProducts();
+  const shown = products.slice(0, state.visible);
+  $("count").textContent = `共 ${products.length} 个商品`;
+  $("checked").textContent = state.data?.checkedAt ? `更新 ${fmtTime(state.data.checkedAt)}` : "";
+  $("productList").innerHTML = shown.length
+    ? shown.map((product) => productCard(product, hotIdSet(), newIdSet())).join("")
+    : `<div class="empty">没有匹配的商品</div>`;
+  $("moreBtn").hidden = products.length <= state.visible;
+}
+function renderHistory() {
+  const rows = (state.data?.updates || []).filter((row) => row.kind === state.tab);
+  $("tabAdded").classList.toggle("active", state.tab === "added");
+  $("tabRemoved").classList.toggle("active", state.tab === "removed");
+  $("historyList").innerHTML = rows.length ? rows.map((row) => {
+    const removed = row.kind === "removed";
+    return `<div class="history-row ${removed ? "removed" : ""}" data-history-product="${esc(row.productId || "")}">
+      <span class="kind">${removed ? "下架" : "上架"}</span>
+      <span class="name">${esc(row.product?.name || row.name || row.productId)}</span>
+      <time>${esc(fmtTime(row.createdAt))}</time>
+    </div>`;
+  }).join("") : `<div class="empty">暂时没有记录</div>`;
+}
+function openDetail(productId) {
+  const product = (state.data?.products || []).find((item) => item.id === productId)
+    || (state.data?.recentNew || []).find((item) => item.id === productId);
+  if (!product) return;
+  const tags = productTags(product);
+  const attrs = [
+    ["运营商", product.isp],
+    ["月租", product.nowPrice ? `¥${product.nowPrice}${product.priceUnit ? " / " + product.priceUnit : ""}` : ""],
+    ["原价", product.oldPrice ? `¥${product.oldPrice}` : ""],
+    ["套餐", product.taocan],
+    ["通用流量", product.generalData ? `${product.generalData}G` : ""],
+    ["定向流量", product.directData ? `${product.directData}G` : ""],
+    ["通话", product.minutes ? `${product.minutes} 分钟` : ""],
+    ["下单年龄", product.age1 || product.age2 ? `${product.age1 || "?"}-${product.age2 || "?"} 周岁` : ""],
+    ["归属地", product.area],
+    ["禁发区域", product.disableArea],
+  ].filter(([, value]) => value);
+  const commission = (product.commissionText || product.commissionAmount)
+    ? `<div class="detail-commission">代理佣金 ${esc(commissionOf(product))}</div>`
+    : "";
+  $("detailContent").innerHTML = `
+    ${product.image ? `<img class="detail-image" src="${esc(product.image)}" alt="" referrerpolicy="no-referrer">` : ""}
+    <h3 style="margin:10px 0 6px;font-size:17px">${esc(product.name || product.id)}</h3>
+    ${commission}
+    <div class="detail-rows">${attrs.map(([label, value]) => `<div class="detail-row"><b>${esc(label)}</b><span>${esc(value)}</span></div>`).join("")}</div>
+    ${tags.length ? `<div class="tags">${tags.map((tag) => `<span class="tag">${esc(tag)}</span>`).join("")}</div>` : ""}
+    <div class="actions">${product.shareUrl ? `<a class="btn btn-primary" href="${esc(product.shareUrl)}" target="_blank" rel="noopener noreferrer">立即办理</a>` : ""}</div>`;
+  openSheet("detailBackdrop");
+}
+function validEmail(value) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || "").trim());
+}
+function showLoginState() {
+  const loggedIn = Boolean(state.agentEmail);
+  $("loginPane").hidden = loggedIn;
+  $("loginState").hidden = !loggedIn;
+  $("loggedInEmail").textContent = state.agentEmail;
+  for (const option of categoryOptions) {
+    $(option.id).disabled = !loggedIn;
+    $(option.id).closest(".option")?.classList.toggle("disabled", !loggedIn);
+  }
+}
+async function applyAgentEmail() {
+  const value = $("agentEmail").value.trim().toLowerCase();
+  if (!validEmail(value)) return;
+  state.agentEmail = value;
+  localStorage.setItem(LOGIN_KEY, value);
+  $("agentEmail").value = "";
+  showLoginState();
+  persistWatchPrefs();
+  await load();
+}
+function logout() {
+  state.agentEmail = "";
+  localStorage.removeItem(LOGIN_KEY);
+  $("agentEmail").value = "";
+  persistWatchPrefs();
+  showLoginState();
+  $("productList").innerHTML = `<div class="empty">正在加载…</div>`;
+  return load();
+}
+function readWatchForm() {
+  return {
+    email: state.agentEmail,
+    categories: categoryOptions.filter((option) => $(option.id).checked).map((option) => option.value),
+  };
+}
+function persistWatchPrefs(token) {
+  let old = {};
+  try { old = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") || {}; } catch {}
+  const form = readWatchForm();
+  const emailChanged = String(old.email || "").trim().toLowerCase() !== form.email.toLowerCase();
+  const next = { email: form.email, categories: form.categories };
+  if (!emailChanged && token === undefined && old.token) next.token = old.token;
+  if (token) next.token = token;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+}
+let watchSaveTimer = null;
+let watchSaving = false;
+async function saveWatchSubscription(auto = false) {
+  const { email, categories } = readWatchForm();
+  if (!email) { if (!auto) setStatus("请先登录邮箱", "err"); return false; }
+  if (!validEmail(email)) { if (!auto) setStatus("登录邮箱无效", "err"); return false; }
+  if (!categories.length) { if (!auto) setStatus("请至少选择一个通知类型", "err"); return false; }
+  if (watchSaving) return false;
+  watchSaving = true;
+  const button = $("subscribeBtn");
+  button.disabled = true;
+  if (!auto) setStatus("正在保存订阅…");
+  try {
+    const response = await fetch(`${API}/api/v1/haoka-web-watch`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, categories }),
+    });
+    const body = await response.json();
+    if (!response.ok || !body.ok) throw new Error(body.error || "subscribe_failed");
+    persistWatchPrefs(body.subscription.unsubscribeToken);
+    const link = `${location.href.split("?")[0]}?unsubscribe=1&email=${encodeURIComponent(email)}&token=${encodeURIComponent(body.subscription.unsubscribeToken)}`;
+    setStatus(auto ? "通知设置已自动保存。" : "订阅成功，有新商品时会发邮件通知。", "ok", link);
+    return true;
+  } catch (error) {
+    if (!auto) setStatus("订阅失败，请检查邮箱或稍后再试。", "err");
+    return false;
+  } finally {
+    button.disabled = false;
+    watchSaving = false;
+  }
+}
+function scheduleWatchAutosave() {
+  persistWatchPrefs();
+  clearTimeout(watchSaveTimer);
+  const { email, categories } = readWatchForm();
+  if (!validEmail(email) || !categories.length) return;
+  watchSaveTimer = setTimeout(() => { saveWatchSubscription(true); }, 800);
+}
+async function load() {
+  try {
+    const query = new URLSearchParams({ limit: "100" });
+    if (state.agentEmail) query.set("email", state.agentEmail);
+    const response = await fetch(`${API}/api/v1/haoka-web?${query}`, { cache: "no-store" });
+    const body = await response.json();
+    if (!response.ok || !body.ok) throw new Error(body.error || "load_failed");
+    state.data = body;
+    renderChips();
+    renderProducts();
+    renderHistory();
+  } catch {
+    $("productList").innerHTML = `<div class="empty">加载失败，请稍后刷新页面</div>`;
+  }
+}
+$("operatorChips").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-operator]");
+  if (!button) return;
+  state.operator = button.dataset.operator;
+  state.visible = 40;
+  renderChips();
+  renderProducts();
+});
+$("search").addEventListener("input", (event) => {
+  state.query = event.target.value;
+  state.visible = 40;
+  renderProducts();
+});
+$("moreBtn").addEventListener("click", () => { state.visible += 40; renderProducts(); });
+$("productList").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-detail]");
+  if (button) openDetail(button.dataset.detail);
+});
+$("historyList").addEventListener("click", (event) => {
+  const row = event.target.closest("[data-history-product]");
+  if (row && row.dataset.historyProduct) openDetail(row.dataset.historyProduct);
+});
+$("watchBtn").addEventListener("click", () => {
+  showLoginState();
+  openSheet("watchBackdrop");
+});
+$("watchClose").addEventListener("click", () => closeSheet("watchBackdrop"));
+$("updatesBtn").addEventListener("click", () => { renderHistory(); openSheet("updatesBackdrop"); });
+$("updatesClose").addEventListener("click", () => closeSheet("updatesBackdrop"));
+$("detailClose").addEventListener("click", () => closeSheet("detailBackdrop"));
+$("tabAdded").addEventListener("click", () => { state.tab = "added"; renderHistory(); });
+$("tabRemoved").addEventListener("click", () => { state.tab = "removed"; renderHistory(); });
+for (const id of ["watchBackdrop", "updatesBackdrop", "detailBackdrop"]) {
+  $(id).addEventListener("click", (event) => { if (event.target === $(id)) closeSheet(id); });
+}
+$("subscribeBtn").addEventListener("click", async () => {
+  clearTimeout(watchSaveTimer);
+  persistWatchPrefs();
+  await saveWatchSubscription(false);
+});
+$("saveAgentEmail").addEventListener("click", applyAgentEmail);
+$("logoutBtn").addEventListener("click", logout);
+$("agentEmail").addEventListener("keydown", (event) => {
+  if (event.key === "Enter") { event.preventDefault(); applyAgentEmail(); }
+});
+for (const option of categoryOptions) {
+  $(option.id).addEventListener("change", scheduleWatchAutosave);
+}
+(async function init() {
+  renderChips();
+  localStorage.removeItem("haoka-web-agent-email");
+  localStorage.removeItem("haoka-web-watch-email");
+  const savedLogin = (localStorage.getItem(LOGIN_KEY) || "").trim().toLowerCase();
+  state.agentEmail = validEmail(savedLogin) ? savedLogin : "";
+  $("agentEmail").value = "";
+  showLoginState();
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved) {
+    try {
+      const sub = JSON.parse(saved);
+      if (Array.isArray(sub.categories)) {
+        for (const option of categoryOptions) {
+          const legacy = option.value.split("_")[0];
+          $(option.id).checked = sub.categories.includes(option.value) || sub.categories.includes(legacy);
+        }
+      }
+    } catch {}
+  }
+  const params = new URLSearchParams(location.search);
+  if (params.get("unsubscribe") === "1" && params.get("email") && params.get("token")) {
+    const email = params.get("email");
+    const token = params.get("token");
+    try {
+      const response = await fetch(`${API}/api/v1/haoka-web-watch?email=${encodeURIComponent(email)}&token=${encodeURIComponent(token)}`);
+      const body = await response.json();
+      if (!response.ok || !body.ok) throw new Error(body.error || "unsubscribe_failed");
+      localStorage.removeItem(STORAGE_KEY);
+      setStatus("已退订，之后不会再发送提醒。", "ok");
+    } catch {
+      setStatus("退订失败，链接可能已失效。", "err");
+    }
+    openSheet("watchBackdrop");
+    history.replaceState(null, "", location.pathname);
+  }
+  await load();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "_about": "Upstream UAD list, mirrored here so the app watches this repository instead of raw.githubusercontent.",
+  "upstream_repo": "Universal-Debloater-Alliance/universal-android-debloater-next-generation",
+  "upstream_path": "resources/assets/uad_lists.json",
+  "upstream_commit": "3ad76093ac019a39a71a0bb36c34fcd348031762",
+  "source_url": "https://raw.githubusercontent.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation/main/resources/assets/uad_lists.json",
+  "synced_at": "2026-12-28T11:38:22+00:00",
+  "entries": 5427
+}

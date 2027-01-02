@@ -1,0 +1,27 @@
+{
+  "version_name": "4.3.78",
+  "version_code": 318,
+  "tag": "v4.3.78",
+  "published_at": "2027-01-02T07:06:41Z",
+  "file": "https://github.com/303562915/unicanta/releases/download/v4.3.78/androidApp-release.apk",
+  "file_name": "androidApp-release.apk",
+  "size": 25778212,
+  "sha256": "e85605e005b240b351c4ee8cb127a406694411de13f47963cf8f93d0050a413c",
+  "checksum_file": "https://github.com/303562915/unicanta/releases/download/v4.3.78/SHA256SUMS.txt",
+  "file_bed": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apk/stable-4.3.78.apk",
+  "notes": "更新内容：\n- chore(release): 准备 4.3.78 (#30) (82ebc8c9a)\n- fix: 运营商分类等宽铺满并新增独立的一证通查入口 (#33) (329caed31)\n- feat(admin): add sponsor entry delete action (#31) (c50034379)\n- 号卡页增加四家运营商图标分类和查单入口 (#27) (dfd08562c)\n- fix: clarify recommendation votes and mirror TiebaLite (#28) (9acd14a68)\n- fix(store): gate repeat redemption until refreshed (#25) (ff2c39cb2)\n- fix: switch stalled recommended APK download routes (#22) (2d9e3372c)\n- fix(autopilot): re-register required PR guard (#24) (dae35ffc0)\n- fix(autopilot): pass gh JSON fields as single arguments (#23) (f19d974d1)\n- fix(android): guard API 31 foreground refusal for older devices (#21) (45c0cd5b0)\n- feat: 将称号贡献明细改为可拖动上滑底表 (#20) (4e0bfbe9b)\n- docs: add UniCanta feature map (#19) (5d85c0bf3)\n- fix: resolve recurring diagnostics and stale reports (#17) (071bbbf63)\n- feat: add launcher icon visibility controls (#18) (eb562783e)\n- feat(chat): add direct chat info menu actions (#16) (4b4858e10)\n- feat: group title score breakdown by contribution type (#15) (6bf0537d5)\n- fix: keep My Plans delete background hidden until swipe (#14) (61ac051c2)\n- fix(edge): keep title leaderboard within D1 limits (#13) (dea0db64b)\n- fix(store): 修复销售记录加载失败 (#12) (e30eac6eb)\n- feat(autopilot): add reviewed squash PR delivery (#2) (7abd7556f)\n- 号卡列表增删动效与上下架标签过渡 (#5) (4909bd6a5)\n- 修复机场审核开关误显示未审核，收录厚道云 (#9) (3b72ac288)",
+  "history": [
+    {
+      "version_name": "4.3.78",
+      "version_code": 318,
+      "tag": "v4.3.78",
+      "published_at": "2027-01-02T07:06:41Z",
+      "file": "https://github.com/303562915/unicanta/releases/download/v4.3.78/androidApp-release.apk",
+      "file_name": "androidApp-release.apk",
+      "size": 25778212,
+      "sha256": "e85605e005b240b351c4ee8cb127a406694411de13f47963cf8f93d0050a413c",
+      "checksum_file": "https://github.com/303562915/unicanta/releases/download/v4.3.78/SHA256SUMS.txt",
+      "notes": "更新内容：\n- chore(release): 准备 4.3.78 (#30) (82ebc8c9a)\n- fix: 运营商分类等宽铺满并新增独立的一证通查入口 (#33) (329caed31)\n- feat(admin): add sponsor entry delete action (#31) (c50034379)\n- 号卡页增加四家运营商图标分类和查单入口 (#27) (dfd08562c)\n- fix: clarify recommendation votes and mirror TiebaLite (#28) (9acd14a68)\n- fix(store): gate repeat redemption until refreshed (#25) (ff2c39cb2)\n- fix: switch stalled recommended APK download routes (#22) (2d9e3372c)\n- fix(autopilot): re-register required PR guard (#24) (dae35ffc0)\n- fix(autopilot): pass gh JSON fields as single arguments (#23) (f19d974d1)\n- fix(android): guard API 31 foreground refusal for older devices (#21) (45c0cd5b0)\n- feat: 将称号贡献明细改为可拖动上滑底表 (#20) (4e0bfbe9b)\n- docs: add UniCanta feature map (#19) (5d85c0bf3)\n- fix: resolve recurring diagnostics and stale reports (#17) (071bbbf63)\n- feat: add launcher icon visibility controls (#18) (eb562783e)\n- feat(chat): add direct chat info menu actions (#16) (4b4858e10)\n- feat: group title score breakdown by contribution type (#15) (6bf0537d5)\n- fix: keep My Plans delete background hidden until swipe (#14) (61ac051c2)\n- fix(edge): keep title leaderboard within D1 limits (#13) (dea0db64b)\n- fix(store): 修复销售记录加载失败 (#12) (e30eac6eb)\n- feat(autopilot): add reviewed squash PR delivery (#2) (7abd7556f)\n- 号卡列表增删动效与上下架标签过渡 (#5) (4909bd6a5)\n- 修复机场审核开关误显示未审核，收录厚道云 (#9) (3b72ac288)"
+    }
+  ]
+}
