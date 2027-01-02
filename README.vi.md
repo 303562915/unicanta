@@ -24,7 +24,7 @@ toàn ngoại tuyến).
 |---|---|---|
 | Ngôn ngữ giao diện | chủ yếu tiếng Anh | dịch toàn bộ sang tiếng Trung, tên ứng dụng và mục cài đặt đều bằng tiếng Trung |
 | ID ứng dụng | `io.github.samolego.canta` | `io.github.a303562915.unicanta` |
-| Backend telemetry | máy chủ thượng nguồn | dự án Supabase tự dựng, hoặc `server/node` một tệp tự lưu trữ |
+| Backend telemetry | máy chủ thượng nguồn | Cloudflare Workers + D1; bản tham chiếu độc lập tại `server/node` |
 | Gợi ý gỡ cài đặt | danh sách debloat chung | quy tắc an toàn theo **hãng / model / phiên bản ROM** |
 | Tín hiệu cứu máy | không có | sự kiện `restored` mới (build không đổi mà vẫn được cài lại = cứu máy thủ công), tính riêng vào điểm |
 | Gỡ hàng loạt | thực thi trực tiếp | cảnh báo trước lô lớn, liệt kê «các gói mới cài sau lô trước» |
@@ -35,27 +35,19 @@ toàn ngoại tuyến).
 
 ## Thay đổi chính
 
-### 1. Backend telemetry tự dựng
+### 1. Telemetry qua Cloudflare
 
-Client `util/Telemetry.kt` chỉ dùng bốn RPC, nên đổi backend chỉ là đổi hai hằng số:
+Client (`util/Telemetry.kt`) gửi dữ liệu phân tích gói tùy chọn đến dịch vụ Cloudflare của dự án này. Mã nguồn Worker và các migration D1 được công bố trong [`edge/`](edge/).
 
-| RPC | Yêu cầu | Trả về |
-|---|---|---|
-| `challenge` | `{}` | `{challenge, sig}`, dùng một lần, hiệu lực 10 phút |
-| `record` | `{payload, challenge, sig, x}` | `{ok, accepted}` |
-| `package_scores` | `{}` | tổng hợp toàn cục cho từng gói |
-| `package_scores_for` | `{p_rom, p_rom_version}` | tổng hợp của ROM chỉ định (`-1` = cấp họ) |
+| Đường dẫn | Mục đích |
+|---|---|
+| `POST /api/v1/telemetry-challenges` | Cấp thử thách Proof of Work dùng một lần |
+| `POST /api/v1/telemetry-events` | Xác thực và tiếp nhận sự kiện gói ẩn danh |
+| `GET /api/v1/package-scores` | Đọc điểm tổng hợp toàn cục của gói từ D1 |
 
-Hai cách hiện thực phía máy chủ, giao thức hoàn toàn giống nhau. Kho công khai chỉ phát hành bản tự lưu trữ;
-**phần cơ sở dữ liệu được lưu trữ (schema, migration, fixture chấm điểm và hướng dẫn triển khai) không phát hành kèm
-kho**, chỉ giữ trên máy tác giả.
+Điểm riêng theo ROM cũng sử dụng các snapshot công khai dùng ngoại tuyến. Client không còn endpoint cơ sở dữ liệu cũ hay thiết lập key API khi build. Việc build và xác minh chạy trên GitHub Actions.
 
-- **Tự lưu trữ một tệp**: `server/node/server.mjs`, SQLite tích hợp (`node:sqlite`, không biên dịch module native), chỉ
-  cần `node server.mjs`, biến môi trường `PORT` / `DB_PATH` / `RETENTION_DAYS` / `POW_K`.
-
-Client mặc định trỏ về dự án tự dựng. Việc build chỉ diễn ra trong **GitHub Actions**, tự động kích hoạt mỗi lần push
-(kiểm thử → Debug APK → Release APK, xem `.github/workflows/build.yml`); **không biên dịch cục bộ**, khi cần đổi backend
-telemetry chỉ cần truyền `-Pcanta.telemetry.baseUrl` / `-Pcanta.telemetry.apiKey` trong Actions.
+[`server/node/`](server/node/) được giữ làm bản triển khai SQLite độc lập của giao thức telemetry ban đầu, dùng để tham khảo cho các triển khai riêng; ứng dụng hiện tại dùng các đường dẫn Cloudflare ở trên.
 
 **Proof of Work khớp với client `util/Pow.kt`**, máy chủ không cần tin dữ liệu client báo lên:
 
@@ -100,8 +92,7 @@ telemetry cam kết không gửi.
 
 `data/community/PlanRepository.kt`: phương án = một lô gói mà một chiếc điện thoại đã gỡ, và đã được một lần khởi động
 lại xác nhận. Hỗ trợ đăng, đọc đầy đủ, thích, bình luận; mỗi lần cài đặt có danh tính riêng, chỉ người đăng mới xoá được
-phương án của mình; bản đăng thử nghiệm sẽ bị đánh dấu và không vào bảng xếp hạng thường. Những đối tượng này do cơ sở
-dữ liệu phía máy chủ cung cấp, schema của nó không phát hành kèm kho công khai.
+phương án của mình; bản đăng thử nghiệm sẽ bị đánh dấu và không vào bảng xếp hạng thường. Nội dung cộng đồng do Cloudflare D1 cung cấp; schema công khai nằm trong [`edge/migrations/`](edge/migrations/) và quy tắc truy cập nằm trong [`edge/src/`](edge/src/).
 
 ### 5. Tái cấu trúc giao diện
 
@@ -129,10 +120,10 @@ dữ liệu phía máy chủ cung cấp, schema của nó không phát hành kè
 
 - `applicationId` riêng, release bật nén R8 và bổ sung các quy tắc keep còn thiếu;
 - thêm timeout khi tải Gradle wrapper, tránh CI treo ở bước kéo distribution;
-- **không biên dịch cục bộ**: `build.yml` build **mỗi lần push** — kiểm thử → Debug APK → Release APK (chỉ chạy khi đã
-  cấu hình khoá ký), sản phẩm và báo cáo kiểm thử giữ lại dưới dạng artifact;
-- `fork-ci.yml` chạy kiểm thử chung trên **mọi nhánh** và tạo debug APK, khi `workflow_dispatch` có thể ghi đè endpoint
-  và key telemetry (`telemetry_base_url` / `telemetry_api_key`).
+- `pull_request_build.yml` — kiểm tra các bài kiểm thử chung và bản build Android, desktop, WASM cho PR.
+- `build.yml` — chạy kiểm thử và tạo Debug APK cho thay đổi trên `master`.
+- `development-release.yml` — xuất bản bản thử nghiệm `dev` có chữ ký và được cập nhật liên tục khi push lên `master`.
+- `release.yml` — xuất bản bản ổn định có chữ ký, checksum và chứng thực qua tag `v*` hoặc chạy thủ công.
 
 ---
 
@@ -151,20 +142,12 @@ Giống thượng nguồn: cần Shizuku (Android 16 nên dùng [bản fork](htt
 
 ## Build
 
-**Không biên dịch cục bộ**: mọi bản build đều diễn ra trong GitHub Actions, **tự động kích hoạt mỗi lần push**
-(`push` lên bất kỳ nhánh nào, kể cả kích hoạt thủ công `workflow_dispatch`).
+**Không build cục bộ**: mọi bản build và bước xác minh đều chạy trên GitHub Actions. Không cần chuẩn bị JDK hoặc bộ nhớ đệm Gradle trên máy cục bộ.
 
-Xem [`.github/workflows/build.yml`](.github/workflows/build.yml); một lần build đầy đủ gồm:
-
-1. **Kiểm thử**: `:composeApp:desktopTest`, thất bại là chặn các bước build sau;
-2. **Debug APK**: `:androidApp:assembleDebug`, sản phẩm và SHA-256 tải lên làm artifact;
-3. **Release APK**: `:androidApp:assembleRelease` (nén R8), chỉ chạy khi kho đã cấu hình khoá ký `CANTA_KEYSTORE_BASE64`
-   (cần thêm `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD`); chưa cấu hình thì job tự bỏ qua, kiểm thử và Debug APK
-   vẫn ra bình thường. **Khi push lên master job này không chạy**: trong cùng lần push, `development-release.yml` đã tạo
-   APK đã ký, build thêm chỉ tốn runner; khi `workflow_dispatch` thủ công thì vẫn chạy.
-
-Muốn tạm trỏ sang backend telemetry khác, dùng hai input dispatch `telemetry_base_url` / `telemetry_api_key` của
-`fork-ci.yml` (`build.yml` không có nhóm input này). Cục bộ không cần chuẩn bị JDK hay cache Gradle.
+- `pull_request_build.yml` — kiểm tra các bài kiểm thử chung và bản build Android, desktop, WASM cho PR.
+- `build.yml` — chạy kiểm thử và tạo Debug APK cho thay đổi trên `master`.
+- `development-release.yml` — xuất bản bản thử nghiệm `dev` có chữ ký và được cập nhật liên tục khi push lên `master`.
+- `release.yml` — xuất bản bản ổn định có chữ ký, checksum và chứng thực qua tag `v*` hoặc chạy thủ công.
 
 ## Kiểm thử hồi quy cục bộ
 
@@ -176,16 +159,12 @@ cd server/node && node test/e2e.test.mjs
 Bao phủ: ghi bình thường, gửi lại challenge bị từ chối, payload bị sửa → PoW thất bại, loại sự kiện không hợp lệ, năm
 verdict, truy vấn cấp phiên bản ROM và cấp họ, `purge_raw_events`.
 
-Kiểm thử migration phía cơ sở dữ liệu được lưu trữ (PGlite + migration + assert phương án/bình luận) chạy cục bộ, không
-phát hành kèm kho.
-
 ## Quyền riêng tư
 
 - Chỉ lưu `brand` / họ ROM / phiên bản chính của ROM / SDK, cùng loại sự kiện và bucket theo lô;
 - model, số build, fingerprint, ID cài đặt **tuyệt đối không tải lên**;
 - sự kiện thô bị `purge_raw_events()` xoá sau 35 ngày, chỉ giữ dữ liệu tổng hợp;
-- bảng thô bật RLS và **không có policy nào**: anon chỉ gọi được RPC, đọc trực tiếp bảng không lấy được dữ liệu; các hàm
-  nội bộ không mở cho `anon` / `authenticated`.
+- Xem mã nguồn [`edge/`](edge/) để biết cách đọc, ghi và xác thực danh tính hiện tại trên Cloudflare. Các giao diện công khai cung cấp nội dung công khai và dữ liệu tổng hợp; chi tiết có trong [chính sách quyền riêng tư](privacy_policy.md).
 
 ## Thư mục
 

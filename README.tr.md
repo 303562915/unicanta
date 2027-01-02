@@ -24,7 +24,7 @@ yanlış silindiğinde fark etmek (kurtarma sinyali + toplu kaldırma koruması)
 |---|---|---|
 | Arayüz dili | ağırlıklı İngilizce | eksiksiz Çince çeviri, uygulama adları ve ayar öğeleri de Çince |
 | Uygulama kimliği | `io.github.samolego.canta` | `io.github.a303562915.unicanta` |
-| Telemetri arka ucu | upstream sunucusu | kendi Supabase projesi veya tek dosyalık `server/node` ile kendi barındırma |
+| Telemetri arka ucu | upstream sunucusu | Cloudflare Workers + D1; `server/node` altında bağımsız başvuru uygulaması |
 | Kaldırma önerisi | genel debloat listesi | **marka / model / ROM sürümü**ne göre belirlenen güvenlik kuralları |
 | Kurtarma sinyali | yok | yeni `restored` olayı (build değişmediği hâlde geri kuruldu = elle kurtarma), ayrı puanlanır |
 | Toplu kaldırma | doğrudan yürütür | büyük partilerden önce uyarı gösterir, "önceki partiden sonra yeni kurulan paketler"i listeler |
@@ -35,28 +35,19 @@ yanlış silindiğinde fark etmek (kurtarma sinyali + toplu kaldırma koruması)
 
 ## Başlıca değişiklikler
 
-### 1. Kendi telemetri arka ucu
+### 1. Cloudflare telemetrisi
 
-İstemci `util/Telemetry.kt` yalnızca dört RPC tanır, bu yüzden arka ucu değiştirmek iki sabiti değiştirmekten ibarettir:
+İstemci (`util/Telemetry.kt`), isteğe bağlı paket analizlerini bu projenin Cloudflare hizmetine gönderir. Worker kaynak kodu ve D1 geçişleri [`edge/`](edge/) altında yayımlanır.
 
-| RPC | İstek | Yanıt |
-|---|---|---|
-| `challenge` | `{}` | `{challenge, sig}`, tek kullanımlık, 10 dakika geçerli |
-| `record` | `{payload, challenge, sig, x}` | `{ok, accepted}` |
-| `package_scores` | `{}` | her paket için küresel toplam |
-| `package_scores_for` | `{p_rom, p_rom_version}` | belirtilen ROM'un toplamı (`-1` = aile düzeyi) |
+| Yol | Amaç |
+|---|---|
+| `POST /api/v1/telemetry-challenges` | Tek kullanımlık Proof of Work sorgulaması üretmek |
+| `POST /api/v1/telemetry-events` | Anonim paket olaylarını doğrulayıp kabul etmek |
+| `GET /api/v1/package-scores` | D1 üzerinden paketlerin küresel toplu puanlarını okumak |
 
-Sunucu tarafında iki uygulama var, protokol tamamen aynı. Genel depoda yalnızca kendi barındırma sürümü
-yayımlanır; **barındırılan veritabanı tarafı (şema, geçişler, puanlama fixture'ları ve dağıtım notları)
-depo ile birlikte yayımlanmaz**, yalnızca yazarın makinesinde kalır.
+ROM'a özel puanlar, herkese açık çevrimdışı anlık görüntüleri de kullanır. İstemcide artık eski veritabanı uç noktası veya API anahtarı derleme ayarı yoktur. Derleme ve doğrulama GitHub Actions üzerinde yapılır.
 
-- **Tek dosyalık kendi barındırma**: `server/node/server.mjs`, gömülü SQLite (`node:sqlite`, yerel modül derlemez),
-  `node server.mjs` ile ayağa kalkar, ortam değişkenleri `PORT` / `DB_PATH` / `RETENTION_DAYS` / `POW_K`.
-
-İstemci varsayılan olarak kendi projesini gösterir. Derleme yalnızca **GitHub Actions** içinde yapılır, her push otomatik tetikler
-(test → Debug APK → Release APK, bkz. `.github/workflows/build.yml`); **yerelde derleme yok**,
-telemetri arka ucunu değiştirmek istediğinizde Actions içinde `-Pcanta.telemetry.baseUrl` /
-`-Pcanta.telemetry.apiKey` ile geçersiniz.
+[`server/node/`](server/node/), özgün telemetri protokolünün bağımsız SQLite uygulaması ve ayrı kurulumlar için başvuru olarak korunur; mevcut uygulama yukarıdaki Cloudflare yollarını kullanır.
 
 **Proof of Work istemcideki `util/Pow.kt` ile aynıdır**, sunucunun istemcinin bildirdiğine güvenmesi gerekmez:
 
@@ -101,7 +92,7 @@ kurallar `files/safety_rules.json` dosyasından gelir, `brand / model / rom / ro
 
 `data/community/PlanRepository.kt`: plan = bir telefonun sildiği paket partisi ve bunun bir yeniden başlatmayla doğrulanmış olması.
 Yükleme, tam okuma, beğenme ve yorum yapma desteklenir; her kurulumun ayrı kimliği vardır, yalnızca yükleyen kendi planını silebilir;
-test amaçlı yüklemeler işaretlenir ve normal sıralamaya girmez. Bu nesneleri sunucu veritabanı sağlar, şeması genel depo ile yayımlanmaz.
+test amaçlı yüklemeler işaretlenir ve normal sıralamaya girmez. Topluluk içeriğini Cloudflare D1 sağlar; herkese açık şema [`edge/migrations/`](edge/migrations/), erişim kuralları ise [`edge/src/`](edge/src/) altında bulunur.
 
 ### 5. Arayüz yenilemesi
 
@@ -126,10 +117,10 @@ test amaçlı yüklemeler işaretlenir ve normal sıralamaya girmez. Bu nesneler
 
 - Kendi `applicationId` değeri var, release'te R8 küçültme açık ve eksik keep kuralları tamamlandı;
 - Gradle wrapper indirmesine zaman aşımı eklendi, CI'ın distribution çekerken takılmasını önler;
-- **Yerelde derleme yok**: `build.yml` **her push**'ta otomatik derler — test → Debug APK →
-  Release APK (imza anahtarı tanımlıysa çalışır), çıktılar ve test raporları artifact olarak saklanır;
-- `fork-ci.yml` **her dalda** genel testleri çalıştırır ve debug APK üretir, `workflow_dispatch`
-  sırasında telemetri uç noktası ve key'ini geçersiz kılmayı destekler (`telemetry_base_url` / `telemetry_api_key`).
+- `pull_request_build.yml` — PR'ler için ortak testleri ve Android, masaüstü ve WASM derlemelerini denetler.
+- `build.yml` — `master` değişikliklerinin testlerini çalıştırır ve Debug APK üretir.
+- `development-release.yml` — `master` dalına push yapıldığında sürekli güncellenen imzalı `dev` ön sürümünü yayımlar.
+- `release.yml` — `v*` etiketi veya elle başlatma yoluyla imzalı kararlı sürümü, sağlama toplamlarını ve kaynak doğrulamasını yayımlar.
 
 ---
 
@@ -148,21 +139,12 @@ Upstream ile aynı: Shizuku gerekir (Android 16 için [fork sürümü](https://g
 
 ## Derleme
 
-**Yerelde derleme yok**: tüm derlemeler GitHub Actions içinde olur, **her push otomatik tetikler**
-(herhangi bir dala `push`, `workflow_dispatch` ile elle tetikleme dahil).
+**Yerel derleme yoktur**: tüm derlemeler ve doğrulamalar GitHub Actions üzerinde yapılır. Yerelde JDK veya Gradle önbelleği hazırlamak gerekmez.
 
-Bkz. [`.github/workflows/build.yml`](.github/workflows/build.yml), tam bir derleme şunları içerir:
-
-1. **Test**: `:composeApp:desktopTest`, başarısız olursa sonraki derlemeleri engeller;
-2. **Debug APK**: `:androidApp:assembleDebug`, çıktı ve SHA-256 artifact olarak yüklenir;
-3. **Release APK**: `:androidApp:assembleRelease` (R8 küçültme), yalnızca depoda imza anahtarı
-   `CANTA_KEYSTORE_BASE64` (ayrıca `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD`) tanımlıysa çalışır,
-   tanımlı değilse bu iş otomatik atlanır, test ve Debug APK normal şekilde üretilir. **master'a push'ta bu job çalışmaz**:
-   aynı push'ta `development-release.yml` zaten imzalı APK üretmiştir, bir daha derlemek runner'ı boşa yakar;
-   elle `workflow_dispatch` sırasında yine çalışır.
-
-Geçici olarak başka bir telemetri arka ucunu göstermek için `fork-ci.yml`'nin `telemetry_base_url` / `telemetry_api_key`
-iki dispatch girdisini kullanın (`build.yml`'de bu girdi grubu yok). Yerelde JDK veya Gradle önbelleği hazırlamanız gerekmez.
+- `pull_request_build.yml` — PR'ler için ortak testleri ve Android, masaüstü ve WASM derlemelerini denetler.
+- `build.yml` — `master` değişikliklerinin testlerini çalıştırır ve Debug APK üretir.
+- `development-release.yml` — `master` dalına push yapıldığında sürekli güncellenen imzalı `dev` ön sürümünü yayımlar.
+- `release.yml` — `v*` etiketi veya elle başlatma yoluyla imzalı kararlı sürümü, sağlama toplamlarını ve kaynak doğrulamasını yayımlar.
 
 ## Yerel regresyon
 
@@ -174,15 +156,12 @@ cd server/node && node test/e2e.test.mjs
 Kapsam: normal yazma, challenge tekrarının reddedilmesi, payload kurcalama → PoW başarısızlığı, geçersiz olay türü,
 beş verdict, ROM sürüm düzeyi ve aile düzeyi sorgular, `purge_raw_events`.
 
-Barındırılan veritabanı tarafındaki geçiş testleri (PGlite + geçişler + plan/yorum doğrulamaları) yerelde yapılır, depo ile yayımlanmaz.
-
 ## Gizlilik
 
 - Yalnızca `brand` / ROM ailesi / ROM ana sürümü / SDK, ayrıca olay türü ve parti kovası saklanır;
 - Model, build numarası, fingerprint, kurulum kimliği **hiçbir zaman yüklenmez**;
 - Ham olaylar 35 gün sonra `purge_raw_events()` ile silinir, yalnızca toplamlar kalır;
-- Ham tablolarda RLS açık ve **hiçbir policy yok**: anon yalnızca RPC çağırabilir, tabloyu doğrudan okumak veri getirmez;
-  iç işlevler `anon` / `authenticated` için açılmaz.
+- Cloudflare üzerindeki güncel okuma, yazma ve kimlik doğrulama işlemleri için [`edge/`](edge/) kaynak koduna bakın. Herkese açık arayüzler, açık içerik ve toplu veriler sunar; ayrıntılar [gizlilik politikasındadır](privacy_policy.md).
 
 ## Dizin yapısı
 

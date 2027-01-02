@@ -1,9 +1,8 @@
 // 公开快照的域规格 + 语句生成：Worker 侧的 `snapshot-refresh.js` 与 Node 侧的
 // `edge/scripts/refresh-snapshots.mjs` 共用这一份，不许复制第二份。
 //
-// 为什么单独成文件：CI 里的定时脚本要跟 Worker 里的 cron 写同一批表。域定义（源 SQL、列清单、
-// 行映射、metadata 键）一旦分叉，两边就会悄悄写出形状不同的投影，而消费端只按 `row_count` 判断
-// "这份快照可信"，看不出来。
+// 域定义（D1 聚合 SQL、列清单、行映射、metadata 键）与共享维护逻辑保持在一起，
+// 避免不同入口写出形状不一致的投影。普通内容域直接保留现有 D1 行，评分域在 D1 内聚合。
 //
 // 这里只用 ESM 与 Web 标准 API（TextEncoder），不 import `node:` 内置模块、不读 `process.env`，
 // 所以 Worker 打包能过、Node 直接跑也无依赖。
@@ -13,11 +12,6 @@
 export const MAX_BOUND_PARAMS = 100;
 export const MAX_ROWS_PER_STATEMENT = 50;
 export const MAX_STATEMENT_BYTES = 100_000;
-
-// 源时间戳在 SQL 里格式化，两边才能逐字节比较，并且保持快照已有的线上格式（微秒 + `Z`）。
-export function utc(expr) {
-  return `to_char(${expr} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
-}
 
 // ---------------------------------------------------------------------------------------------
 // 取值整形
@@ -162,21 +156,7 @@ export const DOMAINS = [
       "rom_build", "sdk", "market_name", "packages_json", "owner", "owner_name", "created_at",
       "rebooted_at", "is_test", "votes", "comments", "snapshot_generation",
     ],
-    // `plans_all` 是 App 自己读的那个 security-definer 投影：`owner_name` 与票/评论计数从这里来，
-    // 也让 `canta_users`（身份表）完全不进这条 SQL。它不带 `codename`，于是唯一的公开内容列按 id
-    // 从 `public.plans` 补回来。上限与 `plans_all` 函数的 2000 对齐，达到上限即硬错误，不会悄悄截断。
-    sourceLimit: 2000,
-    sourceSql: `
-      select f.id, f.title, f.note, f.brand, f.model, p.codename, f.rom, f.rom_version,
-             coalesce(f.rom_build, '') as rom_build, f.sdk,
-             coalesce(f.market_name, '') as market_name, f.packages,
-             coalesce(f.owner, '') as owner, coalesce(f.owner_name, '') as owner_name,
-             f.is_test, f.votes, f.comments,
-             ${utc("f.created_at")} as created_at,
-             coalesce(${utc("f.rebooted_at")}, '') as rebooted_at
-        from public.plans_all(2000) f
-        join public.plans p on p.id = f.id
-       order by f.id`,
+    // 保留既有公开方案布局：显示名、票数和评论数均为公开列，不包含身份凭据。
     map: (r) => ({
       id: text(r.id),
       source_id_order: idOrder(r.id),
@@ -209,18 +189,7 @@ export const DOMAINS = [
       "author_id", "icon", "applied", "created_at", "updated_at", "agrees", "disagrees",
       "snapshot_generation",
     ],
-    // 票只计数、不列出：`recommend_suggestion_votes.voter` 留在 Supabase。
-    sourceSql: `
-      select s.id, s.name, s.url, s.category, s.summary, s.license, s.author, s.author_id, s.icon,
-             s.applied,
-             ${utc("s.created_at")} as created_at,
-             ${utc("s.updated_at")} as updated_at,
-             (select count(*) from public.recommend_suggestion_votes v
-               where v.suggestion_id = s.id and v.agree) as agrees,
-             (select count(*) from public.recommend_suggestion_votes v
-               where v.suggestion_id = s.id and not v.agree) as disagrees
-        from public.recommend_suggestions s
-       order by s.id`,
+    // 只公开票数，不在这个域列出逐人投票记录或凭据。
     map: (r) => ({
       id: text(r.id),
       source_id_order: idOrder(r.id),
@@ -250,24 +219,6 @@ export const DOMAINS = [
     ],
     // `has_subscription` 就是 `(btrim(subscribe_url) <> '')` —— 与列表 RPC 返回的同一个表达式，
     // 也是详情页「获取订阅」区块唯一的开关。订阅地址本身永不进投影。
-    sourceSql: `
-      select e.id, e.name, e.url, e.summary, e.kind, e.author, e.author_id,
-             ${utc("e.created_at")} as created_at,
-             e.approved,
-             (select count(*) from public.airport_votes v
-               where v.entry_id = e.id and v.agree) as agrees,
-             (select count(*) from public.airport_votes v
-               where v.entry_id = e.id and not v.agree) as disagrees,
-             coalesce((select round(avg(rr.stars)::numeric, 2)
-                         from public.airport_ratings rr where rr.entry_id = e.id), 0)::float8 as stars,
-             (select count(*) from public.airport_ratings rr where rr.entry_id = e.id) as rating_count,
-             json_build_object(
-               'price', e.detail_price, 'traffic', e.detail_traffic, 'speed', e.detail_speed,
-               'devices', e.detail_devices, 'protocols', e.detail_protocols, 'note', e.detail_note
-             )::text as detail_json,
-             (btrim(e.subscribe_url) <> '')::int as has_subscription
-        from public.airport_entries e
-       order by e.id`,
     map: (r) => ({
       id: text(r.id),
       source_id_order: idOrder(r.id),
@@ -296,15 +247,7 @@ export const DOMAINS = [
       "target", "status", "created_at", "updated_at", "period", "total_price", "details",
       "group_id", "joined", "snapshot_generation",
     ],
-    // `joined` 是认筹笔数；认筹人（一行一个身份）留在 Supabase。
-    sourceSql: `
-      select e.id, e.name, e.url, e.summary, e.share, e.author, e.author_id, e.target, e.status,
-             ${utc("e.created_at")} as created_at,
-             ${utc("e.updated_at")} as updated_at,
-             e.period, e.total_price::float8 as total_price, e.details, e.group_id::text as group_id,
-             (select count(*) from public.crowd_airport_pledges pp where pp.crowd_id = e.id) as joined
-        from public.crowd_airports e
-       order by e.id`,
+    // `joined` 是公开认筹笔数；该域不列出认筹人的逐人记录。
     map: (r) => ({
       id: text(r.id),
       source_id_order: idOrder(r.id),
@@ -335,15 +278,6 @@ export const DOMAINS = [
     ],
     // 只要聚合：每包三个计数加总和。`can_remove` 上游是三态（true / false / null = 不知道），
     // 而「不知道」不进 yes/no 比例，所以它单独占一列。没有投票人、没有设备、没有单票时间。
-    sourceSql: `
-      select pkg,
-             count(*) filter (where can_remove) as yes_votes,
-             count(*) filter (where not can_remove) as no_votes,
-             count(*) filter (where can_remove is null) as unknown_votes,
-             count(*) as total_votes
-        from public.package_votes
-       group by pkg
-       order by pkg`,
     map: (r) => ({
       pkg: text(r.pkg),
       source_id_order: hashOrder(`package_votes\u0000${text(r.pkg)}`),
@@ -361,16 +295,6 @@ export const DOMAINS = [
       "id", "source_id_order", "pkg", "body", "note", "author", "author_id", "applied",
       "agrees", "disagrees", "created_at", "updated_at", "snapshot_generation",
     ],
-    sourceSql: `
-      select f.id, f.pkg, f.body, f.note, f.author, f.author_id, f.applied,
-             (select count(*) from public.description_fix_votes v
-               where v.fix_id = f.id and v.agree) as agrees,
-             (select count(*) from public.description_fix_votes v
-               where v.fix_id = f.id and not v.agree) as disagrees,
-             ${utc("f.created_at")} as created_at,
-             ${utc("f.updated_at")} as updated_at
-        from public.description_fixes f
-       order by f.id`,
     map: (r) => ({
       id: text(r.id),
       source_id_order: hashOrder(`description_fixes\u0000${text(r.id)}`),
@@ -396,19 +320,6 @@ export const DOMAINS = [
       "agrees", "disagrees", "snapshot_generation",
     ],
     // `system_app` 保持三态：null 是「没人判断过」，不等于 false。
-    sourceSql: `
-      select f.id, f.pkg, f.removal, coalesce(f.impact, '') as impact, f.system_app,
-             f.notes::text as notes_json, f.author, f.author_id, f.applied,
-             ${utc("f.applied_at")} as applied_at,
-             ${utc("f.superseded_at")} as superseded_at,
-             ${utc("f.created_at")} as created_at,
-             ${utc("f.updated_at")} as updated_at,
-             (select count(*) from public.level_fix_votes v
-               where v.fix_id = f.id and v.agree) as agrees,
-             (select count(*) from public.level_fix_votes v
-               where v.fix_id = f.id and not v.agree) as disagrees
-        from public.level_fixes f
-       order by f.id`,
     map: (r) => ({
       id: text(r.id),
       source_id_order: hashOrder(`level_fixes\u0000${text(r.id)}`),
@@ -435,11 +346,6 @@ export const DOMAINS = [
     columns: ["pkg", "dimension", "choice", "votes", "source_id_order", "snapshot_generation"],
     // 只统计：`(pkg, dimension, choice) → count`。上游还有 `voter`、`voter_name`、`note` 与
     // 逐票时间戳，这里一个都不选。
-    sourceSql: `
-      select pkg, dimension, choice, count(*) as votes
-        from public.level_fix_ballots
-       group by pkg, dimension, choice
-       order by pkg, dimension, choice`,
     map: (r) => ({
       pkg: text(r.pkg),
       dimension: text(r.dimension),
@@ -455,14 +361,8 @@ export const DOMAINS = [
     table: "comment_likes_snapshot",
     key: ["comment_id", "voter"],
     columns: ["comment_id", "voter", "created_at", "source_id_order", "snapshot_generation"],
-    sourceLimit: 50_000,
     // The identity number is public at this same community interface (reply.actor); this projection
     // enables fresh inbox reads from CF D1 while omitting display names and all credentials.
-    sourceSql: `
-      select l.comment_id::text as comment_id, l.voter::text as voter,
-             ${utc("l.created_at")} as created_at
-        from public.comment_likes l
-       order by l.comment_id, l.voter`,
     map: (r) => ({
       comment_id: text(r.comment_id),
       voter: text(r.voter),
@@ -475,14 +375,8 @@ export const DOMAINS = [
     table: "plan_votes_snapshot",
     key: ["plan_id", "voter"],
     columns: ["plan_id", "voter", "created_at", "source_id_order", "snapshot_generation"],
-    sourceLimit: 50_000,
-    // Votes written by older clients land in Supabase; this baseline lets the CF-only inbox see
-    // them. Local plan_votes rows override the same voter key, and inactive local rows suppress it.
-    sourceSql: `
-      select v.plan_id::text as plan_id, v.voter::text as voter,
-             ${utc("v.created_at")} as created_at
-        from public.plan_votes v
-       order by v.plan_id, v.voter`,
+    // Historical imported votes remain visible to the inbox. Current plan_votes rows override
+    // the same voter key, and inactive current rows suppress the imported baseline.
     map: (r) => ({
       plan_id: text(r.plan_id),
       voter: text(r.voter),
@@ -495,14 +389,8 @@ export const DOMAINS = [
     table: "follows_snapshot",
     key: ["follower", "followee"],
     columns: ["follower", "followee", "created_at", "source_id_order", "snapshot_generation"],
-    sourceLimit: 50_000,
-    // Follows written by older clients land in Supabase; CF-only follower reads union this
-    // snapshot with the local identity_follow table and its unfollow tombstones.
-    sourceSql: `
-      select f.follower::text as follower, f.followee::text as followee,
-             ${utc("f.created_at")} as created_at
-        from public.follows f
-       order by f.follower, f.followee`,
+    // Follower reads union this historical imported baseline with the current identity_follow
+    // table and its unfollow tombstones.
     map: (r) => ({
       follower: text(r.follower),
       followee: text(r.followee),
@@ -521,16 +409,6 @@ export const DOMAINS = [
     ],
     // `post_likes` / `post_comments` 只贡献两个计数：点赞的 `actor` 与回帖的设备列都不选，
     // 回帖正文另有自己的域。
-    sourceSql: `
-      select p.id, p.title, p.body, coalesce(p.author, '') as author,
-             coalesce(p.author_id, '') as author_id, p.pinned, p.locked,
-             coalesce(p.category, '') as category, to_jsonb(p.tags)::text as tags_json,
-             ${utc("p.created_at")} as created_at,
-             ${utc("p.updated_at")} as updated_at,
-             (select count(*) from public.post_comments c where c.post_id = p.id) as comments,
-             (select count(*) from public.post_likes l where l.post_id = p.id) as likes
-        from public.community_posts p
-       order by p.id`,
     map: (r) => ({
       id: text(r.id),
       source_id_order: idOrder(r.id),
@@ -557,13 +435,6 @@ export const DOMAINS = [
       "reply_to_author", "created_at", "snapshot_generation",
     ],
     // `reply_to_id` 保持可空：顶层回帖回答的是帖子本身，不是另一条回帖。
-    sourceSql: `
-      select c.id, c.post_id, c.body, coalesce(c.author, '') as author,
-             coalesce(c.author_id, '') as author_id, c.reply_to_id,
-             coalesce(c.reply_to_author, '') as reply_to_author,
-             ${utc("c.created_at")} as created_at
-        from public.post_comments c
-       order by c.id`,
     map: (r) => ({
       id: text(r.id),
       source_id_order: idOrder(r.id),
@@ -586,12 +457,6 @@ export const DOMAINS = [
     ],
     // 一条 (帖子, 身份) 一行公开短句 —— `post_boosts_for(post_id)` 就是对所有人给这几列，
     // 这里没有任何能指向设备或 token 的东西。
-    sourceSql: `
-      select b.id, b.post_id, b.body, coalesce(b.author, '') as author,
-             coalesce(b.author_id, '') as author_id,
-             ${utc("b.created_at")} as created_at
-        from public.post_boosts b
-       order by b.id`,
     map: (r) => ({
       id: text(r.id),
       source_id_order: idOrder(r.id),
@@ -610,26 +475,8 @@ export const DOMAINS = [
       "id", "source_id_order", "owner", "name", "amount_yuan", "amount_exact", "token_count",
       "kind", "anonymous", "created_at", "snapshot_generation",
     ],
-    // 对齐 `public.sponsor_wall()` 的公开行：金额一对（floor + 精确值）、token 数、以及赞助墙
-    // 上画出来的那个名字 —— 匿名条目在这里是空串，没填名字的回退到公开显示名，再退到 `#<owner>`。
-    // `private.social_name` 只读显示名（和 `plans.owner_name` 公开的是同一个），不碰 token、
-    // 设备键或任何凭据列。隐藏行排除：撤回的赞助必须从投影里消失，而不是留着看不见。
-    sourceSql: `
-      select e.id, coalesce(e.owner, '') as owner,
-             case
-               when e.anonymous then ''
-               when btrim(e.name) <> '' then btrim(e.name)
-               when btrim(e.owner) <> '' then
-                 coalesce(nullif(private.social_name(e.owner), ''), '#' || btrim(e.owner))
-               else ''
-             end as name,
-             floor(e.amount_yuan)::bigint as amount_yuan,
-             e.amount_yuan::float8 as amount_exact,
-             e.token_count, e.kind, e.anonymous,
-             ${utc("e.created_at")} as created_at
-        from public.sponsor_entries e
-       where not e.hidden
-       order by e.id`,
+    // 历史赞助墙的公开行：金额一对（floor + 精确值）、token 数与展示名。
+    // 匿名条目的名字为空串；该域不包含 token、设备键或其他身份凭据。
     map: (r) => ({
       id: text(r.id),
       source_id_order: idOrder(r.id),
@@ -652,22 +499,7 @@ export const DOMAINS = [
       "applied", "published", "applied_at", "published_at", "agrees", "disagrees", "created_at",
       "updated_at", "snapshot_generation",
     ],
-    // 只统计：`package_addition_votes.voter` 留在 Supabase。`device` 故意不在里面 —— 那是提交人
-    // 自己敲的自由文本，自由文本可能带个人信息。
-    sourceSql: `
-      select a.id, a.pkg, a.name, a.removal, a.notes,
-             coalesce(a.author, '') as author, coalesce(a.author_id, '') as author_id,
-             a.applied, a.published,
-             ${utc("a.applied_at")} as applied_at,
-             ${utc("a.published_at")} as published_at,
-             (select count(*) from public.package_addition_votes v
-               where v.addition_id = a.id and v.agree) as agrees,
-             (select count(*) from public.package_addition_votes v
-               where v.addition_id = a.id and not v.agree) as disagrees,
-             ${utc("a.created_at")} as created_at,
-             ${utc("a.updated_at")} as updated_at
-        from public.package_additions a
-       order by a.id`,
+    // 只公开票数，不列出逐人投票记录。`device` 自由文本可能带个人信息，也不在该域公开。
     map: (r) => ({
       id: text(r.id),
       source_id_order: idOrder(r.id),
@@ -688,8 +520,7 @@ export const DOMAINS = [
     }),
   },
   {
-    // 全局包分数：口径与 Supabase `public.package_scores()` 一致（见
-    // backups/db-local-only/functions-before-cache/package_scores.sql）——
+    // 全局包分数：保留现有评分业务口径——
     //   * uninstalls / survived / reinstalled / restored 按 kind 计数，small_batch_uninstalls 只算
     //     `batch_bucket <> '11+'` 的 uninstalled；
     //   * small_batch = small_batch_uninstalls * 2 >= uninstalls；
@@ -699,16 +530,15 @@ export const DOMAINS = [
     //   * main_rom 按「该 ROM 的 uninstalls 最多」取，平票时 rom 字典序小的赢；
     //   * updated_at = max(received_at)。
     //
-    // 新遥测已只写 D1 `telemetry_events`，所以这个域的源不再是 Supabase，而是 D1 本地聚合
-    // （`source: "d1"` + `localSql`；两个 runner 都直接对 D1 执行这条 SQL）。
+    // 遥测只写 D1 `telemetry_events`，该域直接在 D1 内聚合（`source: "d1"` + `localSql`）。
     // 迁移期间 D1 的历史可能不完整，因此 SQL 最后与现有 `package_scores_snapshot` 做保留式合并：
     //   - 聚合里没有的基线包：原样保留，不删；
     //   - 聚合里 uninstalls 比基线小、或 updated_at 比基线旧的包：判定为历史不足，保留基线行；
     //   - 聚合 verdict 比基线 verdict 更“安全”（BOOTLOOP > BREAKS > UNCLEAR > 其他）时也保留基线，
     //     避免新口径/新窗口为了追新把历史风险降级；
     //   - 其余（新包，或聚合证据不比基线弱且风险不降级）：用聚合结果覆盖。
-    // 基线的真实来源是 Supabase 2026-11-26 的 package_scores 缓存（旧口径的历史统计，D1 遥测从
-    // 2026-12-06 才开始），二者不是同一时间窗，所以“聚合更小”时保留基线是必须的，不是 bug。
+    // 基线是 2026-11-26 已导入的历史评分，D1 遥测从 2026-12-06 才开始；二者不是同一时间窗，
+    // 所以聚合更小、证据更旧或风险更低时必须保留基线。
     // 这样 D1 事件为空时源行集 = 现有基线行集（整域 no-op），不会把已有评分清空，也不会让整轮
     // 刷新因「源 0 行」失败。
     domain: "package_scores",
@@ -950,7 +780,7 @@ export const DOMAINS = [
 ];
 
 // ---------------------------------------------------------------------------------------------
-// 通用刷新守卫（Worker cron 与 Node 定时脚本共用，保证两边语义不分叉）
+// 通用刷新守卫（共享维护逻辑与 Node 定时脚本共用）
 // ---------------------------------------------------------------------------------------------
 //
 // * 冻结：SNAPSHOT_REFRESH_FREEZE=1 时整轮刷新直接跳过，不读源、不写 D1、不动 loaded_at；
@@ -968,44 +798,11 @@ export function isRefreshFrozen(env = {}, options = {}) {
   return typeof options.freeze === "boolean" ? options.freeze : truthyFlag(env.SNAPSHOT_REFRESH_FREEZE);
 }
 
-const FALSE_FLAGS = new Set(["0", "false", "no", "off"]);
-
 /**
- * 源降级策略（Worker 与 Node 共用）：
- *
- * - `SNAPSHOT_SOURCE_MODE=local`：所有 Supabase 源域都不请求 Supabase，直接用 D1 现有快照行作为源
- *   （本地冻结；`package_scores*` 的 d1 源逻辑不变）。
- * - `SNAPSHOT_REFRESH_STALE_FALLBACK` 是三态开关：
- *     * 留空 / 未设置（默认）→ `on-failure`：源正常时照旧更新；某域 Supabase 请求失败（HTTP/网络/
- *       超时/额度）时，仅该域冻结到 D1 现有行；
- *     * `1`/`true`/`yes`/`on` → `force`：不请求 Supabase，所有远程域直接用 D1 现有行（等价 local）；
- *     * `0`/`false`/`no`/`off` → `off`：关闭降级，源失败整轮严格失败。
- * - 未知取值按默认 `on-failure` 处理。
- * - `options.sourceMode` / `options.staleFallback` 可覆盖 env（测试/调用方）。
- */
-export function resolveRefreshPolicy(env = {}, options = {}) {
-  const rawMode = options.sourceMode !== undefined ? options.sourceMode : env.SNAPSHOT_SOURCE_MODE;
-  const rawFallback =
-    options.staleFallback !== undefined ? options.staleFallback : env.SNAPSHOT_REFRESH_STALE_FALLBACK;
-  const mode = String(rawMode ?? "").trim().toLowerCase();
-  const fallback = String(rawFallback ?? "").trim().toLowerCase();
-  let staleFallback = "on-failure";
-  if (FALSE_FLAGS.has(fallback)) staleFallback = "off";
-  else if (TRUE_FLAGS.has(fallback)) staleFallback = "force";
-  const local = mode === "local" || staleFallback === "force";
-  return {
-    sourceMode: local ? "local" : "source",
-    staleFallback,
-    local,
-    localReason: mode === "local" ? "source_mode=local" : staleFallback === "force" ? "stale_fallback=force" : null,
-  };
-}
-
-/**
- * 本地冻结：把 D1 现有快照行当作源，行原样保留（不 upsert、不删行、不重写生成号）。
+ * 保留权威内容：D1 现有快照行原样保留（不 upsert、不删行、不重写分页键或生成号）。
  * 调用方仍会回读行数并与 sourceCount 核对，然后把 loaded_at / generation 推进。
  */
-export function frozenPlan(domain, liveRows) {
+export function preservedPlan(domain, liveRows) {
   let sourceUpdatedAt = "";
   for (const row of liveRows) {
     const at = row.updated_at || row.created_at || "";
@@ -1020,9 +817,7 @@ export function frozenPlan(domain, liveRows) {
     deletions: [],
     unchanged: liveRows.length,
     sourceUpdatedAt,
-    frozen: true,
-    fallback: true,
-    fallbackReason: null,
+    preserved: true,
   };
 }
 

@@ -17,7 +17,7 @@ They are checked at most once a week; you can turn auto-updating off in Settings
 
 ### Package analytics (optional, opt-in)
 Package analytics is **off** unless you choose "Contribute" during onboarding or enable it in Settings.
-When enabled, Canta sends the following to a [Supabase](https://supabase.com) project hosted in Japan (Tokyo, AWS ap-northeast-1):
+When enabled, Canta sends the following to this project's [Cloudflare Workers](https://workers.cloudflare.com/) service, which stores the analytics in Cloudflare D1:
 
 - For **system packages only**: the package name, the event (*uninstalled*, *survived a reboot*, *reinstalled*, or *voided* when an uninstalled package came back without you reinstalling it in Canta, for example through a system update, so the uninstall says nothing about the reboot), the ISO week of the uninstall, and a coarse batch-size bucket (1, 2-10 or 11+ packages uninstalled together).
 - The platform Canta runs on (android, desktop or web).
@@ -32,7 +32,7 @@ What the server stores:
 - The scores are built from aggregate counters per (package, week, batch bucket, device context), with one count for each event type. These counters contain no device IDs, install IDs or account information. Weeks older than about two months are merged into 4-week blocks, and blocks older than a year are deleted once the package has enough newer reports.
 - To prevent spam, the server computes a keyed hash of your IP address (IPv6 addresses are first grouped by /48) using a salt that is rotated and deleted daily. The hash is used for a daily request limit and to accept only one report per event type and package per day from the same IP for survived, reinstalled and voided reports (a second keyed hash of the IP group, event type and package). Uninstall reports use a second salt that is rotated weekly: the server accepts only one uninstall report per package per week from the same IP group, using a keyed hash (truncated) of the IP group, event type and package. These hashes and the daily counters that go with them are deleted daily together with the daily salt; the weekly hashes are deleted together with the weekly salt when the week ends. The raw IP address is not stored in Canta's database. Because a salt is kept in the same database until it is deleted, someone with access to the database could, for up to 24 hours (for the request limit and the other event types) or up to 7 days (for uninstall reports), check whether a known IP address reported a known package. Once the salt is deleted, that is no longer possible.
 - For abuse detection, per-package daily report totals (no IP address, no device data) are kept for 29 days.
-- Supabase's own infrastructure may log request metadata (including the IP address) for a short period for operational purposes. See [Supabase's privacy policy](https://supabase.com/privacy).
+- Cloudflare's infrastructure may process request metadata (including the IP address) for operational purposes. See [Cloudflare's privacy policy](https://www.cloudflare.com/privacypolicy/).
 
 Requests also include a small proof-of-work computation (anti-spam) that is done on your device.
 
@@ -41,8 +41,8 @@ Aggregated community scores (per package: a verdict, the number of reports round
 You can disable package analytics at any time in Settings. Disabling it also deletes any locally queued data that has not been sent yet.
 
 The protocol this feature uses is documented in this repository, and a standalone implementation of
-it is published under [`server/node/`](server/node). The hosted database that currently serves these
-reports (its schema and migrations) is not published in this repository.
+it is published under [`server/node/`](server/node). The current Cloudflare implementation and D1
+migrations are published under [`edge/`](edge/).
 
 ### Crash reports
 If Canta crashes (Android and desktop), it saves a short report on your device: app version, platform, OS version, time and the stack trace.
@@ -64,7 +64,7 @@ Canta uses the following third-party libraries:
 
 Canta also uses **Universal Android Debloater**'s information about apps (app descriptions and badges), downloaded from GitHub as described above.
 
-The optional package analytics are processed by **Supabase** (EU region), as described above.
+The optional package analytics are processed by **Cloudflare Workers and D1**, as described above.
 
 ## Data Storage
 Canta stores information on your device, e.g. app descriptions, versions, your settings, presets, queued analytics events (if enabled) and the last crash report.

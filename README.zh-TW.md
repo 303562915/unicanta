@@ -23,7 +23,7 @@
 |---|---|---|
 | 介面語言 | 英文為主 | 中文全量翻譯，應用程式名稱與設定項目都是中文 |
 | 應用程式 ID | `io.github.samolego.canta` | `io.github.a303562915.unicanta` |
-| 遙測後端 | 上游伺服器 | 自建 Supabase 專案，或 `server/node` 單檔案自託管 |
+| 遙測後端 | 上游伺服器 | Cloudflare Workers + D1；`server/node` 保留為獨立參考實作 |
 | 卸載建議 | 通用 debloat 清單 | 按 **品牌 / 機型 / ROM 版本** 判定的安全規則 |
 | 救磚訊號 | 無 | 新增 `restored` 事件（build 未變卻被裝回 = 人工救磚），單獨計入評分 |
 | 批次卸載 | 直接執行 | 大批次前彈出警告，列出「上一批之後新裝的套件」 |
@@ -34,27 +34,19 @@
 
 ## 主要改動
 
-### 1. 自建遙測後端
+### 1. Cloudflare 遙測
 
-用戶端 `util/Telemetry.kt` 只認四個 RPC，所以換後端只是換兩個常數：
+用戶端（`util/Telemetry.kt`）將選用的應用程式套件分析傳送到本專案的 Cloudflare 服務。Worker 原始碼與 D1 遷移公開於 [`edge/`](edge/)。
 
-| RPC | 請求 | 回傳 |
-|---|---|---|
-| `challenge` | `{}` | `{challenge, sig}`，一次性、10 分鐘有效 |
-| `record` | `{payload, challenge, sig, x}` | `{ok, accepted}` |
-| `package_scores` | `{}` | 每個套件的全域聚合 |
-| `package_scores_for` | `{p_rom, p_rom_version}` | 指定 ROM（`-1` = 家族級）的聚合 |
+| 介面 | 用途 |
+|---|---|
+| `POST /api/v1/telemetry-challenges` | 簽發一次性的工作量證明挑戰 |
+| `POST /api/v1/telemetry-events` | 驗證並接收匿名應用程式套件事件 |
+| `GET /api/v1/package-scores` | 從 D1 讀取全域彙總的應用程式套件評分 |
 
-伺服器端兩種實作，協定完全一致。公開倉庫裡只發布自託管版本；**託管資料庫那一側（schema、遷移、
-評分 fixture 與部署說明）不隨倉庫發布**，只保留在作者本機。
+按 ROM 區分的評分也會使用公開的離線快照。用戶端不再提供舊資料庫端點或 API key 建置參數；建置與驗證統一在 GitHub Actions 執行。
 
-- **單檔案自託管**：`server/node/server.mjs`，內建 SQLite（`node:sqlite`，不編譯原生模組），
-  `node server.mjs` 就能啟動，環境變數 `PORT` / `DB_PATH` / `RETENTION_DAYS` / `POW_K`。
-
-用戶端預設指向自建專案。建置只在 **GitHub Actions** 裡進行，每次 push 自動觸發
-（測試 → Debug APK → Release APK，見 `.github/workflows/build.yml`）；**本機不編譯**，
-需要切換遙測後端時在 Actions 裡透過 `-Pcanta.telemetry.baseUrl` /
-`-Pcanta.telemetry.apiKey` 傳入即可。
+[`server/node/`](server/node/) 保留為原遙測協定的獨立 SQLite 實作，供個別部署時參考；目前應用程式使用上面的 Cloudflare 介面。
 
 **Proof of Work 與用戶端 `util/Pow.kt` 一致**，伺服器端不需要信任用戶端上報：
 
@@ -99,7 +91,7 @@ survived >= 50% 且上面 <= 2%                -> SAFE
 
 `data/community/PlanRepository.kt`：方案 = 一台手機刪掉的一批套件，且已被一次重新開機驗證。
 支援上傳、完整閱讀、按讚、留言；每次安裝有獨立身分，只有上傳者本人能刪自己的方案；
-測試性上傳會被標記，不進正常排名。這些物件由伺服器端資料庫提供，其 schema 不隨公開倉庫發布。
+測試性上傳會被標記，不進正常排名。社群內容由 Cloudflare D1 提供，公開 schema 見 [`edge/migrations/`](edge/migrations/)，存取規則見 [`edge/src/`](edge/src/)。
 
 ### 5. 介面重構
 
@@ -123,10 +115,10 @@ survived >= 50% 且上面 <= 2%                -> SAFE
 
 - 自有 `applicationId`，release 開 R8 壓縮並補齊缺失的 keep 規則；
 - Gradle wrapper 下載加逾時，避免 CI 卡死在拉 distribution；
-- **不在本機編譯**：`build.yml` 在**每次 push** 時自動建置——測試 → Debug APK →
-  Release APK（設定了簽章金鑰才跑），產物與測試報告以 artifact 保留；
-- `fork-ci.yml` 在**每個分支**上跑通用測試並產出 debug APK，支援 `workflow_dispatch`
-  時覆寫遙測端點與 key（`telemetry_base_url` / `telemetry_api_key`）。
+- `pull_request_build.yml` — 為 PR 檢查共用測試及 Android、桌面與 WASM 建置。
+- `build.yml` — 為 `master` 上的變更執行測試並產生 Debug APK。
+- `development-release.yml` — push 到 `master` 後發布持續更新的簽章 `dev` 開發版。
+- `release.yml` — 透過 `v*` tag 或手動觸發發布簽章穩定版、校驗和與來源證明。
 
 ---
 
@@ -145,21 +137,12 @@ survived >= 50% 且上面 <= 2%                -> SAFE
 
 ## 建置
 
-**不在本機編譯**：所有編譯都發生在 GitHub Actions 裡，**每次 push 自動觸發**
-（`push` 到任何分支，含 `workflow_dispatch` 手動觸發）。
+**不在本機建置**：所有建置與驗證都在 GitHub Actions 執行，無須在本機準備 JDK 或 Gradle 快取。
 
-見 [`.github/workflows/build.yml`](.github/workflows/build.yml)，一次完整建置包含：
-
-1. **測試**：`:composeApp:desktopTest`，失敗即阻斷後面的建置；
-2. **Debug APK**：`:androidApp:assembleDebug`，產物與 SHA-256 上傳為 artifact；
-3. **Release APK**：`:androidApp:assembleRelease`（R8 壓縮），僅當倉庫設定了簽章金鑰
-   `CANTA_KEYSTORE_BASE64`（另需 `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD`）時執行，
-   未設定則該工作自動跳過，測試與 Debug APK 照常產出。**master 推送時這個 job 不跑**：
-   同一次 push 裡 `development-release.yml` 已經產出簽章 APK，再編一遍只是白白燒 runner；
-   手動 `workflow_dispatch` 時仍然會跑。
-
-要臨時指向別的遙測後端，用 `fork-ci.yml` 的 `telemetry_base_url` / `telemetry_api_key`
-兩個 dispatch 輸入（`build.yml` 沒有這組輸入）。本機不需要準備 JDK 或 Gradle 快取。
+- `pull_request_build.yml` — 為 PR 檢查共用測試及 Android、桌面與 WASM 建置。
+- `build.yml` — 為 `master` 上的變更執行測試並產生 Debug APK。
+- `development-release.yml` — push 到 `master` 後發布持續更新的簽章 `dev` 開發版。
+- `release.yml` — 透過 `v*` tag 或手動觸發發布簽章穩定版、校驗和與來源證明。
 
 ## 本機回歸
 
@@ -171,15 +154,12 @@ cd server/node && node test/e2e.test.mjs
 涵蓋：正常寫入、challenge 重放被拒、竄改 payload → PoW 失敗、非法事件類型、
 五種 verdict、ROM 版本級與家族級查詢、`purge_raw_events`。
 
-託管資料庫那一側的遷移測試（PGlite + 遷移 + 方案/留言斷言）在本機進行，不隨倉庫發布。
-
 ## 隱私
 
 - 只存 `brand` / ROM 家族 / ROM 主版本 / SDK，以及事件類型與批次桶；
 - 機型、build 號、fingerprint、安裝 ID **一律不上傳**；
 - 原始事件 35 天後由 `purge_raw_events()` 丟棄，只留聚合；
-- 原始表開了 RLS 且**沒有任何 policy**：anon 只能呼叫 RPC，直讀表拿不到資料；
-  內部函式不從 `anon` / `authenticated` 開放。
+- 目前 Cloudflare 讀寫與身分驗證見 [`edge/`](edge/) 原始碼。公開介面提供公開內容與彙總資料，完整說明見[隱私政策](privacy_policy.md)。
 
 ## 目錄
 

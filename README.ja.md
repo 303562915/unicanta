@@ -24,7 +24,7 @@
 |---|---|---|
 | UI 言語 | 英語が中心 | 中国語に全面的に翻訳、アプリ名も設定項目も中国語 |
 | アプリ ID | `io.github.samolego.canta` | `io.github.a303562915.unicanta` |
-| テレメトリバックエンド | 上流サーバー | 自前の Supabase プロジェクト、または `server/node` の単一ファイル構成でセルフホスト |
+| テレメトリバックエンド | 上流サーバー | Cloudflare Workers + D1；独立した参考実装は `server/node` |
 | アンインストール推奨 | 汎用の debloat リスト | **ブランド / 機種 / ROM バージョン** で判定する安全ルール |
 | ブリック検知シグナル | なし | `restored` イベントを新設（build 番号が変わっていないのに再インストールされた = 手動復旧）。スコア判定でも独立して集計 |
 | 一括アンインストール | そのまま実行 | 大量操作の前に警告を出し、「前回のバッチ以降に新しく入ったパッケージ」を列挙 |
@@ -35,29 +35,19 @@
 
 ## 主な変更
 
-### 1. 自前のテレメトリバックエンド
+### 1. Cloudflare のテレメトリ
 
-クライアントの `util/Telemetry.kt` は 4 つの RPC しか使わないので、バックエンドの差し替えは定数 2 つの差し替えで済みます。
+クライアント（`util/Telemetry.kt`）は、任意で有効にするパッケージ分析を本プロジェクトの Cloudflare サービスに送信します。Worker のソースと D1 マイグレーションは [`edge/`](edge/) で公開しています。
 
-| RPC | リクエスト | レスポンス |
-|---|---|---|
-| `challenge` | `{}` | `{challenge, sig}`、1 回限り、10 分間有効 |
-| `record` | `{payload, challenge, sig, x}` | `{ok, accepted}` |
-| `package_scores` | `{}` | パッケージごとのグローバル集計 |
-| `package_scores_for` | `{p_rom, p_rom_version}` | 指定 ROM（`-1` = ファミリー単位）の集計 |
+| ルート | 用途 |
+|---|---|
+| `POST /api/v1/telemetry-challenges` | 1 回だけ使える Proof of Work チャレンジを発行 |
+| `POST /api/v1/telemetry-events` | 匿名のパッケージイベントを検証して受信 |
+| `GET /api/v1/package-scores` | D1 からパッケージの全体集計スコアを取得 |
 
-サーバー側の実装は 2 種類で、プロトコルは完全に同じです。公開リポジトリにはセルフホスト版だけを
-公開しています。**ホスト版データベース側（schema、マイグレーション、スコア判定用 fixture、デプロイ手順）は
-リポジトリに含めず**、作者のローカルにのみ置いています。
+ROM 別のスコアには公開のオフラインスナップショットも使用します。クライアントに旧データベースの接続先や API キーのビルド設定はありません。ビルドと検証は GitHub Actions で行います。
 
-- **単一ファイルでセルフホスト**：`server/node/server.mjs`。SQLite を内蔵し（`node:sqlite`、
-  ネイティブモジュールのビルド不要）、`node server.mjs` で起動できます。環境変数は
-  `PORT` / `DB_PATH` / `RETENTION_DAYS` / `POW_K`。
-
-クライアントの既定値は自前プロジェクトを指しています。ビルドは **GitHub Actions** の中だけで行い、
-push のたびに自動で走ります（テスト → Debug APK → Release APK。`.github/workflows/build.yml` 参照）。
-**ローカルではビルドしません。** テレメトリの向き先を変えたいときは、Actions で
-`-Pcanta.telemetry.baseUrl` / `-Pcanta.telemetry.apiKey` を渡してください。
+[`server/node/`](server/node/) は元のテレメトリプロトコルを実装した独立した SQLite 版として残しており、別の環境へ導入するための参考実装です。現在のアプリは上記の Cloudflare ルートを使用します。
 
 **Proof of Work はクライアントの `util/Pow.kt` と一致**しており、サーバーはクライアントの申告を信頼する必要がありません：
 
@@ -105,8 +95,7 @@ survived >= 50% 且上面 <= 2%                -> SAFE
 `data/community/PlanRepository.kt`：プラン = ある端末で消したパッケージ群のうち、一度の再起動で
 検証済みのもの。アップロード、全文閲覧、いいね、コメントに対応します。インストールごとに独立した
 アイデンティティを持ち、自分のプランは本人しか削除できません。テスト目的のアップロードには印が付き、
-通常のランキングには入りません。これらのオブジェクトはサーバー側データベースが提供し、
-その schema は公開リポジトリに含まれません。
+通常のランキングには入りません。コミュニティのコンテンツは Cloudflare D1 が提供します。公開スキーマは [`edge/migrations/`](edge/migrations/)、アクセス規則は [`edge/src/`](edge/src/) にあります。
 
 ### 5. UI の作り直し
 
@@ -134,11 +123,10 @@ survived >= 50% 且上面 <= 2%                -> SAFE
 
 - 独自の `applicationId`、release では R8 圧縮を有効にし、不足していた keep ルールを補完；
 - Gradle wrapper のダウンロードにタイムアウトを設定し、distribution の取得で CI が固まるのを回避；
-- **ローカルではビルドしない**：`build.yml` が **push のたびに** 自動でビルドします。テスト → Debug APK →
-  Release APK（署名鍵が設定されている場合のみ）。成果物とテストレポートは artifact として保存；
-- `fork-ci.yml` は**すべてのブランチ**で共通テストを実行して debug APK を生成し、
-  `workflow_dispatch` 時にはテレメトリのエンドポイントと key を上書きできます
-  （`telemetry_base_url` / `telemetry_api_key`）。
+- `pull_request_build.yml` — PR の共通テストと Android・デスクトップ・WASM のビルドを確認します。
+- `build.yml` — `master` の変更に対してテストと Debug APK の生成を行います。
+- `development-release.yml` — `master` への push で署名済みの継続的な `dev` プレリリースを公開します。
+- `release.yml` — `v*` タグまたは手動実行で、署名済み安定版とチェックサム、アテステーションを公開します。
 
 ---
 
@@ -159,23 +147,12 @@ survived >= 50% 且上面 <= 2%                -> SAFE
 
 ## ビルド
 
-**ローカルではビルドしません**：ビルドはすべて GitHub Actions 内で行われ、**push のたびに自動で走ります**
-（任意のブランチへの `push`、`workflow_dispatch` による手動実行も可）。
+**ローカルではビルドしません**。すべてのビルドと検証は GitHub Actions で行います。ローカルに JDK や Gradle キャッシュを用意する必要はありません。
 
-[`.github/workflows/build.yml`](.github/workflows/build.yml) を参照してください。1 回の完全なビルドは次の内容です：
-
-1. **テスト**：`:composeApp:desktopTest`。失敗すると後続のビルドは止まります；
-2. **Debug APK**：`:androidApp:assembleDebug`。成果物と SHA-256 を artifact としてアップロード；
-3. **Release APK**：`:androidApp:assembleRelease`（R8 圧縮）。リポジトリに署名鍵
-   `CANTA_KEYSTORE_BASE64`（ほかに `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD`）が設定されている
-   場合のみ実行され、未設定ならこのジョブは自動的にスキップされます（テストと Debug APK は通常どおり生成）。
-   **master への push ではこの job は走りません**：同じ push で `development-release.yml` がすでに
-   署名済み APK を出しているので、もう一度ビルドしても runner を無駄に焼くだけです。
-   手動の `workflow_dispatch` では実行されます。
-
-別のテレメトリバックエンドに一時的に向けたいときは、`fork-ci.yml` の `telemetry_base_url` /
-`telemetry_api_key` という 2 つの dispatch 入力を使ってください（`build.yml` にはこの入力群はありません）。
-ローカルに JDK や Gradle キャッシュを用意する必要はありません。
+- `pull_request_build.yml` — PR の共通テストと Android・デスクトップ・WASM のビルドを確認します。
+- `build.yml` — `master` の変更に対してテストと Debug APK の生成を行います。
+- `development-release.yml` — `master` への push で署名済みの継続的な `dev` プレリリースを公開します。
+- `release.yml` — `v*` タグまたは手動実行で、署名済み安定版とチェックサム、アテステーションを公開します。
 
 ## ローカル回帰
 
@@ -187,16 +164,12 @@ cd server/node && node test/e2e.test.mjs
 カバー範囲：正常な書き込み、challenge の再利用拒否、payload 改ざん → PoW 失敗、不正なイベント種別、
 5 種類の verdict、ROM バージョン単位とファミリー単位の照会、`purge_raw_events`。
 
-ホスト版データベース側のマイグレーションテスト（PGlite + マイグレーション + プラン／コメントの検証）は
-ローカルで行い、リポジトリには含めません。
-
 ## プライバシー
 
 - 保存するのは `brand` / ROM ファミリー / ROM メジャーバージョン / SDK、およびイベント種別とバッチのバケットのみ；
 - 機種、build 番号、fingerprint、インストール ID は**一切アップロードしません**；
 - 生イベントは 35 日後に `purge_raw_events()` で破棄し、集計だけを残します；
-- 生テーブルは RLS 有効で**ポリシーが 1 つもありません**：anon は RPC しか呼べず、テーブルを直接読んでも
-  データは取れません。内部関数は `anon` / `authenticated` に公開していません。
+- 現在の Cloudflare の読み書きと本人確認は [`edge/`](edge/) のソースを参照してください。公開 API は公開コンテンツと集計データを提供します。詳細は[プライバシーポリシー](privacy_policy.md)に記載しています。
 
 ## ディレクトリ
 

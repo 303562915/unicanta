@@ -40,8 +40,6 @@ class ChatEdgeOnlyTest {
     private fun repository(engine: MockEngine): SocialRepository =
         SocialRepository(
             client = HttpClient(engine),
-            baseUrl = "https://supabase.test/rest/v1/rpc/",
-            apiKey = "test-key",
             identityToken = { "token-1234567890" },
         )
 

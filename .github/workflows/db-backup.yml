@@ -1,64 +1,21 @@
 name: 🗃️ Community DB backup
 
-# 把社区那一侧**用户真正贡献的内容**定时导出一份，提交进仓库。
+# 定时只读 Cloudflare D1 HTTP API，把用户贡献的公开社区内容归档到 ops/db-backup/，
+# 并生成 site/db/ 与客户端内置快照。内容没变时不提交、不镜像。
 #
-# 为什么要有它：plans（方案）、community_comments（评论）、recommend_suggestions（推荐）、
-# description_fixes（描述修正）、level_fixes（档位修正）这些表是用户一条条攒出来的，库里丢了
-# 就是永久损失——代码可以重编，这些写不回来。Supabase 免费档的自动备份只是短周期，不能当存档。
+# 导出脚本 .github/scripts/d1-backup-export.py 只发送 SELECT，按 *_visible 公开投影、
+# 显式安全列或可见对象联查导出；身份、凭据、设备、遥测、私信和机场订阅链接不在白名单内。
+# plan_votes 的历史逐人票沿用上一版归档基线，再叠加 D1 本机增量；不伪造缺失的历史票。
+# 新公开表整份替换时有空表保护，不能用一次异常空结果清空非空归档。
 #
-# 数据源（2026-12-16 起）：默认路径「📤 Dump the community tables」只读 Cloudflare D1 HTTP API
-# （公开 *_visible 视图 + D1 本机权威增量，见 .github/scripts/d1-backup-export.py），不再调用
-# Supabase 导出公开内容；workflow_dispatch 的 backup_source=supabase 保留旧 Management API 路径作对照。
+# 每张表单独保存 JSON，_meta.json 记录来源、导出时间、条数与摘要，LATEST.md 提供清单。
+# site/db/ 经 pages.yml 发布到下载站，图床另存客户端快照与完整归档作为镜像。
 #
-# 只导"该留的"，不导"不该进公开仓库的"（仓库是 public，这一点决定了下面这份名单）：
-#   * 不含 canta_users / canta_device_keys / update_reports / operation_failures 等身份、设备、
-#     遥测表——里面是 token、ip、机型与失败明细，导出来等于把用户的设备指纹公开。
-#   * plans.owner 是身份编号（canta_users.id），不是名字；名字走 owner_name 关联，这里只留编号，
-#     方案内容本身对社区可见（客户端本来就能读到全部方案）。
-#   * 评论作者同样只留编号（author），不留昵称之外的任何东西。
-#
-# 落点 ops/db-backup/（不是 backups/：那个是本地目录，被 gitignore 了）：
-#   旧 9 表：plans.json / plan_votes.json / comments.json / recommendations.json /
-#   description_fixes.json / level_fixes.json / airport_entries.json / crowd_airports.json /
-#   package_scores.json
-#   新公开内容（P1-7）：shared_plans / shared_plan_comments / shared_plan_votes /
-#   community_posts / post_comments / post_boosts / post_comment_boosts / post_likes /
-#   sponsor_entries / package_additions / package_addition_votes / level_fix_votes /
-#   level_fix_ballots / package_votes / comment_likes 各一份 JSON。shared_plan_* 只导 public
-#   可见行（private 行与 cover_image 不导出）；其余走 *_visible 公开投影、显式安全列或可见
-#   对象联查，绝不导出 token/device_key/android_id/邮箱等敏感列。新表由 D1 每轮整份替换，
-#   传入空表而旧文件非空时拒绝清空。
-#
-# 机场那两张（airport_entries / crowd_airports）2026-12-06 加：列表内容对所有人一样，与推荐条目
-# 同一条路子——数据库导出一份快照，客户端先读快照、读不到再问库。订阅链接
-# （airport_entries.subscribe_url）**不导出**：它只该按身份现发，列表接口本来也不带它。
-#   _meta.json —— 导出的时间、库的 ref、各表条数与指纹（sha256 前 16 位）、和上一版比的变化
-#   LATEST.md  —— 一眼能看懂的清单：导出时间、条数、比上次增了多少
-#
-#   site/db/plans.json —— **客户端也能直接读的那一份**：只含重启验证通过的方案，列名与
-#   `plans_for` / `plans_all` 的返回一致，点赞与评论数都已算好，按点赞排序。pages.yml 会把它一起
-#   发到 gh-pages，于是国内网络下 `https://303562915.github.io/unicanta/db/plans.json` 比
-#   raw.githubusercontent 稳。
-#
-#   2026-11-26 起它不只是兜底：客户端 `plansAll` / `plansFor` **优先读这份快照**，读不到才查库。
-#   原因是实测 `plans_all` 90 次调用读掉 596,253 个数据块（约 4.6 GB），而那台免费实例只有
-#   426 MB 内存、磁盘突发余额 0%。方案列表是所有人看同一份的只读内容，不该让每台手机各自
-#   去库里算一遍。**这份快照的鲜度因此直接决定列表的鲜度**，外部 cron 已提到 5 分钟一次。
-#
-# 频率与成本（2026-11-26 定）：
-#   * 现在由触发器写入轻量变更键；每轮按时间游标只读取受影响的行/聚合键，不再扫描并传输整张表。
-#     实际节省量以增量大小为准，不预估固定 MB 数。
-#   * 仓库是 **public**，Actions 对公开仓库**分钟数不计费**，所以 5 分钟一次不会产生账单；
-#     私有仓库才有每月 2,000 分钟的额度，不要把这个规则套错。
-#   * 数据库重启期间这一趟必然失败（`Database is possibly not accessible`），那是预期的，
-#     下一次就补上；**不要**为它加重试或改判失败语义。
-#
-# 隐私红线（改动时别破）：
-#   1. 只按下面的白名单列导出；新增一张表先想清楚它能不能公开。
-#   2. 任何"谁能看到什么"的判断都不在 SQL 里做——仓库保存的是完整快照，公开性由这张白名单保证。
-#   3. 评论正文里用户自己写的 @、链接照样在（客户端本来就看得到），不是这次新增的暴露面。
-#   4. 方案与评论的 `owner` / `author` 字段是**身份编号**（canta_users.id），不是 token：
-#      token 在 canta_users.token 里，那张表永远不导。
+# 隐私红线：
+#   1. 新增表或字段先确认它在公开接口中的可见范围，保留显式列白名单。
+#   2. 只导公开可见行；shared_plan_* 不导 private 行与 cover_image。
+#   3. owner / author 只保留公开内容使用的身份编号与昵称，不导出身份表或 token。
+#   4. 机场列表不导 subscribe_url；聊天、邮箱、device_key、android_id 等均不导。
 
 on:
   schedule:
@@ -72,12 +29,6 @@ on:
         description: "只跑导出、不提交（看形状用）"
         type: boolean
         default: false
-      backup_source:
-        description: "备份数据源：仅 Cloudflare D1"
-        type: choice
-        options:
-          - d1
-        default: d1
 
 permissions:
   # contents: 提交快照；actions: 下面那步主动 dispatch pages.yml（见「补一次部署」）。
@@ -100,10 +51,7 @@ jobs:
       # 外部 cron（cron-job.org）现在**每 2 分钟**打一次 workflow_dispatch。仓库里那份
       # ops/cron-job-org-db-backup.json 写的还是「每天 05:00」，和线上不一致，以线上为准。
       #
-      # 以前每一轮都整趟导出：实测平均 22 秒、最长 64 秒的全量 SQL（九张表 + 一万两千多组
-      # jsonb_agg + 打包安全分数），会让小规格免费实例承受重复扫描。现在改为时间游标 + 变更键，
-      # 只读取受影响的行和分数包；仍保留 8 分钟守卫，避免高频触发对日志表和聚合查询造成额外压力。
-      # （2026-12-07 全量备份期间实测：inbox_summary_kinds 平均 205 ms、尖峰 2.9 s。）
+      # D1 导出会读取完整公开投影并合并历史基线，保留 8 分钟守卫，避免高频重复请求。
       #
       # cron 那边改不到（账号不在仓库里），所以在自己这一侧兜一道：距上一轮**真的导出过**的
       # 轮次不到 MIN_GAP_MINUTES 就整轮退出，连库都不碰。快照鲜度从 2 分钟变成 8 分钟——对
@@ -169,71 +117,29 @@ jobs:
           fetch-depth: 0
 
       # ---------------------------------------------------------------- 导出
-      # 默认走 Cloudflare D1 HTTP API（只读 SELECT，见 .github/scripts/d1-backup-export.py）。
-      # workflow_dispatch 的 backup_source=supabase 保留旧的 Supabase Management API 路径作对照。
-      # 旧路径一整段 SQL 一次发出去（simple query protocol 下是隐式事务），回的是一个 JSON 对象。
+      # 只读 Cloudflare D1 HTTP API，安全列与可见范围见导出脚本。
       - name: 📤 Dump the community tables
         id: delta
         if: ${{ steps.guard.outputs.skip != 'true' }}
         env:
-          BACKUP_SOURCE: d1
           CLOUDFLARE_D1_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: b26f72da84a182f2702ae1e1b175c467
           CLOUDFLARE_D1_DATABASE_ID: 3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          PROJECT_REF: axuhfogeovtsbxokqccf
         run: |
           set -euo pipefail
-          if [ "$BACKUP_SOURCE" != "supabase" ]; then
-            # 默认：只读 Cloudflare D1 的 *_visible 投影 + 本机权威增量，拼成旧 Merge 脚本认识的 delta。
-            # D1 没有服务端时间游标；这一轮失败时不会写任何文件，下一轮重新全量读取可见状态即可。
-            # 导出脚本只发 SELECT；隐私白名单（不碰身份/设备/遥测/聊天/订阅链接）在脚本头注明。
-            echo "备份源：Cloudflare D1（默认）"
-            python3 .github/scripts/d1-backup-export.py \
-              --archive-dir "$OUT_DIR" \
-              --delta-out /tmp/delta.json \
-              --counts-out /tmp/plan_vote_counts.json
-            SNAPSHOT_AT=$(jq -r '.snapshot_at' /tmp/delta.json)
-            echo "snapshot_at=$SNAPSHOT_AT" >> "$GITHUB_OUTPUT"
-            echo "snapshot_at=$SNAPSHOT_AT"
-            jq -r '"D1 导出：plans=\(.dump.plans|length) plan_votes=\(.dump.plan_votes|length) comments=\(.dump.comments|length) recommendations=\(.dump.recommendations|length) description_fixes=\(.dump.description_fixes|length) level_fixes=\(.dump.level_fixes|length) airports=\(.dump.airport_entries|length) crowds=\(.dump.crowd_airports|length) package_scores=\(.dump.package_scores|map(.scores|length)|add // 0)"' /tmp/delta.json
-            jq -r '"D1 新公开表：shared_plans=\(.dump.shared_plans|length) shared_plan_comments=\(.dump.shared_plan_comments|length) shared_plan_votes=\(.dump.shared_plan_votes|length) posts=\(.dump.community_posts|length) post_comments=\(.dump.post_comments|length) post_boosts=\(.dump.post_boosts|length) post_comment_boosts=\(.dump.post_comment_boosts|length) post_likes=\(.dump.post_likes|length) sponsor=\(.dump.sponsor_entries|length) package_additions=\(.dump.package_additions|length) package_addition_votes=\(.dump.package_addition_votes|length) level_fix_votes=\(.dump.level_fix_votes|length) level_fix_ballots=\(.dump.level_fix_ballots|length) package_votes=\(.dump.package_votes|length) comment_likes=\(.dump.comment_likes|length)"' /tmp/delta.json
-            exit 0
-          fi
-          echo "备份源：Supabase（旧路径，仅对照）"
-          # 数据库端只返回上次游标之后变动的主键及对应行；时间游标在成功落地后推进。
-          SQL='select private.db_backup_delta_incremental() as dump'
-          echo "--- querying time-based delta ---"
-          RESP=""
-          CODE=1
-          for attempt in 1 2 3 4 5; do
-            set +e
-            RESP=$(printf '%s' "$SQL" | jq -Rs '{query: .}' | curl -sS --fail-with-body -X POST \
-              "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
-              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
-              -H "Content-Type: application/json" \
-              --data-binary @- 2>&1)
-            CODE=$?
-            set -e
-            if [ "$CODE" -eq 0 ] && printf '%s' "$RESP" | jq -e '.[0].dump.snapshot_at and .[0].dump.changes and .[0].dump.dump' > /dev/null 2>&1; then
-              break
-            fi
-            if [ "$attempt" -lt 5 ]; then
-              wait=$((attempt * 20))
-              echo "::warning::增量导出第 $attempt 次没成（code=$CODE）：$(printf '%s' "$RESP" | head -c 160)"
-              echo "  ${wait}s 后重试"
-              sleep "$wait"
-            fi
-          done
-          if [ "$CODE" -ne 0 ]; then
-            echo "::error::增量导出失败：$RESP"
-            exit 1
-          fi
-          echo "$RESP" | jq -e '.[0].dump' > /tmp/delta.json
+          # 只读 Cloudflare D1 的 *_visible 投影 + 本机权威增量，拼成旧 Merge 脚本认识的 delta。
+          # D1 没有服务端时间游标；这一轮失败时不会写任何文件，下一轮重新全量读取可见状态即可。
+          # 导出脚本只发 SELECT；隐私白名单（不碰身份/设备/遥测/聊天/订阅链接）在脚本头注明。
+          echo "备份源：Cloudflare D1"
+          python3 .github/scripts/d1-backup-export.py \
+            --archive-dir "$OUT_DIR" \
+            --delta-out /tmp/delta.json \
+            --counts-out /tmp/plan_vote_counts.json
           SNAPSHOT_AT=$(jq -r '.snapshot_at' /tmp/delta.json)
           echo "snapshot_at=$SNAPSHOT_AT" >> "$GITHUB_OUTPUT"
           echo "snapshot_at=$SNAPSHOT_AT"
-          jq -r '"增量键数：plans=\(.changes.plans|length) plan_votes=\(.changes.plan_vote_plan_ids|length) comments=\(.changes.comments|length) recommendations=\(.changes.recommendations|length) description_fixes=\(.changes.description_fixes|length) level_fixes=\(.changes.level_fixes|length) airports=\(.changes.airport_entries|length) crowds=\(.changes.crowd_airports|length) score_groups=\(.changes.package_score_groups|length)"' /tmp/delta.json
+          jq -r '"D1 导出：plans=\(.dump.plans|length) plan_votes=\(.dump.plan_votes|length) comments=\(.dump.comments|length) recommendations=\(.dump.recommendations|length) description_fixes=\(.dump.description_fixes|length) level_fixes=\(.dump.level_fixes|length) airports=\(.dump.airport_entries|length) crowds=\(.dump.crowd_airports|length) package_scores=\(.dump.package_scores|map(.scores|length)|add // 0)"' /tmp/delta.json
+          jq -r '"D1 新公开表：shared_plans=\(.dump.shared_plans|length) shared_plan_comments=\(.dump.shared_plan_comments|length) shared_plan_votes=\(.dump.shared_plan_votes|length) posts=\(.dump.community_posts|length) post_comments=\(.dump.post_comments|length) post_boosts=\(.dump.post_boosts|length) post_comment_boosts=\(.dump.post_comment_boosts|length) post_likes=\(.dump.post_likes|length) sponsor=\(.dump.sponsor_entries|length) package_additions=\(.dump.package_additions|length) package_addition_votes=\(.dump.package_addition_votes|length) level_fix_votes=\(.dump.level_fix_votes|length) level_fix_ballots=\(.dump.level_fix_ballots|length) package_votes=\(.dump.package_votes|length) comment_likes=\(.dump.comment_likes|length)"' /tmp/delta.json
       # ---------------------------------------------------------------- 落地
       # 一张表一个文件：diff 才读得懂，出事故也只回滚得动那一份。
       - name: 🧩 Merge changed rows into the full snapshots
@@ -309,9 +215,9 @@ jobs:
 
           # package_scores 是按 ROM 分组的安全分数快照。
           # D1 路径每轮导出完整可见状态，带 changes.package_scores_full=true：整份替换，
-          # 不再读取 / 保留上一版由 Supabase 生成的分组。行已由导出脚本按 main_rom 归到
+          # 不再读取 / 保留上一版历史分组。行已由导出脚本按 main_rom 归到
           # rom_version=-1 分组，字段仍是旧快照的 pkg/uninstalls/small_batch/verdict/updated_at。
-          # Supabase 旧路径没有这个标记，继续走按 package_score_keys 的增量替换逻辑。
+          # 旧版增量没有这个标记，继续走按 package_score_keys 的增量替换逻辑。
           score_path = Path('site/db/package_scores.json')
           def group_key(row):
               return json.dumps([row.get('rom'), row.get('rom_version')], ensure_ascii=False, separators=(',', ':'))
@@ -382,7 +288,7 @@ jobs:
           full['package_scores'] = score_groups
 
           # 新的 D1 权威公开内容表：整份替换 + 空表保护。只有 delta.changes 里带
-          # `<table>_full` 的表才动；Supabase 旧对照路径没有这些标记，已有归档保持原样。
+          # `<table>_full` 的表才动；旧版增量没有这些标记，已有归档保持原样。
           import sys
           sys.path.insert(0, '.github/scripts')
           from db_backup_merge import merge_new_public_tables
@@ -398,7 +304,6 @@ jobs:
         if: ${{ steps.guard.outputs.skip != 'true' }}
         env:
           DRY_RUN: ${{ inputs.dry_run }}
-          BACKUP_SOURCE: d1
           SNAPSHOT_AT: ${{ steps.delta.outputs.snapshot_at }}
         run: |
           set -euo pipefail
@@ -527,37 +432,24 @@ jobs:
 
           print(f'指纹有变化，写文件。变了的是：{changed_tables or "全量（首次或旧格式）"}')
 
-          source = os.environ.get('BACKUP_SOURCE', 'd1')
           exported_at = os.environ.get('SNAPSHOT_AT') or datetime.datetime.now(datetime.timezone.utc) \
                                       .isoformat(timespec='seconds').replace('+00:00', 'Z')
-          if source == 'supabase':
-              meta = {
-                  '_about': 'User-contributed community content, exported from the Supabase project by '
-                            '.github/workflows/db-backup.yml. Identity, device and telemetry tables are '
-                            'deliberately excluded — see the workflow header for the exact list.',
-                  'project_ref': os.environ.get('PROJECT_REF', 'axuhfogeovtsbxokqccf'),
-                  'exported_at': exported_at,
-                  'tables': counts,
-                  'digests': digests,
-                  'previous_counts': previous,
-              }
-          else:
-              meta = {
-                  '_about': 'User-contributed community content, exported from Cloudflare D1 (public '
-                            '*_visible projections plus local authoritative rows) by '
-                            '.github/workflows/db-backup.yml. Identity, device and telemetry tables are '
-                            'deliberately excluded — see the workflow header for the exact list.',
-                  'source': 'cloudflare-d1',
-                  'd1_database_id': '3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b',
-                  'exported_at': exported_at,
-                  'tables': counts,
-                  'digests': digests,
-                  'previous_counts': previous,
-                  'gaps': {
-                      'plan_votes': 'D1 只保存本机增量 plan_votes；历史逐人票不在 D1。归档沿用上一版历史行并叠加本机增量，不伪造逐人票。',
-                      'package_scores': 'D1 package_scores_snapshot 只有全局聚合（每包一行，带 main_rom），没有按 ROM/版本的计数；快照按 main_rom 归入 rom_version=-1 分组，不能还原旧的逐版本分组。',
-                  },
-              }
+          meta = {
+              '_about': 'User-contributed community content, exported from Cloudflare D1 (public '
+                        '*_visible projections plus local authoritative rows) by '
+                        '.github/workflows/db-backup.yml. Identity, device and telemetry tables are '
+                        'deliberately excluded — see the workflow header for the exact list.',
+              'source': 'cloudflare-d1',
+              'd1_database_id': '3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b',
+              'exported_at': exported_at,
+              'tables': counts,
+              'digests': digests,
+              'previous_counts': previous,
+              'gaps': {
+                  'plan_votes': 'D1 只保存本机增量 plan_votes；历史逐人票不在 D1。归档沿用上一版历史行并叠加本机增量，不伪造逐人票。',
+                  'package_scores': 'D1 package_scores_snapshot 只有全局聚合（每包一行，带 main_rom），没有按 ROM/版本的计数；快照按 main_rom 归入 rom_version=-1 分组，不能还原旧的逐版本分组。',
+              },
+          }
           with open(f'{out}/_meta.json', 'w', encoding='utf-8') as f:
               json.dump(meta, f, ensure_ascii=False, indent=2)
               f.write('\n')
@@ -605,12 +497,11 @@ jobs:
               delta = counts[t] - previous[t]
               sign = f'+{delta}' if delta > 0 else ('—' if delta == 0 else str(delta))
               lines.append(f'| {labels[t]} | {counts[t]} | {previous[t]} | {sign} | `{digests[t]}` |')
-          if source != 'supabase':
-              lines += [
-                  '',
-                  '> D1 备注：plan_votes 的历史逐人票不在 D1，归档 = 上一版历史基线行 + D1 本机增量；'
-                  '`package_scores` 来自 D1 全局聚合，按 main_rom 归入 rom_version=-1 分组（没有逐版本分组）。',
-              ]
+          lines += [
+              '',
+              '> D1 备注：plan_votes 的历史逐人票不在 D1，归档 = 上一版历史基线行 + D1 本机增量；'
+              '`package_scores` 来自 D1 全局聚合，按 main_rom 归入 rom_version=-1 分组（没有逐版本分组）。',
+          ]
           lines += [
               '',
               '恢复：把对应 JSON 读回库里的那张表（`plans` 需要先补齐 `owner` 对应的 `canta_users` 行，',
@@ -649,7 +540,7 @@ jobs:
 
           # D1 默认路径：plans_visible.votes 已经给出「快照基线 + 本机票」的聚合数，
           # 历史逐人票不在 D1（归档 plan_votes 只保留上一版历史行 + 本机增量），所以票数优先用这份聚合。
-          # Supabase 旧路径没有这个文件，回退到按 plan_votes 逐行计数。
+          # 缺少汇总文件时，回退到按 plan_votes 逐行计数。
           try:
               with open('/tmp/plan_vote_counts.json', encoding='utf-8') as f:
                   d1_vote_counts = json.load(f)
@@ -881,26 +772,6 @@ jobs:
       # 每个文件传完都**回读比对 sha256**：图床"收下了"不等于"读出来就是这份"。
       # 失败只记 warning：图床是镜像，仓库那份才是权威，不能因为镜像没传上就把备份变红。
       # 地址 / Token / 根目录从 ImageBed.kt 读，不在这里另抄一份。
-      - name: ⏭️ Advance time cursor
-        # 只有旧的 Supabase 路径有数据库端时间游标；默认 D1 路径没有游标可推进（每轮只读可见状态）。
-        # 任一步失败都会让本步不执行，因此「错误不推进游标」保持不变。
-        if: ${{ steps.guard.outputs.skip != 'true' && !inputs.dry_run && inputs.backup_source == 'supabase' }}
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          PROJECT_REF: axuhfogeovtsbxokqccf
-          SNAPSHOT_AT: ${{ steps.delta.outputs.snapshot_at }}
-        run: |
-          set -euo pipefail
-          # 只有前面的 Git 快照落地成功后才推进游标；失败时下轮会重放同一时间段。
-          SQL="select private.db_backup_advance('$SNAPSHOT_AT'::timestamptz)"
-          RESP=$(printf '%s' "$SQL" | jq -Rs '{query: .}' | curl -sS --fail-with-body -X POST \
-            "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
-            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
-            -H "Content-Type: application/json" \
-            --data-binary @-)
-          printf '%s' "$RESP" | jq -e '.[0]' > /dev/null
-          echo "数据库增量游标已推进到 $SNAPSHOT_AT"
-
       - name: 🪞 Mirror to the image bed
         if: ${{ steps.guard.outputs.skip != 'true' && !inputs.dry_run }}
         env:

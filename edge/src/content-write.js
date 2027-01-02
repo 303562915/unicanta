@@ -1,8 +1,7 @@
 // 用户产内容的三条写侧：包新增上报 / 印章票 / 上传方案。D1 是权威写入点。
 //
-// 背景与 comment-write.js / vote-write.js / post-write.js / levelfix-write.js 完全一样：Supabase
-// 数据面整体 402（`exceed_egress_quota`），`package_addition_add` / `stamp_vote` / `plan_submit`
-// 全写不进去。结构与那四份一致：按 `method + pathname` 分发，身份只认请求头 token
+// 结构与 comment-write.js / vote-write.js / post-write.js / levelfix-write.js 一致：
+// 按 `method + pathname` 分发，身份只认请求头 token
 // （`Authorization: Bearer` / `X-Canta-Token`），`identity_ban` 命中就 403，限速走 0007 的
 // `write_throttle`（principal + IP 双 key 各记一次）。identity.js 只 import，不改。
 //
@@ -15,7 +14,7 @@
 // 0025 追加的两条「改/删自己方案」：
 //   POST /api/v1/plan-note          ← `plan_set_note`（只改说明，签名里是裸布尔）
 //   DELETE /api/v1/plans            ← `plan_delete`（`/api/v1/plans` 同时是快照读，GET 归读侧）
-//   POST /api/v1/plan-deletes       ← `plan_delete`（客户端今天只有 `CommunityRpc.post`，见 post-write.js）
+//   POST /api/v1/plan-deletes       ← `plan_delete`（Cloudflare 客户端使用的 POST 入口，见 post-write.js）
 //
 // 关于「工作量证明」：原函数里**没有** PoW。`plan_submit` 的防刷是挑战 nonce ——
 // `upload_challenge(p_kind)` 签一个绑来源 IP、5 分钟过期、用一次即作废的字符串，提交时带
@@ -81,7 +80,7 @@ const ADDITION_SHARE_DENOMINATOR = 5;
 const ADDITION_SHARE_VALUE = 0.6;
 
 // ---------------------------------------------------------------- 印章
-// 六个两字章：与客户端 `Stamps.TITLES`、`.github/sql/package_stamps.sql` 的 CHECK 三处一致。
+// 六个两字章：与客户端 `Stamps.TITLES` 及 D1 章票约束保持一致。
 const STAMP_TITLES = ["毒瘤", "病毒", "远控", "遥测", "广告", "弹窗"];
 const STAMP_TITLE_SET = new Set(STAMP_TITLES);
 // 门槛照 `private.stamp_settle`：10 票 + 占全部章票 55%。55% = 11/20，用整数比，不用浮点。
@@ -291,8 +290,7 @@ function reply(value, status, headers = {}) {
  */
 function literalReply(literal, status = 200) {
   // 一律先转成字符串再当 body：WebIDL 会把 Number 隐式转换，但那属于实现细节 —— 万一运行时改成
-  // 拒绝非字符串 body，`plan-submits` 那种「回裸 bigint」就会 500，而客户端会把它当成「边缘没答」
-  // 整条回退去 Supabase，同一份方案就被写了两次。
+  // 拒绝非字符串 body，`plan-submits` 那种「回裸 bigint」就会 500，客户端会把成功提交误判为失败。
   return new Response(typeof literal === "string" ? literal : String(literal), {
     status,
     headers: {
@@ -388,8 +386,7 @@ function invalid(field) {
 }
 
 /**
- * 越权：403，不是 404。客户端这一轮会把非 2xx 当「边缘没答」回落 Supabase，
- * 但那是这条路径设计上的降级方向（与 `plan-submits` 改别人的方案同一口径），不是丢信息。
+ * 越权：403，不是 404。正文带上业务错误与提示，供 Cloudflare 客户端显示拒绝原因。
  */
 function forbidden(message) {
   return reply({ ok: false, error: message }, 403);
