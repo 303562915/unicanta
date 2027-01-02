@@ -388,6 +388,9 @@ class AndroidCantaHandler(
         return if (canControlLauncherIcons(userId)) launcherIconController.hidden(packageName) else null
     }
 
+    override suspend fun launcherEntries(): List<LauncherEntry> =
+        if (canControlLauncherIcons(selectedUserId)) launcherIconController.entries() else emptyList()
+
     override suspend fun setLauncherIconHidden(packageName: String, hidden: Boolean): TweakRun {
         val userId = selectedUserId
         if (!canControlLauncherIcons(userId)) {

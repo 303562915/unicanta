@@ -1,5 +1,11 @@
 package io.github.samolego.canta.ui.screen
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,6 +36,7 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -36,6 +44,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -65,6 +74,11 @@ import io.github.samolego.canta.core.TweakRun
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.debug_switch_entry
+import io.github.samolego.canta.generated.resources.filter_tweaks_failed
+import io.github.samolego.canta.generated.resources.launcher_apps_entry
+import io.github.samolego.canta.generated.resources.tweaks_settings_title
+import io.github.samolego.canta.generated.resources.tweaks_filter_device
+import io.github.samolego.canta.generated.resources.tweaks_filter_device_note
 import io.github.samolego.canta.generated.resources.got_it
 import io.github.samolego.canta.generated.resources.partition_backup_entry
 import io.github.samolego.canta.generated.resources.tweaks_copied
@@ -160,8 +174,12 @@ fun TweaksScreen(
     onOpenPartitionBackup: () -> Unit,
     onOpenDebugSwitch: () -> Unit = {},
     onOpenVioletTools: () -> Unit = {},
+    onOpenLauncherApps: () -> Unit = {},
+    filterToDevice: Boolean = false,
+    onFilterToDeviceChange: (Boolean) -> Unit = {},
 ) {
     var profile by remember { mutableStateOf<DeviceProfile?>(null) }
+    var profileLoaded by remember { mutableStateOf(false) }
     var tweaks by remember { mutableStateOf<RomTweaks?>(null) }
     var step by remember { mutableStateOf<RestoreStep?>(null) }
     var run by remember { mutableStateOf<RunStep?>(null) }
@@ -171,19 +189,28 @@ fun TweaksScreen(
     var asking by remember { mutableStateOf<RomTweak?>(null) }
     /** 展开了哪几个厂商的分组；默认全部折叠。 */
     var expanded by remember { mutableStateOf(emptySet<String>()) }
+    var settingsDrawerOpen by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     // 双击底栏「工具」那一格：这一页回顶部。
     val tweakListState = rememberLazyListState()
     ScrollToTopEffect(tweakListState)
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(handler) {
         profile = handler.deviceProfile()
+        profileLoaded = true
         tweaks = RomTweaks.bundled()
     }
 
-    val allGroups = remember(tweaks, profile) { tweaks?.groupedFor(profile).orEmpty() }
+    val allGroups = remember(tweaks, profile, filterToDevice) {
+        tweaks?.groupedFor(profile).orEmpty().let { groups ->
+            if (filterToDevice && familyKeyOf(profile?.rom.orEmpty()) != null) {
+                groups.filter { (family, _) -> family == familyKeyOf(profile?.rom.orEmpty()) }
+            } else groups
+        }
+    }
     val mine = profile?.let { familyKeyOf(it.rom) }
+    val showUnknownDeviceFilterHint = filterToDevice && profileLoaded && mine == null
 
     /** Reads which apps are uninstalled for this user and asks before touching any of them. */
     fun askToRestoreAll() {
@@ -247,39 +274,41 @@ fun TweaksScreen(
 
     Scaffold(
         topBar = {
-            ScreenTopBar(title = stringResource(Res.string.tweaks_title))
+            ScreenTopBar(
+                title = stringResource(Res.string.tweaks_title),
+                actions = {
+                    androidx.compose.material3.IconButton(onClick = { settingsDrawerOpen = true }) {
+                        Icon(Icons.Default.Tune, contentDescription = stringResource(Res.string.tweaks_settings_title))
+                    }
+                },
+            )
         },
     ) { padding ->
         LazyColumn(modifier = Modifier.fillMaxSize().padding(padding), state = tweakListState) {
+            if (showUnknownDeviceFilterHint) {
+                item(key = "filter-warning") {
+                    Text(
+                        stringResource(Res.string.filter_tweaks_failed),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
+                    )
+                }
+            }
             // 一个厂商一个折叠分组：标题带项数，点开才铺出条目，默认全部收起。
-            // 调试开关、备份字库与 SIM 运营商配置入口并列展示，所有机型通用。
-            item(key = "debug-switch") {
-                ToolRow(
-                    icon = Icons.Default.BugReport,
-                    title = stringResource(Res.string.debug_switch_entry),
-                    onClick = onOpenDebugSwitch,
-                )
-            }
-            item(key = "violet-tools") {
-                ToolRow(
-                    icon = Icons.Default.Extension,
-                    title = stringResource(Res.string.violet_tools_entry),
-                    onClick = onOpenVioletTools,
-                )
-            }
-            item(key = "partition-backup") {
-                ToolRow(
-                    icon = Icons.Default.Storage,
-                    title = stringResource(Res.string.partition_backup_entry),
-                    onClick = onOpenPartitionBackup,
-                )
-            }
-            item(key = "sim-country") {
-                ToolRow(
-                    icon = Icons.Default.SimCard,
-                    title = stringResource(Res.string.sim_entry),
-                    onClick = onOpenSimCountry,
-                )
+            item(key = "common-tools-grid") {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    maxItemsInEachRow = 2,
+                ) {
+                    ToolRow(Icons.Default.BugReport, stringResource(Res.string.debug_switch_entry), onOpenDebugSwitch, compact = true)
+                    ToolRow(Icons.Default.Extension, stringResource(Res.string.violet_tools_entry), onOpenVioletTools, compact = true)
+                    ToolRow(Icons.Default.Storage, stringResource(Res.string.partition_backup_entry), onOpenPartitionBackup, compact = true)
+                    ToolRow(Icons.Default.SimCard, stringResource(Res.string.sim_entry), onOpenSimCountry, compact = true)
+                    ToolRow(Icons.Default.Info, stringResource(Res.string.launcher_apps_entry), onOpenLauncherApps, compact = true)
+                }
             }
             allGroups.forEach { (key, list) ->
                 val open = key in expanded
@@ -372,6 +401,43 @@ fun TweaksScreen(
                 }
             }
             item(key = "bottom-space") { Spacer(modifier = Modifier.height(88.dp)) }
+        }
+        AnimatedVisibility(
+            visible = settingsDrawerOpen,
+            enter = fadeIn(tween(180)),
+            exit = fadeOut(tween(150)),
+        ) {
+            Box(
+                modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f))
+                    .clickable { settingsDrawerOpen = false },
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxHeight().fillMaxWidth(0.86f)
+                        .animateEnterExit(
+                            enter = slideInHorizontally(tween(220)) { it },
+                            exit = slideOutHorizontally(tween(180)) { it },
+                        )
+                        .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp))
+                        .clickable(onClick = {}, indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() })
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(Res.string.tweaks_settings_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        androidx.compose.material3.IconButton(onClick = { settingsDrawerOpen = false }) {
+                            Icon(Icons.Default.ExpandMore, contentDescription = stringResource(Res.string.cancel))
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(Res.string.tweaks_filter_device), style = MaterialTheme.typography.bodyMedium)
+                            Text(stringResource(Res.string.tweaks_filter_device_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = filterToDevice, onCheckedChange = onFilterToDeviceChange)
+                    }
+                }
+            }
         }
     }
 
@@ -589,7 +655,7 @@ private fun ToolChip(
                 }
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -632,31 +698,33 @@ private fun ToolChip(
 private fun ToolRow(
     icon: ImageVector,
     title: String,
-    running: Boolean = false,
     onClick: () -> Unit,
+    enabled: Boolean = true,
+    running: Boolean = false,
+    compact: Boolean = false,
 ) {
     Card(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 3.dp)
-            .clickable(onClick = onClick),
+            .fillMaxWidth(if (compact) 0.48f else 1f)
+            .height(54.dp)
+            .clickable(enabled = enabled, onClick = onClick),
         shape = RoundedCornerShape(10.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(17.dp),
             )
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),

@@ -312,6 +312,8 @@ class PrivilegeChain(
     override suspend fun launcherIconHidden(packageName: String): Boolean? =
         active.launcherIconHidden(packageName)
 
+    override suspend fun launcherEntries(): List<LauncherEntry> = active.launcherEntries()
+
     override suspend fun setLauncherIconHidden(packageName: String, hidden: Boolean): TweakRun =
         active.setLauncherIconHidden(packageName, hidden)
 
