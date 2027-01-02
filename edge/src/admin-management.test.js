@@ -776,16 +776,21 @@ describe("admin management — 推荐、修正与赞助", () => {
     expect(env.DB.get("SELECT status FROM sponsor_claims WHERE id = '9801'").status).toBe("pending");
 
     const entry = env.DB.get("SELECT id FROM sponsor_entries WHERE owner = '10001'");
+    seedCredential(env, "sponsor-token-123456", "sponsor");
+    seedCredential(env, "readonly-token-123456", "readonly");
     env.DB.run(
       `INSERT INTO sponsor_entries_snapshot (id, source_id_order, owner, name, amount_yuan, amount_exact, token_count, kind, anonymous, created_at, snapshot_generation)
        VALUES (?, ?, '10001', 'Alice', 10, 10, 0, 'money', 0, ?, 'test')`,
       entry.id, entry.id.padStart(128, "0"), S,
     );
-    const deleted = await authed(env, "sponsor-entry-delete", { id: entry.id });
+    expect((await authed(env, "sponsor-entry-delete", { id: entry.id }, "readonly-token-123456")).status).toBe(403);
+    const deleted = await authed(env, "sponsor-entry-delete", { id: entry.id }, "sponsor-token-123456");
     expect(deleted.status).toBe(200);
     expect(env.DB.get("SELECT count(*) AS n FROM sponsor_entries WHERE id = ?", entry.id).n).toBe(0);
     expect(env.DB.get("SELECT count(*) AS n FROM sponsor_entries_snapshot WHERE id = ?", entry.id).n).toBe(0);
-    expect((await authed(env, "sponsor-entry-delete", { id: entry.id })).status).toBe(404);
+    expect(env.DB.get("SELECT count(*) AS n FROM sponsor_hidden_overlay WHERE source_system = 'supabase' AND source_id = ?", entry.id).n).toBe(1);
+    expect(env.DB.get("SELECT count(*) AS n FROM admin_audit_events WHERE action = 'sponsor-entry-delete'").n).toBe(1);
+    expect((await authed(env, "sponsor-entry-delete", { id: entry.id }, "sponsor-token-123456")).status).toBe(404);
   });
 });
 

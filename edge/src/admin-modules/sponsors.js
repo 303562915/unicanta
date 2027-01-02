@@ -634,8 +634,9 @@ async function sponsorEntryDelete(env, payload, ctx) {
 
   const results = await env.DB.batch([
     env.DB.prepare(
-      "DELETE FROM sponsor_hidden_overlay WHERE source_system = 'supabase' AND source_id = ?",
-    ).bind(id),
+      `INSERT OR IGNORE INTO sponsor_hidden_overlay (source_system, source_id, owner_id, created_at)
+       VALUES ('supabase', ?, ?, ?)`,
+    ).bind(id, entry.owner, canonicalUtc()),
     env.DB.prepare("DELETE FROM sponsor_entries WHERE id = ?").bind(id),
     env.DB.prepare("DELETE FROM sponsor_entries_snapshot WHERE id = ?").bind(id),
     env.DB.prepare(
@@ -648,15 +649,8 @@ async function sponsorEntryDelete(env, payload, ctx) {
     action: "sponsor-entry-delete",
     domain: "sponsors",
     targetId: id,
-    detail: "deleted sponsor entry and same-id snapshot copy",
-    before: {
-      owner: entry.owner,
-      name: entry.name,
-      amount_yuan: entry.amount_yuan,
-      token_count: entry.token_count,
-      kind: entry.kind,
-      hidden: entry.hidden,
-    },
+    detail: "deleted sponsor entry; kept snapshot tombstone",
+    before: entry,
   });
   return json({ ok: true, id });
 }
