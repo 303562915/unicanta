@@ -78,7 +78,7 @@ Gradle 模块：`:composeApp`（共享 UI/逻辑）、`:androidApp`、`:desktopA
 
 ## 2. 工作流清单（唯一的构建入口）
 
-全部在 `.github/workflows/` 下。当前保留 28 个；旧 Supabase 运维、已完成的一次性导入、停用的群消息任务、重复 CI 和退役 Guard 空壳已删除。现行 `autopilot-pr-guard-v2.yml` 与必需检查保持完整。
+全部在 `.github/workflows/` 下。当前保留 29 个；旧 Supabase 运维、已完成的一次性导入、停用的群消息任务、重复 CI 和退役 Guard 空壳已删除。现行 `autopilot-pr-guard-v2.yml` 与必需检查保持完整。
 
 | 文件 | 用途 |
 |---|---|
@@ -108,6 +108,7 @@ Gradle 模块：`:composeApp`（共享 UI/逻辑）、`:androidApp`、`:desktopA
 | `recommend-catalog-refresh.yml` | 刷新推荐应用仓库与 README 元数据到 ops JSON 和 D1 |
 | `recommend-catalog-sync.yml` | 把 ops 推荐目录变更同步至 D1 |
 | `recommend-icons.yml` | 推荐应用图标同步 |
+| `retention-cleanup.yml` | 每日 UTC 03:00 或手动触发；仅保留最新正式版、`dev` 开发版和最新成功 GitHub Pages 部署，不删 Git tags，并保留活跃或进行中的部署；正式版或 `dev` 缺失时拒绝删除 |
 | `release.yml` | tag / 手动触发稳定签名版发布；稳定版须另获明确要求 |
 | `wasm-lock-upgrade.yml` | 手动在云端更新 Kotlin / Wasm yarn lock |
 
