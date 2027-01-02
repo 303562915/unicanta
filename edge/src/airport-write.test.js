@@ -39,6 +39,8 @@ class FakeD1 {
     this.ratings = new Map();
     this.crowds = new Map();
     this.crowdsSnapshot = new Map();
+    this.archivedCrowds = new Set();
+    this.crowdOverrides = new Map();
     this.pledges = new Map();
     this.conversations = new Map();
     this.conversationMembers = new Map();
@@ -79,6 +81,32 @@ class FakeD1 {
       success: true,
       meta: { changes: this.exec(statement._sql, statement._args()).changes },
     }));
+  }
+
+  effectiveCrowd(id, { includeArchived = false } = {}) {
+    id = String(id);
+    const local = this.crowds.get(id);
+    const snapshot = this.crowdsSnapshot.get(id);
+    const base = local ?? snapshot;
+    const archived = this.archivedCrowds.has(id) ? 1 : 0;
+    if (!base || (archived && !includeArchived)) return null;
+    const override = this.crowdOverrides.get(id);
+    const pledges = [...this.pledges.values()].filter((row) => String(row.crowd_id) === id);
+    const joined = Number(snapshot?.joined ?? snapshot?.joined_count ?? 0)
+      + pledges.length - pledges.filter((row) => Number(row.baseline_present ?? 0) === 1).length;
+    const target = Number(override?.target ?? base.target);
+    const baseStatus = local && String(local.status) !== "open"
+      ? String(local.status) : String(snapshot?.status ?? "open");
+    const status = String(override?.status ?? baseStatus);
+    return {
+      ...base, ...override, id, target, joined, archived, managed: override ? 1 : 0,
+      status: status === "open" && joined >= target ? "funded" : status,
+      group_id: local?.group_id ?? snapshot?.group_id ?? null,
+      period: override?.period ?? (local?.period || snapshot?.period || ""),
+      total_price: override && Object.hasOwn(override, "total_price")
+        ? override.total_price : local?.total_price ?? snapshot?.total_price ?? null,
+      details: override?.details ?? (local?.details || snapshot?.details || ""),
+    };
   }
 
   exec(sql, args) {
@@ -140,6 +168,10 @@ class FakeD1 {
     }
     if (sql.includes("INSERT INTO conversations")) {
       const [id, title, createdBy, at] = args;
+      const crowdId = args[sql.includes("id = ?6") ? 5 : 4];
+      if (sql.includes("FROM crowd_airports_visible") && !this.effectiveCrowd(crowdId)) {
+        return { rows: [], changes: 0 };
+      }
       if (this.conversations.has(String(id))) return { rows: [], changes: 0 };
       this.conversations.set(String(id), {
         id: String(id), kind: "group", title, created_by: createdBy, created_at: at, last_message_at: at,
@@ -148,6 +180,15 @@ class FakeD1 {
     }
     if (sql.includes("INSERT INTO conversation_members")) {
       const [conversationId, member, memberName, at] = args;
+      const crowdId = args[sql.includes("id = ?6") ? 5 : 4];
+      if (sql.includes("FROM crowd_airports_visible") && !this.effectiveCrowd(crowdId)) {
+        return { rows: [], changes: 0 };
+      }
+      const conversation = this.conversations.get(String(conversationId));
+      if (!conversation || (sql.includes("created_by = ?5")
+        && (conversation.kind !== "group" || conversation.created_by !== args[4]))) {
+        return { rows: [], changes: 0 };
+      }
       const key = `${conversationId}\u0000${member}`;
       const existing = this.conversationMembers.has(key);
       if (!existing) {
@@ -175,6 +216,20 @@ class FakeD1 {
         return { rows: [], changes: 1 };
       }
       return { rows: [], changes: 0 };
+    }
+
+    // ---- 众筹后台视图：按编辑后的名称查重 / 查询最终认筹状态 ----
+    if (sql.includes("FROM crowd_airports_admin_visible") && sql.includes("lower(c.name) = lower(?)")) {
+      const [authorId, name] = args;
+      const ids = new Set([...this.crowdsSnapshot.keys(), ...this.crowds.keys()]);
+      const rows = [...ids].map((id) => this.effectiveCrowd(id, { includeArchived: true }))
+        .filter((row) => row.author_id === authorId && [
+          row.name, this.crowds.get(row.id)?.name, this.crowdsSnapshot.get(row.id)?.name,
+        ].some((candidate) => String(candidate ?? "").toLowerCase() === String(name).toLowerCase()))
+        .sort((left, right) => String(right.created_at).localeCompare(String(left.created_at)));
+      const result = rows.find((row) => sql.includes("NOT EXISTS (SELECT 1 FROM crowd_airports local")
+        ? !this.crowds.has(String(row.id)) : this.crowds.has(String(row.id)));
+      return { rows: result ? [result] : [], changes: 0 };
     }
 
     // ---- 机场条目：投影（历史）----
@@ -298,10 +353,23 @@ class FakeD1 {
     }
 
     // ---- 众筹 ----
+    if (sql.includes("FROM crowd_airports_admin_visible") && sql.includes("WHERE id = ?") && !sql.includes("INSERT INTO crowd_airport_pledges")) {
+      const row = this.effectiveCrowd(args[0], { includeArchived: !sql.includes("archived = 0") });
+      return { rows: row ? [row] : [], changes: 0 };
+    }
+    if (sql.includes("INSERT INTO crowd_airport_admin_overrides")) {
+      const [id, name, url, share, summary, target, status, period, totalPrice, details, updatedAt] = args;
+      this.crowdOverrides.set(String(id), { id: String(id), name, url, share, summary, target: Number(target), status, period, total_price: totalPrice, details, updated_at: updatedAt });
+      return { rows: [], changes: 1 };
+    }
     if (sql.includes("INSERT INTO crowd_airports")) {
       const [id, name, url, share, summary, author, authorId, target, period, totalPrice, details,
         groupId, createdAt, updatedAt] = args;
       if (this.crowds.has(String(id))) return { rows: [], changes: 0 };
+      if ((sql.includes("crowd_airport_admin_overrides") && this.crowdOverrides.has(String(id)))
+        || (sql.includes("crowd_airport_admin_archive") && this.archivedCrowds.has(String(id)))) {
+        return { rows: [], changes: 0 };
+      }
       this.crowds.set(String(id), {
         id: String(id), name, url, share, summary, author, author_id: authorId,
         target: Number(target), status: "open", period, total_price: totalPrice, details,
@@ -318,16 +386,22 @@ class FakeD1 {
       return { rows: [], changes: 1 };
     }
     if (sql.includes("UPDATE crowd_airports") && sql.includes("status = 'funded'")) {
-      const [, id] = args;
+      const [updatedAt, id] = args;
       const row = this.crowds.get(String(id));
       if (!row || row.status !== "open") return { rows: [], changes: 0 };
+      if (sql.includes("crowd_airport_admin_overrides") && this.crowdOverrides.has(String(id))) return { rows: [], changes: 0 };
+      if (sql.includes("crowd_airports_visible") && this.effectiveCrowd(id)?.status !== "funded") return { rows: [], changes: 0 };
       row.status = "funded";
+      row.updated_at = updatedAt;
       return { rows: [], changes: 1 };
     }
     if (sql.includes("UPDATE crowd_airports")) {
       const [url, share, summary, author, target, period, total, details, updatedAt, id] = args;
       const row = this.crowds.get(String(id));
-      if (!row) return { rows: [], changes: 0 };
+      if (!row || (sql.includes("crowd_airport_admin_overrides") && this.crowdOverrides.has(String(id)))
+        || (sql.includes("crowd_airport_admin_archive") && this.archivedCrowds.has(String(id)))) {
+        return { rows: [], changes: 0 };
+      }
       row.url = url; row.share = share; row.summary = summary; row.author = author;
       row.target = Number(target); row.period = period;
       row.total_price = total === null ? row.total_price : total;
@@ -335,12 +409,10 @@ class FakeD1 {
       return { rows: [], changes: 1 };
     }
     if (sql.includes("FROM crowd_airports_visible WHERE id = ?")) {
-      const local = this.crowds.get(String(args[0]));
-      const snapshot = this.crowdsSnapshot.get(String(args[0]));
-      const crowd = local ?? snapshot;
-      return { rows: crowd ? [{ ...crowd, id: String(args[0]), group_id: crowd.group_id ?? null }] : [], changes: 0 };
+      const row = this.effectiveCrowd(args[0]);
+      return { rows: row ? [row] : [], changes: 0 };
     }
-    if (sql.includes("FROM crowd_airports")) {
+    if (sql.includes("FROM crowd_airports") && !sql.includes("INSERT INTO crowd_airport_pledges")) {
       if (sql.includes("author_id = ?")) {
         const [authorId, name] = args;
         const rows = [...this.crowds.values()]
@@ -359,7 +431,11 @@ class FakeD1 {
       };
     }
     if (sql.includes("INSERT INTO crowd_airport_pledges")) {
-      const [crowdId, owner, createdAt] = args;
+      const [crowdId, owner, createdAt, visibleId] = args;
+      if (sql.includes("FROM crowd_airports_visible")) {
+        const row = this.effectiveCrowd(visibleId);
+        if (!row || row.status === "closed") return { rows: [], changes: 0 };
+      }
       const key = `${crowdId}\u0000${owner}`;
       const existing = this.pledges.has(key);
       // ON CONFLICT DO NOTHING：已有行（可能是导入的基线行）原样保留。
@@ -369,6 +445,12 @@ class FakeD1 {
         });
       }
       return { rows: [], changes: existing ? 0 : 1 };
+    }
+    if (sql.includes("DELETE FROM crowd_airport_pledges")) {
+      const key = `${args[0]}\u0000${args[1]}`;
+      const existing = this.pledges.get(key);
+      const removed = existing && Number(existing.baseline_present ?? 0) === 0 && this.pledges.delete(key);
+      return { rows: [], changes: removed ? 1 : 0 };
     }
     if (sql.includes("FROM crowd_airport_pledges")) {
       const rows = [...this.pledges.values()].filter((row) => row.crowd_id === String(args[0]));
@@ -438,11 +520,11 @@ class FakeD1 {
   }
 
   /** 投影里的一团众筹。 */
-  seedSnapshotCrowd(id, { name = "老团", authorId = USER_ID, status = "open", target = 10, joined = 0,
+  seedSnapshotCrowd(id, { name = "老团", authorId = USER_ID, status = "open", target = 10, joined = 0, group_id = null,
     createdAt = Date.now() } = {}) {
     this.crowdsSnapshot.set(String(id), {
       id: String(id), name, author_id: authorId, status, target,
-      joined_count: joined, group_id: null, created_at: utcMicros(createdAt),
+      joined_count: joined, group_id, created_at: utcMicros(createdAt),
     });
     return String(id);
   }
@@ -1007,6 +1089,33 @@ describe("starting a crowd buy", () => {
     expect((await call(db, CROWDS, { body })).status).not.toBe(200);
   });
 
+  it("rejects both original and administrator-renamed submissions for a managed project", async () => {
+    const db = new FakeD1();
+    const created = await (await call(db, CROWDS, { body: { p_name: "旧项目名" } })).json();
+    db.crowdOverrides.set(String(created.id), { name: "后台新名称" });
+    for (const name of ["旧项目名", "后台新名称"]) {
+      const response = await call(db, CROWDS, { body: { p_name: name, p_target: 8 } });
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({ error: "crowd_managed" });
+    }
+    expect(db.crowds.size).toBe(1);
+    expect(db.crowds.get(String(created.id))).toMatchObject({ name: "旧项目名", target: 10 });
+  });
+
+  it("prevents the starter recreating an archived renamed snapshot crowd under either name", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotCrowd("7", { name: "历史原名" });
+    db.crowdOverrides.set("7", { name: "管理端名称" });
+    db.archivedCrowds.add("7");
+    for (const name of ["历史原名", "管理端名称"]) {
+      const response = await call(db, CROWDS, { body: { p_name: name } });
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({ error: "crowd_archived" });
+    }
+    expect(db.crowds.size).toBe(0);
+    expect(db.conversations.size).toBe(0);
+  });
+
   it("rate limits the 6th start in the same minute", async () => {
     const db = new FakeD1();
     for (let index = 1; index <= 5; index += 1) {
@@ -1030,6 +1139,14 @@ describe("pledging to a crowd buy", () => {
     expect(await (await call(db, PLEDGES, { body: {} })).json()).toEqual({ error: "invalid_body", field: "id" });
   });
 
+  it("answers JSON null and writes no pledge for an archived crowd", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotCrowd("7", { target: 5, joined: 2, group_id: "138" });
+    db.archivedCrowds.add("7");
+    expect(await (await call(db, PLEDGES, { body: { p_id: 7 } })).text()).toBe("null");
+    expect(db.pledges.size).toBe(0);
+  });
+
   it("answers JSON null for an unknown or closed crowd", async () => {
     const db = new FakeD1();
     expect(await (await call(db, PLEDGES, { body: { p_id: 999 } })).text()).toBe("null");
@@ -1037,6 +1154,20 @@ describe("pledging to a crowd buy", () => {
     db.seedSnapshotCrowd("7", { status: "closed" });
     expect(await (await call(db, PLEDGES, { body: { p_id: 7 } })).text()).toBe("null");
     expect(db.pledges.size).toBe(0);
+  });
+
+  it("uses the administrator target and status when a closed historical crowd reopens", async () => {
+    const db = new FakeD1();
+    db.seedSnapshotCrowd("7", { status: "closed", target: 3, joined: 2 });
+    db.crowdOverrides.set("7", { name: "管理端已重开", status: "open", target: 4 });
+
+    expect(await (await call(db, PLEDGES, { body: { p_id: 7 } })).json())
+      .toEqual({ joined: 3, target: 4, status: "open", pledged: true, group_id: 1 });
+    expect(await (await call(db, PLEDGES, { token: OTHER_TOKEN, body: { p_id: 7 } })).json())
+      .toEqual({ joined: 4, target: 4, status: "funded", pledged: true, group_id: 1 });
+    db.crowdOverrides.set("7", { name: "管理端已关闭", status: "closed", target: 4 });
+    expect(await (await call(db, PLEDGES, { token: THIRD_TOKEN, body: { p_id: 7 } })).text()).toBe("null");
+    expect(db.pledges.size).toBe(2);
   });
 
   it("counts one pledge per identity and flips the crowd to funded when it reaches the target", async () => {
@@ -1049,11 +1180,27 @@ describe("pledging to a crowd buy", () => {
     // 同一个人再点一次：还是一票。
     const again = await (await call(db, PLEDGES, { body: { p_id: id } })).json();
     expect(again.joined).toBe(1);
+    expect(db.crowds.get(String(id)).status).toBe("open");
+    db.crowds.get(String(id)).updated_at = utcMicros(0);
 
     const second = await (await call(db, PLEDGES, { token: OTHER_TOKEN, body: { p_id: id } })).json();
     expect(second).toEqual({ joined: 2, target: 2, status: "funded", pledged: true, group_id: 1 });
     expect(db.crowds.get(String(id)).status).toBe("funded");
+    expect(db.crowds.get(String(id)).updated_at).toBe(db.pledges.get(`${id}\u0000${OTHER_ID}`).created_at);
     expect(db.conversationMembers.has(`1\u0000${OTHER_ID}`)).toBe(true);
+  });
+
+  it("keeps the local row intact when an administrator's target is met", async () => {
+    const db = new FakeD1();
+    const id = (await (await call(db, CROWDS, { body: { p_name: "调整目标", p_target: 1 } })).json()).id;
+    const original = { ...db.crowds.get(String(id)) };
+    db.crowdOverrides.set(String(id), { status: "open", target: 2 });
+
+    expect(await (await call(db, PLEDGES, { body: { p_id: id } })).json())
+      .toMatchObject({ joined: 1, target: 2, status: "open" });
+    expect(await (await call(db, PLEDGES, { token: OTHER_TOKEN, body: { p_id: id } })).json())
+      .toMatchObject({ joined: 2, target: 2, status: "funded" });
+    expect(db.crowds.get(String(id))).toEqual(original);
   });
 
   it("deducts imported baseline pledges so legacy pledges are not counted twice (0044)", async () => {

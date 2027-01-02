@@ -185,7 +185,7 @@ internal fun AirportCrowdTab(
 
     var entries by remember(repository, who) {
         // 上一次那份（盘上的）先画上：切 tab、冷启动都不再是空一屏 + 转圈等网络。
-        mutableStateOf(AirportListCache.readCrowd(who))
+        mutableStateOf(repository?.cachedCrowdAirports(who) ?: AirportListCache.readCrowd(who))
     }
     // 已经有列表可画就不挂整屏转圈，网络那一趟在后台补。
     var loading by remember(repository, who) { mutableStateOf(entries.isEmpty()) }
@@ -198,7 +198,7 @@ internal fun AirportCrowdTab(
     var submitting by remember { mutableStateOf(false) }
     var composerError by remember { mutableStateOf<String?>(null) }
     /** 底部弹窗里正在看的那一条；null = 没开。 */
-    var sheetEntry by remember { mutableStateOf<CrowdAirport?>(null) }
+    var sheetEntry by remember(repository, who) { mutableStateOf<CrowdAirport?>(null) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
 
     // 右下角那颗按钮按下来：把「发起众筹」的弹层打开（计数递增，不是开关）。
@@ -222,11 +222,12 @@ internal fun AirportCrowdTab(
         // 同上：上一次的红字先收起来，别让它成了进页面看到的第一眼。
         error = null
         val fresh = repo.crowdAirports(who)
+        ensureActive()
         if (fresh != null) {
             entries = fresh
+            // 打开的详情也跟随管理员编辑；项目已归档则关闭弹层。
+            sheetEntry = sheetEntry?.let { current -> fresh.firstOrNull { it.id == current.id } }
             error = null
-            // 顺手落盘：下一次切到这一格 / 冷启动，首帧就有东西可画。
-            AirportListCache.writeCrowd(who, fresh)
         } else {
             error = repo.lastError ?: txtListFailed
         }
@@ -280,7 +281,6 @@ internal fun AirportCrowdTab(
                     groupId = fresh.groupId?.takeIf { it > 0L },
                 )
                 entries = entries.map { if (it.id == entry.id) updated else it }
-                if (sheetEntry?.id == entry.id) sheetEntry = updated
                 // 认筹成功后收起详情，回到列表，别让弹层挡住其它众筹。
                 sheetEntry = null
                 // 加入即入群：后端在认筹那一刻就把人加进群了，这里直接把人送进群，
