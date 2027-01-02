@@ -127,7 +127,7 @@ jobs:
 
           successful = [
               deployment for deployment in deployments
-              if deployment.get("latestStatus", {}).get("state") == "SUCCESS"
+              if (deployment.get("latestStatus") or {}).get("state") == "SUCCESS"
           ]
           keep_deployment_ids = set()
           if successful:
