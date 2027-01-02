@@ -19,74 +19,63 @@ internal class LauncherIconController(context: Context) {
     private val preferences = context.getSharedPreferences("launcher_icon_visibility", Context.MODE_PRIVATE)
 
     suspend fun entries(): List<LauncherEntry> = withContext(Dispatchers.IO) {
-        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val matches = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            packageManager.queryIntentActivities(
-                intent,
-                PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DISABLED_COMPONENTS.toLong()),
-            )
-        } else {
-            @Suppress("DEPRECATION")
-            packageManager.queryIntentActivities(intent, PackageManager.MATCH_DISABLED_COMPONENTS)
-        }
-        val activities = matches.mapNotNull { resolveInfo ->
-            val activity: ActivityInfo = resolveInfo.activityInfo ?: return@mapNotNull null
-            val packageName = activity.packageName
-            if (packageName == ownPackageName || !PACKAGE_NAME.matches(packageName) ||
-                !COMPONENT_NAME.matches(activity.name)
-            ) return@mapNotNull null
-            val component = ComponentName(packageName, activity.name)
-            val state = enabledState(component)
-            val wasManaged = preferences.getStringSet(preferenceKey(packageName), emptySet()).orEmpty()
-                .any { it.startsWith(component.flattenToString() + ":") }
-            if (state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && !activity.enabled && !wasManaged) {
-                return@mapNotNull null
-            }
-            component to activity
-        }
-        val saved = activities.groupBy { it.first.packageName }.mapNotNull { (packageName, rows) ->
-            val allComponents = rows.map { it.first }.distinct()
-            val controlled = managedComponents(packageName).filter { it.component in allComponents }
-            val activeComponents = allComponents.filter { enabledState(it) in ENABLED_STATES }
-            val hidden = activeComponents.isEmpty() && controlled.isNotEmpty() &&
-                allComponents.all { enabledState(it) in DISABLED_STATES }
-            val supported = activeComponents.isNotEmpty() || controlled.isNotEmpty()
-            val appName = rows.firstOrNull { enabledState(it.first) in ENABLED_STATES }?.second
-                ?.loadLabel(packageManager)?.toString()
-                ?: rows.first().second.loadLabel(packageManager).toString()
-            LauncherEntry(
-                packageName = packageName,
-                appName = appName,
-                componentName = rows.first().first.className,
-                hidden = hidden,
-                supported = supported,
-            )
-        }
-        val savedPackages = saved.mapTo(HashSet()) { it.packageName }
-        val hiddenPackages = preferences.all.keys.asSequence()
+        val byPackage = launcherActivities().groupBy { it.packageName }
+        // Some launchers omit hidden entries from the global query. Recheck those packages
+        // with the same scoped lookup used when restoring, since they may have been removed.
+        val savedPackages = preferences.all.keys
             .filter { it.startsWith(PREFERENCE_PREFIX) }
             .map { it.removePrefix(PREFERENCE_PREFIX) }
-            .filter { it !in savedPackages }
-            .mapNotNull { packageName ->
-                val managed = managedComponents(packageName)
-                if (managed.isEmpty() || managed.any { enabledState(it.component) !in DISABLED_STATES }) return@mapNotNull null
-                val label = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0)).toString() }
-                    .getOrNull() ?: packageName
-                LauncherEntry(packageName, label, managed.first().component.className, hidden = true, supported = true)
-            }.toList()
-        (saved + hiddenPackages).distinctBy { it.packageName }.sortedBy { it.appName.lowercase() }
+        (byPackage.keys + savedPackages).mapNotNull { packageName ->
+            if (packageName == ownPackageName || !PACKAGE_NAME.matches(packageName)) return@mapNotNull null
+            val activities = byPackage[packageName] ?: launcherActivities(packageName)
+            launcherEntry(packageName, activities)
+        }.sortedBy { it.appName.lowercase() }
+    }
+
+    private fun launcherEntry(packageName: String, activities: List<ActivityInfo>): LauncherEntry? {
+        val states = mutableMapOf<ComponentName, Int>()
+        var labelSource: ActivityInfo? = null
+        for (activity in activities) {
+            val component = ComponentName(packageName, activity.name)
+            if (component in states) continue
+            // Package visibility can change between the query and the state lookup.
+            val state = try {
+                enabledState(component)
+            } catch (_: IllegalArgumentException) {
+                continue
+            } catch (_: SecurityException) {
+                continue
+            }
+            if (state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && !activity.enabled) continue
+            states[component] = state
+            if (labelSource == null || state !in DISABLED_STATES) labelSource = activity
+        }
+        val source = labelSource ?: return null
+        val hidden = hiddenState(packageName, states)
+        return LauncherEntry(
+            packageName = packageName,
+            appName = source.loadLabel(packageManager).toString(),
+            componentName = source.name,
+            hidden = hidden == true,
+            supported = hidden != null,
+        )
     }
 
     fun hidden(packageName: String): Boolean? {
-        val components = launcherComponents(packageName) ?: return null
-        if (components.isEmpty()) return null
-        val managed = managedComponents(packageName).filter { it.component in components }
-        if (managed.isEmpty() && components.all { enabledState(it) in DISABLED_STATES }) return null
+        val states = launcherComponentStates(packageName) ?: return null
+        return hiddenState(packageName, states)
+    }
+
+    private fun hiddenState(packageName: String, states: Map<ComponentName, Int>): Boolean? {
+        if (states.isEmpty()) return null
+        val managed = managedComponents(packageName).filter { it.component in states }
+        if (managed.isEmpty() && states.values.all { it in DISABLED_STATES }) return null
+        // Allow recovery even if a multi-entry hide stopped after just one component.
         return managed.any { item ->
             when (item.status) {
                 ManagedStatus.PENDING_DISABLE -> true
                 ManagedStatus.DISABLED_BY_FEATURE, ManagedStatus.PENDING_RESTORE ->
-                    enabledState(item.component) == PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                    states[item.component] == PackageManager.COMPONENT_ENABLED_STATE_DISABLED
             }
         }
     }
@@ -97,7 +86,7 @@ internal class LauncherIconController(context: Context) {
         hidden: Boolean,
         run: suspend (String) -> TweakRun,
     ): TweakRun = operationLock.withLock {
-        val components = launcherComponents(packageName)
+        val components = launcherComponentStates(packageName)?.keys
             ?: return@withLock TweakRun(ok = false, failure = TweakFailure.Unsupported)
         if (components.isEmpty()) return@withLock TweakRun(ok = false, failure = TweakFailure.Unsupported)
         val key = preferenceKey(packageName)
@@ -277,8 +266,7 @@ internal class LauncherIconController(context: Context) {
         TweakRun(ok = true)
     }
 
-    private fun launcherComponents(packageName: String): List<ComponentName>? {
-        if (packageName == ownPackageName || !PACKAGE_NAME.matches(packageName)) return null
+    private fun launcherActivities(packageName: String? = null): List<ActivityInfo> {
         val intent = Intent(Intent.ACTION_MAIN)
             .addCategory(Intent.CATEGORY_LAUNCHER)
             .setPackage(packageName)
@@ -293,14 +281,21 @@ internal class LauncherIconController(context: Context) {
         }
         return matches.mapNotNull { resolveInfo ->
             val activity: ActivityInfo = resolveInfo.activityInfo ?: return@mapNotNull null
-            if (activity.packageName != packageName || !COMPONENT_NAME.matches(activity.name)) {
-                return@mapNotNull null
-            }
-            val component = ComponentName(activity.packageName, activity.name)
-            if (enabledState(component) == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && !activity.enabled) {
-                null
-            } else component
-        }.distinct()
+            if (packageName != null && activity.packageName != packageName) return@mapNotNull null
+            activity.takeIf { COMPONENT_NAME.matches(it.name) }
+        }
+    }
+
+    private fun launcherComponentStates(packageName: String): Map<ComponentName, Int>? {
+        if (packageName == ownPackageName || !PACKAGE_NAME.matches(packageName)) return null
+        val states = mutableMapOf<ComponentName, Int>()
+        for (activity in launcherActivities(packageName)) {
+            val component = ComponentName(packageName, activity.name)
+            val state = enabledState(component)
+            if (state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && !activity.enabled) continue
+            states[component] = state
+        }
+        return states
     }
 
     private fun managedComponents(packageName: String): List<ManagedComponent> {
@@ -354,10 +349,6 @@ internal class LauncherIconController(context: Context) {
 
     private companion object {
         const val PREFERENCE_PREFIX = "launcher_components:"
-        val ENABLED_STATES = setOf(
-            PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
-            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-        )
         val DISABLED_STATES = setOf(
             PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
             PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER,
