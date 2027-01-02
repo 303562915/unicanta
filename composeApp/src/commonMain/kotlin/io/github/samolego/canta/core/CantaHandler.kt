@@ -309,6 +309,10 @@ interface CantaHandler {
     /** Entries with a launchable activity on the selected user. Empty where the platform cannot list local launchers. */
     suspend fun launcherEntries(): List<LauncherEntry> = emptyList()
 
+    /** Opens a verified launcher entry, preserving any hidden component overrides. */
+    suspend fun launchLauncherApp(packageName: String): TweakRun =
+        TweakRun(ok = false, failure = TweakFailure.Unsupported)
+
     /** Hides or restores launcher components without freezing or disabling the package itself. */
     suspend fun setLauncherIconHidden(packageName: String, hidden: Boolean): TweakRun =
         TweakRun(ok = false, failure = TweakFailure.Unsupported)

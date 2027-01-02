@@ -386,7 +386,18 @@ class AndroidCantaHandler(
     }
 
     override suspend fun launcherEntries(): List<LauncherEntry> =
-        if (canControlLauncherIcons(selectedUserId)) launcherIconController.entries() else emptyList()
+        if (canControlLauncherIcons(selectedUserId) && isAuthorized) {
+            launcherIconController.entries { script -> runTweakCommand(script, timeoutMs = 45_000L) }
+        } else emptyList()
+
+    override suspend fun launchLauncherApp(packageName: String): TweakRun {
+        val userId = selectedUserId
+        if (!canControlLauncherIcons(userId)) return TweakRun(ok = false, failure = TweakFailure.Unsupported)
+        if (!isAuthorized) return TweakRun(ok = false, failure = TweakFailure.NoPrivilege)
+        return launcherIconController.launch(packageName, userId) { script ->
+            runTweakCommand(script, timeoutMs = 45_000L)
+        }
+    }
 
     override suspend fun setLauncherIconHidden(packageName: String, hidden: Boolean): TweakRun {
         val userId = selectedUserId
@@ -395,7 +406,7 @@ class AndroidCantaHandler(
         }
         if (!isAuthorized) return TweakRun(ok = false, failure = TweakFailure.NoPrivilege)
         return launcherIconController.setHidden(packageName, userId, hidden) { script ->
-            runTweakCommand(script)
+            runTweakCommand(script, timeoutMs = 45_000L)
         }
     }
 
