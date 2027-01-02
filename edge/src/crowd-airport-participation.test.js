@@ -176,7 +176,7 @@ describe("crowd airport participation with the complete D1 schema", () => {
     // Closed projects stay public; group admission must use their effective status as well.
     expect(env.DB.get("SELECT status, group_id FROM crowd_airports_visible WHERE id = ?", CROWD_ID))
       .toMatchObject({ status: "closed", group_id: "138" });
-    for (const invite of ["", "abc123"]) {
+    for (const invite of [null, "abc123"]) {
       env.DB.run("UPDATE conversations SET invite_code = ? WHERE id = 138", invite);
       expect(await chatCall(env, "group_invite_create", { conversation: 138 }))
         .toEqual({ status: 200, body: null });
@@ -194,7 +194,7 @@ describe("crowd airport participation with the complete D1 schema", () => {
   it.each(["local", "snapshot"])("restores group admission when an administrator reopens a closed %s crowd", async (source) => {
     const env = fixture({ source, status: "closed" });
     manage(env, { status: "open" });
-    env.DB.run("UPDATE conversations SET invite_code = '' WHERE id = 138");
+    env.DB.run("UPDATE conversations SET invite_code = NULL WHERE id = 138");
     expect(env.DB.get("SELECT status FROM crowd_airports_visible WHERE id = ?", CROWD_ID).status).toBe("open");
     const invite = (await chatCall(env, "group_invite_create", { conversation: 138 })).body;
     expect(invite).toMatch(/^[a-f0-9]{12}$/);
@@ -208,7 +208,7 @@ describe("crowd airport participation with the complete D1 schema", () => {
 
   it.each(["group_invite_create", "group_invite_join", "group_add_members"])("blocks an administrator close immediately before the %s write", async (fn) => {
     const env = fixture();
-    const invite = fn === "group_invite_create" ? "" : "abc123";
+    const invite = fn === "group_invite_create" ? null : "abc123";
     env.DB.run("UPDATE conversations SET invite_code = ? WHERE id = 138", invite);
     const write = fn === "group_invite_create" ? "UPDATE conversations SET invite_code" : "INSERT INTO conversation_members";
     let injected = false;
