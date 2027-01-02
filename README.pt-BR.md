@@ -84,8 +84,7 @@ survived >= 50% 且上面 <= 2%                -> SAFE
 
 `util/SafetyRules.kt` eleva «este pacote pode ser removido?» de uma checagem por nome de pacote para uma
 **checagem por dispositivo**: as regras vêm de `files/safety_rules.json`, casam por `brand / model / rom / romVersion` e
-produzem três níveis `SAFE` / `RISKY` / `CRITICAL`. O perfil do dispositivo (incluindo fingerprint) é usado só localmente
-e **não é enviado** — exatamente o que a telemetria promete não enviar.
+produzem três níveis `SAFE` / `RISKY` / `CRITICAL`. A correspondência das regras é feita localmente no dispositivo.
 
 `SafetyRulesScreen` tem duas abas: ocorrências das regras locais + entrada para os planos da comunidade.
 
@@ -150,22 +149,19 @@ Igual ao upstream: precisa do Shizuku (no Android 16 recomendamos o [fork](https
 - `development-release.yml` — publica a pré-versão contínua `dev` assinada a cada push em `master`.
 - `release.yml` — publica uma versão estável assinada com checksums e atestação por tag `v*` ou execução manual.
 
-## Regressão local
+## Verificação
 
-```bash
-# 自托管单文件后端
-cd server/node && node test/e2e.test.mjs
-```
-
-Cobre: escrita normal, repetição de challenge recusada, payload adulterado → falha de PoW, tipo de evento inválido, os
-cinco verdict, consultas por versão de ROM e por família, `purge_raw_events`.
+O GitHub Actions executa os testes e as compilações do cliente por meio de `pull_request_build.yml` e os
+testes do backend Cloudflare por meio de `edge-d1-test.yml`. Consulte [`edge/README.md`](edge/README.md)
+para conhecer a estrutura e as operações do backend atual.
 
 ## Privacidade
 
-- Só guardamos `brand` / família da ROM / versão principal da ROM / SDK, além do tipo de evento e do bucket de lote;
-- modelo, número de build, fingerprint e ID de instalação **nunca são enviados**;
-- eventos brutos são descartados após 35 dias por `purge_raw_events()`, ficando só as agregações;
-- O código em [`edge/`](edge/) descreve as leituras, escritas e verificações de identidade atuais no Cloudflare. As interfaces públicas fornecem conteúdo público e dados agregados; os detalhes estão na [política de privacidade](privacy_policy.md).
+O serviço atual usa Cloudflare Workers e D1. A [política de privacidade](privacy_policy.md) descreve os
+dados da análise opcional de pacotes.
+
+Os campos de dados e as regras de acesso das funções de comunidade, identidade e relatórios de atualização
+estão na implementação atual em [`edge/src/`](edge/src/).
 
 ## Diretórios
 

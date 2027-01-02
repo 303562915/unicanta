@@ -83,8 +83,7 @@ survived >= 50% 且上面 <= 2%                -> SAFE
 
 `util/SafetyRules.kt` 는 「이 패키지를 지워도 되는가」를 패키지 이름 판정에서 **기기 판정**으로 끌어올립니다.
 규칙은 `files/safety_rules.json` 에 있고 `brand / model / rom / romVersion` 으로 매칭해
-`SAFE` / `RISKY` / `CRITICAL` 세 단계를 냅니다. 기기 프로필(fingerprint 포함)은 기기 안에서만 쓰고
-**업로드하지 않습니다**. 이것이 바로 텔레메트리가 보내지 않겠다고 약속한 것입니다.
+`SAFE` / `RISKY` / `CRITICAL` 세 단계를 냅니다. 규칙 매칭은 기기 안에서 이루어집니다.
 
 `SafetyRulesScreen` 은 두 개의 탭: 이 기기 규칙의 적중 상황 + 커뮤니티 플랜 진입점.
 
@@ -149,22 +148,19 @@ survived >= 50% 且上面 <= 2%                -> SAFE
 - `development-release.yml` — `master`에 push하면 서명된 `dev` 프리릴리스를 지속적으로 갱신합니다.
 - `release.yml` — `v*` 태그 또는 수동 실행으로 서명된 안정 버전과 체크섬, 증명을 게시합니다.
 
-## 로컬 회귀
+## 검증
 
-```bash
-# 自托管单文件后端
-cd server/node && node test/e2e.test.mjs
-```
-
-커버 범위: 정상 쓰기, challenge 재사용 거부, payload 변조 → PoW 실패, 잘못된 이벤트 유형,
-다섯 가지 verdict, ROM 버전 단위와 패밀리 단위 조회, `purge_raw_events`.
+GitHub Actions에서 클라이언트 테스트와 빌드는 `pull_request_build.yml`, Cloudflare 백엔드 테스트는
+`edge-d1-test.yml`로 실행합니다. 현재 백엔드 구조와 운영 방법은
+[`edge/README.md`](edge/README.md)를 참고하세요.
 
 ## 개인정보
 
-- `brand` / ROM 패밀리 / ROM 메이저 버전 / SDK, 그리고 이벤트 유형과 배치 버킷만 저장합니다;
-- 기기 모델, build 번호, fingerprint, 설치 ID는 **일절 업로드하지 않습니다**;
-- 원본 이벤트는 35일 뒤 `purge_raw_events()` 로 폐기하고 집계만 남깁니다;
-- 현재 Cloudflare 읽기·쓰기 및 신원 확인 방식은 [`edge/`](edge/) 소스에서 확인할 수 있습니다. 공개 인터페이스는 공개 콘텐츠와 집계 데이터를 제공하며, 자세한 내용은 [개인정보 처리방침](privacy_policy.md)에 있습니다.
+현재 서비스는 Cloudflare Workers와 D1을 사용합니다. 선택적 패키지 분석에서 사용하는 데이터는
+[개인정보 처리방침](privacy_policy.md)을 참고하세요.
+
+커뮤니티, 신원 확인, 업데이트 보고 기능의 데이터 항목과 접근 규칙은
+[`edge/src/`](edge/src/)의 현재 구현을 참고하세요.
 
 ## 디렉터리
 

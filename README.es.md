@@ -85,9 +85,7 @@ survived >= 50% 且上面 <= 2%                -> SAFE
 
 `util/SafetyRules.kt` eleva la pregunta «¿se puede borrar este paquete?» del nombre del paquete
 a una **decisión por dispositivo**: las reglas vienen de `files/safety_rules.json`, se cruzan por
-`brand / model / rom / romVersion` y producen tres niveles `SAFE` / `RISKY` / `CRITICAL`. El perfil del
-dispositivo (incluido el fingerprint) se usa solo en el propio teléfono y **no se sube**; eso es justo
-lo que la telemetría promete no enviar.
+`brand / model / rom / romVersion` y producen tres niveles `SAFE` / `RISKY` / `CRITICAL`. Las reglas se evalúan localmente en el dispositivo.
 
 `SafetyRulesScreen` tiene dos pestañas: las reglas que coinciden con este dispositivo + la entrada
 a los planes de la comunidad.
@@ -152,22 +150,19 @@ Igual que en el upstream: necesitas Shizuku (en Android 16 se recomienda la [ver
 - `development-release.yml` — publica la versión preliminar `dev` firmada y continua al hacer push a `master`.
 - `release.yml` — publica una versión estable firmada con sumas de verificación y atestación mediante una etiqueta `v*` o ejecución manual.
 
-## Regresión local
+## Verificación
 
-```bash
-# 自托管单文件后端
-cd server/node && node test/e2e.test.mjs
-```
-
-Cubre: escritura normal, rechazo de un challenge reenviado, payload alterado → fallo de PoW, tipo de evento inválido,
-los cinco verdict, consultas a nivel de versión de ROM y de familia, `purge_raw_events`.
+GitHub Actions ejecuta las pruebas y compilaciones del cliente mediante `pull_request_build.yml`, y las
+pruebas del backend de Cloudflare mediante `edge-d1-test.yml`. Consulta [`edge/README.md`](edge/README.md)
+para conocer la estructura y las operaciones del backend actual.
 
 ## Privacidad
 
-- Solo se guardan `brand` / familia de ROM / versión mayor de ROM / SDK, además del tipo de evento y el cubo del lote;
-- Modelo, número de build, fingerprint e ID de instalación **nunca se suben**;
-- Los eventos crudos se descartan a los 35 días con `purge_raw_events()`, solo quedan los agregados;
-- El código de [`edge/`](edge/) describe las lecturas, escrituras y comprobaciones de identidad actuales en Cloudflare. Las interfaces públicas ofrecen contenido público y agregados; consulta los detalles en la [política de privacidad](privacy_policy.md).
+El servicio actual usa Cloudflare Workers y D1. La [política de privacidad](privacy_policy.md) describe
+los datos del análisis opcional de paquetes.
+
+Los campos de datos y las reglas de acceso de las funciones de comunidad, identidad e informes de actualización
+se encuentran en la implementación actual de [`edge/src/`](edge/src/).
 
 ## Directorios
 

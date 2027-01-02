@@ -90,8 +90,9 @@ otherwise                                    -> UNCLEAR
 
 `util/SafetyRules.kt` turns "may I remove this?" from a package-name lookup into a **device**
 decision: rules ship in `files/safety_rules.json`, matched on `brand / model / rom / romVersion`,
-yielding `SAFE` / `RISKY` / `CRITICAL`. The device profile (including the fingerprint) never
-leaves the phone — it is precisely what the telemetry opt-in promises not to send.
+yielding `SAFE` / `RISKY` / `CRITICAL`. Rule matching runs locally. Optional package analytics
+uses a coarse device context; community, identity and diagnostic features have separate data
+flows described in the [privacy policy](privacy_policy.md).
 
 `SafetyRulesScreen` has two tabs: which rules hit on this device, and the community plan entry point.
 

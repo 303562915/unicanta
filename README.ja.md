@@ -85,8 +85,7 @@ survived >= 50% 且上面 <= 2%                -> SAFE
 
 `util/SafetyRules.kt` は「このパッケージを消してよいか」をパッケージ名の判定から**デバイス判定**へ
 引き上げます。ルールは `files/safety_rules.json` にあり、`brand / model / rom / romVersion` で照合し、
-`SAFE` / `RISKY` / `CRITICAL` の 3 段階を返します。デバイスプロファイル（fingerprint を含む）は
-端末内だけで使い、**アップロードしません**。これはまさにテレメトリが送らないと約束しているものです。
+`SAFE` / `RISKY` / `CRITICAL` の 3 段階を返します。ルールの照合は端末内で行います。
 
 `SafetyRulesScreen` は 2 タブ：端末のルールに当たった状況と、コミュニティプランへの入口。
 
@@ -154,22 +153,19 @@ survived >= 50% 且上面 <= 2%                -> SAFE
 - `development-release.yml` — `master` への push で署名済みの継続的な `dev` プレリリースを公開します。
 - `release.yml` — `v*` タグまたは手動実行で、署名済み安定版とチェックサム、アテステーションを公開します。
 
-## ローカル回帰
+## 検証
 
-```bash
-# 自托管单文件后端
-cd server/node && node test/e2e.test.mjs
-```
-
-カバー範囲：正常な書き込み、challenge の再利用拒否、payload 改ざん → PoW 失敗、不正なイベント種別、
-5 種類の verdict、ROM バージョン単位とファミリー単位の照会、`purge_raw_events`。
+GitHub Actions で、クライアントのテストとビルドは `pull_request_build.yml`、Cloudflare バックエンドの
+テストは `edge-d1-test.yml` により実行します。現在のバックエンド構成と運用は
+[`edge/README.md`](edge/README.md) を参照してください。
 
 ## プライバシー
 
-- 保存するのは `brand` / ROM ファミリー / ROM メジャーバージョン / SDK、およびイベント種別とバッチのバケットのみ；
-- 機種、build 番号、fingerprint、インストール ID は**一切アップロードしません**；
-- 生イベントは 35 日後に `purge_raw_events()` で破棄し、集計だけを残します；
-- 現在の Cloudflare の読み書きと本人確認は [`edge/`](edge/) のソースを参照してください。公開 API は公開コンテンツと集計データを提供します。詳細は[プライバシーポリシー](privacy_policy.md)に記載しています。
+現在のサービスは Cloudflare Workers と D1 を使用します。任意のパッケージ分析で扱うデータは
+[プライバシーポリシー](privacy_policy.md)を参照してください。
+
+コミュニティ、本人確認、更新レポートの各機能で扱うデータ項目とアクセス規則は、
+[`edge/src/`](edge/src/) の現在の実装を参照してください。
 
 ## ディレクトリ
 

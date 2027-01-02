@@ -83,8 +83,7 @@ survived >= 50% 且上面 <= 2%                -> SAFE
 
 `util/SafetyRules.kt` "bu paket silinebilir mi" sorusunu paket adı kontrolünden **cihaz kontrolüne** yükseltir:
 kurallar `files/safety_rules.json` dosyasından gelir, `brand / model / rom / romVersion` ile eşleşir ve
-`SAFE` / `RISKY` / `CRITICAL` olmak üzere üç düzey üretir. Cihaz profili (fingerprint dahil) yalnızca bu cihazda kullanılır,
-**yüklenmez** — telemetrinin göndermeyeceğini taahhüt ettiği şey tam olarak budur.
+`SAFE` / `RISKY` / `CRITICAL` olmak üzere üç düzey üretir. Kural eşleştirmesi cihaz üzerinde yerel olarak yapılır.
 
 `SafetyRulesScreen` iki sekme: bu cihazdaki kuralların isabet durumu + topluluk planları girişi.
 
@@ -146,22 +145,19 @@ Upstream ile aynı: Shizuku gerekir (Android 16 için [fork sürümü](https://g
 - `development-release.yml` — `master` dalına push yapıldığında sürekli güncellenen imzalı `dev` ön sürümünü yayımlar.
 - `release.yml` — `v*` etiketi veya elle başlatma yoluyla imzalı kararlı sürümü, sağlama toplamlarını ve kaynak doğrulamasını yayımlar.
 
-## Yerel regresyon
+## Doğrulama
 
-```bash
-# 自托管单文件后端
-cd server/node && node test/e2e.test.mjs
-```
-
-Kapsam: normal yazma, challenge tekrarının reddedilmesi, payload kurcalama → PoW başarısızlığı, geçersiz olay türü,
-beş verdict, ROM sürüm düzeyi ve aile düzeyi sorgular, `purge_raw_events`.
+GitHub Actions, istemci testlerini ve derlemelerini `pull_request_build.yml`, Cloudflare arka uç testlerini
+ise `edge-d1-test.yml` üzerinden çalıştırır. Güncel arka uç yapısı ve işlemleri için
+[`edge/README.md`](edge/README.md) dosyasına bakın.
 
 ## Gizlilik
 
-- Yalnızca `brand` / ROM ailesi / ROM ana sürümü / SDK, ayrıca olay türü ve parti kovası saklanır;
-- Model, build numarası, fingerprint, kurulum kimliği **hiçbir zaman yüklenmez**;
-- Ham olaylar 35 gün sonra `purge_raw_events()` ile silinir, yalnızca toplamlar kalır;
-- Cloudflare üzerindeki güncel okuma, yazma ve kimlik doğrulama işlemleri için [`edge/`](edge/) kaynak koduna bakın. Herkese açık arayüzler, açık içerik ve toplu veriler sunar; ayrıntılar [gizlilik politikasındadır](privacy_policy.md).
+Güncel hizmet Cloudflare Workers ve D1 kullanır. İsteğe bağlı paket analizinde kullanılan veriler
+[gizlilik politikasında](privacy_policy.md) açıklanır.
+
+Topluluk, kimlik ve güncelleme raporu özelliklerinin veri alanları ve erişim kuralları için
+[`edge/src/`](edge/src/) altındaki güncel uygulamaya bakın.
 
 ## Dizin yapısı
 

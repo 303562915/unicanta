@@ -82,8 +82,7 @@ survived >= 50% 且上面 <= 2%                -> SAFE
 
 `util/SafetyRules.kt` 把「這個套件能不能刪」從套件名稱判斷升級為**裝置判斷**：
 規則來自 `files/safety_rules.json`，按 `brand / model / rom / romVersion` 匹配，
-產出 `SAFE` / `RISKY` / `CRITICAL` 三檔。裝置畫像（含 fingerprint）只在本機使用，
-**不上傳**——這正是遙測承諾不發的東西。
+產出 `SAFE` / `RISKY` / `CRITICAL` 三檔。規則比對在本機完成。
 
 `SafetyRulesScreen` 兩個頁籤：本機規則的命中情況 + 社群方案入口。
 
@@ -144,22 +143,16 @@ survived >= 50% 且上面 <= 2%                -> SAFE
 - `development-release.yml` — push 到 `master` 後發布持續更新的簽章 `dev` 開發版。
 - `release.yml` — 透過 `v*` tag 或手動觸發發布簽章穩定版、校驗和與來源證明。
 
-## 本機回歸
+## 驗證
 
-```bash
-# 自托管单文件后端
-cd server/node && node test/e2e.test.mjs
-```
-
-涵蓋：正常寫入、challenge 重放被拒、竄改 payload → PoW 失敗、非法事件類型、
-五種 verdict、ROM 版本級與家族級查詢、`purge_raw_events`。
+GitHub Actions 透過 `pull_request_build.yml` 執行用戶端測試與建置，透過 `edge-d1-test.yml` 執行
+Cloudflare 後端測試。目前後端結構與維運說明見 [`edge/README.md`](edge/README.md)。
 
 ## 隱私
 
-- 只存 `brand` / ROM 家族 / ROM 主版本 / SDK，以及事件類型與批次桶；
-- 機型、build 號、fingerprint、安裝 ID **一律不上傳**；
-- 原始事件 35 天後由 `purge_raw_events()` 丟棄，只留聚合；
-- 目前 Cloudflare 讀寫與身分驗證見 [`edge/`](edge/) 原始碼。公開介面提供公開內容與彙總資料，完整說明見[隱私政策](privacy_policy.md)。
+目前服務使用 Cloudflare Workers 與 D1。選用套件分析涉及的資料見[隱私政策](privacy_policy.md)。
+
+社群、身分與更新報告功能的資料欄位及存取規則，見 [`edge/src/`](edge/src/) 中的目前實作。
 
 ## 目錄
 

@@ -87,9 +87,7 @@ survived >= 50% 且上面 <= 2%                -> SAFE
 
 `util/SafetyRules.kt` fait passer la question « ce paquet peut-il être supprimé ? » du nom de paquet à une
 **décision par appareil** : les règles viennent de `files/safety_rules.json`, sont croisées par
-`brand / model / rom / romVersion` et produisent trois niveaux `SAFE` / `RISKY` / `CRITICAL`. Le profil de
-l'appareil (fingerprint compris) ne sert que localement et **n'est pas envoyé** — c'est précisément ce que
-la télémétrie promet de ne pas transmettre.
+`brand / model / rom / romVersion` et produisent trois niveaux `SAFE` / `RISKY` / `CRITICAL`. La comparaison des règles s'effectue localement sur l'appareil.
 
 `SafetyRulesScreen` comporte deux onglets : les règles qui correspondent à cet appareil + l'entrée vers les
 plans de la communauté.
@@ -154,22 +152,19 @@ Comme en amont : Shizuku est nécessaire (sur Android 16, la [version fork](http
 - `development-release.yml` — publie la préversion continue `dev` signée à chaque push sur `master`.
 - `release.yml` — publie une version stable signée avec sommes de contrôle et attestation via un tag `v*` ou un lancement manuel.
 
-## Régression locale
+## Vérification
 
-```bash
-# 自托管单文件后端
-cd server/node && node test/e2e.test.mjs
-```
-
-Couvre : écriture normale, rejeu de challenge refusé, payload altéré → échec PoW, type d'événement invalide,
-les cinq verdict, requêtes au niveau version de ROM et au niveau famille, `purge_raw_events`.
+GitHub Actions exécute les tests et les compilations du client via `pull_request_build.yml`, et les tests
+du backend Cloudflare via `edge-d1-test.yml`. Consultez [`edge/README.md`](edge/README.md) pour connaître
+l'organisation et les opérations du backend actuel.
 
 ## Confidentialité
 
-- Seuls `brand` / famille de ROM / version majeure de ROM / SDK sont stockés, ainsi que le type d'événement et le seau du lot ;
-- Modèle, numéro de build, fingerprint et ID d'installation ne sont **jamais envoyés** ;
-- Les événements bruts sont supprimés au bout de 35 jours par `purge_raw_events()`, seuls les agrégats restent ;
-- Le code de [`edge/`](edge/) décrit les lectures, écritures et contrôles d'identité actuels dans Cloudflare. Les interfaces publiques fournissent des contenus publics et des agrégats ; les détails figurent dans la [politique de confidentialité](privacy_policy.md).
+Le service actuel utilise Cloudflare Workers et D1. La [politique de confidentialité](privacy_policy.md)
+décrit les données de l'analyse facultative des paquets.
+
+Les champs de données et les règles d'accès des fonctions de communauté, d'identité et de rapports de mise à jour
+figurent dans l'implémentation actuelle sous [`edge/src/`](edge/src/).
 
 ## Arborescence
 

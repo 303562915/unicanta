@@ -83,8 +83,7 @@ survived >= 50% 且上面 <= 2%                -> SAFE
 
 `util/SafetyRules.kt` nâng «gói này có xoá được không» từ phán đoán theo tên gói lên **phán đoán theo thiết bị**: quy
 tắc lấy từ `files/safety_rules.json`, khớp theo `brand / model / rom / romVersion`, cho ra ba mức
-`SAFE` / `RISKY` / `CRITICAL`. Hồ sơ thiết bị (kể cả fingerprint) chỉ dùng trên máy và **không tải lên** — đúng thứ mà
-telemetry cam kết không gửi.
+`SAFE` / `RISKY` / `CRITICAL`. Việc đối chiếu quy tắc được thực hiện cục bộ trên thiết bị.
 
 `SafetyRulesScreen` có hai tab: tình trạng khớp của quy tắc trên máy + lối vào phương án cộng đồng.
 
@@ -149,22 +148,19 @@ Giống thượng nguồn: cần Shizuku (Android 16 nên dùng [bản fork](htt
 - `development-release.yml` — xuất bản bản thử nghiệm `dev` có chữ ký và được cập nhật liên tục khi push lên `master`.
 - `release.yml` — xuất bản bản ổn định có chữ ký, checksum và chứng thực qua tag `v*` hoặc chạy thủ công.
 
-## Kiểm thử hồi quy cục bộ
+## Xác minh
 
-```bash
-# 自托管单文件后端
-cd server/node && node test/e2e.test.mjs
-```
-
-Bao phủ: ghi bình thường, gửi lại challenge bị từ chối, payload bị sửa → PoW thất bại, loại sự kiện không hợp lệ, năm
-verdict, truy vấn cấp phiên bản ROM và cấp họ, `purge_raw_events`.
+GitHub Actions chạy kiểm thử và bản dựng của ứng dụng qua `pull_request_build.yml`, và kiểm thử backend
+Cloudflare qua `edge-d1-test.yml`. Xem [`edge/README.md`](edge/README.md) để biết cấu trúc và cách vận hành
+backend hiện tại.
 
 ## Quyền riêng tư
 
-- Chỉ lưu `brand` / họ ROM / phiên bản chính của ROM / SDK, cùng loại sự kiện và bucket theo lô;
-- model, số build, fingerprint, ID cài đặt **tuyệt đối không tải lên**;
-- sự kiện thô bị `purge_raw_events()` xoá sau 35 ngày, chỉ giữ dữ liệu tổng hợp;
-- Xem mã nguồn [`edge/`](edge/) để biết cách đọc, ghi và xác thực danh tính hiện tại trên Cloudflare. Các giao diện công khai cung cấp nội dung công khai và dữ liệu tổng hợp; chi tiết có trong [chính sách quyền riêng tư](privacy_policy.md).
+Dịch vụ hiện tại dùng Cloudflare Workers và D1. Dữ liệu của tính năng phân tích gói tùy chọn được mô tả
+trong [chính sách quyền riêng tư](privacy_policy.md).
+
+Các trường dữ liệu và quy tắc truy cập của tính năng cộng đồng, danh tính và báo cáo cập nhật nằm trong
+mã triển khai hiện tại tại [`edge/src/`](edge/src/).
 
 ## Thư mục
 

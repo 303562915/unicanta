@@ -84,8 +84,7 @@ survived >= 50% 且上面 <= 2%                -> SAFE
 
 `util/SafetyRules.kt` hebt „darf dieses Paket gelöscht werden“ von einer Prüfung des Paketnamens auf eine
 **Geräteprüfung** an: Regeln stammen aus `files/safety_rules.json`, werden nach `brand / model / rom / romVersion`
-abgeglichen und liefern drei Stufen `SAFE` / `RISKY` / `CRITICAL`. Das Geräteprofil (inkl. fingerprint) wird nur lokal
-verwendet und **nicht hochgeladen** — genau das, was die Telemetrie verspricht, nicht zu senden.
+abgeglichen und liefern drei Stufen `SAFE` / `RISKY` / `CRITICAL`. Der Regelabgleich erfolgt lokal auf dem Gerät.
 
 `SafetyRulesScreen` hat zwei Tabs: Treffer der lokalen Regeln + Einstieg in die Community-Pläne.
 
@@ -153,22 +152,19 @@ Wie Upstream: Shizuku erforderlich (für Android 16 wird der [Fork](https://gith
 - `development-release.yml` — veröffentlicht bei einem Push auf `master` die fortlaufende signierte `dev`-Vorabversion.
 - `release.yml` — veröffentlicht per `v*`-Tag oder manuellem Start einen signierten stabilen Release mit Prüfsummen und Attestierung.
 
-## Lokale Regression
+## Überprüfung
 
-```bash
-# 自托管单文件后端
-cd server/node && node test/e2e.test.mjs
-```
-
-Abgedeckt: normales Schreiben, abgelehnte challenge-Wiederverwendung, manipulierter payload → PoW-Fehler, ungültiger
-Event-Typ, die fünf verdict, Abfragen auf ROM-Versionsebene und Familienebene, `purge_raw_events`.
+GitHub Actions führt die Client-Tests und Builds über `pull_request_build.yml` und die Tests des
+Cloudflare-Backends über `edge-d1-test.yml` aus. Aufbau und Betrieb des aktuellen Backends sind in
+[`edge/README.md`](edge/README.md) beschrieben.
 
 ## Datenschutz
 
-- gespeichert werden nur `brand` / ROM-Familie / ROM-Hauptversion / SDK sowie Event-Typ und Batch-Bucket;
-- Modell, Build-Nummer, Fingerprint und Installations-ID werden **grundsätzlich nicht hochgeladen**;
-- Rohereignisse werden nach 35 Tagen von `purge_raw_events()` verworfen, nur Aggregationen bleiben;
-- Die aktuellen Cloudflare-Lese- und Schreibpfade sowie die Identitätsprüfung stehen im Quellcode unter [`edge/`](edge/). Öffentliche Schnittstellen liefern öffentliche Inhalte und Aggregate; Details stehen in der [Datenschutzerklärung](privacy_policy.md).
+Der aktuelle Dienst nutzt Cloudflare Workers und D1. Die Daten der optionalen Paketstatistik sind in der
+[Datenschutzerklärung](privacy_policy.md) beschrieben.
+
+Die Datenfelder und Zugriffsregeln für Community-, Identitäts- und Updateberichtsfunktionen stehen in der
+aktuellen Implementierung unter [`edge/src/`](edge/src/).
 
 ## Verzeichnisse
 
