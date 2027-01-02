@@ -435,12 +435,23 @@ describe("admin management — 科研助手申请", () => {
     const decision = await authed(env, "research-application-review", {
       id, action: "approve", reason: JSON.stringify(apps),
     }, reviewer);
-    expect(decision.json).toEqual({ ok: true, status: "approved", id });
+    expect(decision.json).toEqual({ ok: true, status: "approved", id, notification: "queued" });
     expect(env.DB.get("SELECT status, reviewed_at, apps_json FROM research_applications WHERE id = ?", id))
       .toEqual({ status: "approved", reviewed_at: expect.any(String), apps_json: null });
+    const queued = env.DB.get("SELECT * FROM research_notification_outbox WHERE application_id = ?", id);
+    expect(queued).toEqual({
+      application_id: id, owner: "10001", status: "approved",
+      created_at: env.DB.get("SELECT reviewed_at FROM research_applications WHERE id = ?", id).reviewed_at,
+      next_attempt_at: expect.any(String), attempts: 0, sent_at: null, lease_until: null, cancelled: 0,
+    });
+    expect(queued.next_attempt_at).toBe(queued.created_at);
+    expect(JSON.stringify(queued)).not.toContain(apps[0].packageName);
+    expect(JSON.stringify(queued)).not.toContain(apps[0].name);
     expect((await authed(env, "research-applications")).json.total).toBe(0);
     expect((await authed(env, "research-application-detail", { id })).status).toBe(409);
     expect((await authed(env, "research-application-review", { id, action: "reject" })).status).toBe(409);
+    expect(env.DB.get("SELECT * FROM research_notification_outbox WHERE application_id = ?", id)).toEqual(queued);
+    expect(env.DB.get("SELECT count(*) AS n FROM research_notification_outbox WHERE application_id = ?", id).n).toBe(1);
     for (const table of ["admin_audit_log", "admin_audit_events"]) {
       const audit = env.DB.get(`SELECT count(*) AS n, * FROM ${table} WHERE target_id = ?`, id);
       expect(audit.n).toBe(1);
@@ -452,9 +463,11 @@ describe("admin management — 科研助手申请", () => {
   it("驳回时清空清单，重申后旧申请 ID 无法读取或通过新清单", async () => {
     const env = pendingApplication();
     const decision = await authed(env, "research-application-review", { id, action: "reject" });
-    expect(decision.json).toEqual({ ok: true, status: "rejected", id });
+    expect(decision.json).toEqual({ ok: true, status: "rejected", id, notification: "queued" });
     expect(env.DB.get("SELECT status, apps_json FROM research_applications WHERE id = ?", id))
       .toEqual({ status: "rejected", apps_json: null });
+    expect(env.DB.get("SELECT owner, status, attempts, sent_at FROM research_notification_outbox WHERE application_id = ?", id))
+      .toEqual({ owner: "10001", status: "rejected", attempts: 0, sent_at: null });
     const newId = "79dbd7ef-4fcb-425b-a04a-29c4db4cb004";
     const newApps = [apps[1]];
     env.DB.run(
@@ -464,6 +477,147 @@ describe("admin management — 科研助手申请", () => {
     expect((await authed(env, "research-application-detail", { id })).status).toBe(409);
     expect((await authed(env, "research-application-review", { id, action: "approve" })).status).toBe(409);
     expect((await authed(env, "research-application-detail", { id: newId })).json).toEqual({ id: newId, apps: newApps });
+    expect(env.DB.get("SELECT count(*) AS n FROM research_notification_outbox WHERE application_id = ?", newId).n).toBe(0);
+    expect(env.DB.get("SELECT status FROM research_notification_outbox WHERE application_id = ?", id).status).toBe("rejected");
+  });
+
+  it.each(["approve", "reject"])("通知持久队列写入失败时 %s 不会改变决定或删除待审清单", async action => {
+    const env = pendingApplication();
+    env.DB.run(`CREATE TRIGGER fixture_research_queue_failure BEFORE INSERT ON research_notification_outbox
+      BEGIN SELECT RAISE(ABORT, 'fixture_queue_unavailable'); END;`);
+    const failed = await authed(env, "research-application-review", { id, action });
+    expect(failed.status).toBe(500);
+    expect(failed.json).toEqual({ error: "internal_error" });
+    expect(failed.text).not.toContain("fixture_queue_unavailable");
+    expect(env.DB.get("SELECT status, apps_json, reviewed_at FROM research_applications WHERE id = ?", id))
+      .toEqual({ status: "pending", apps_json: JSON.stringify(apps), reviewed_at: null });
+    expect(env.DB.get("SELECT count(*) AS n FROM research_notification_outbox WHERE application_id = ?", id).n).toBe(0);
+    expect(env.DB.get("SELECT count(*) AS n FROM admin_audit_events WHERE target_id = ?", id).n).toBe(0);
+    env.DB.run("DROP TRIGGER fixture_research_queue_failure");
+    expect((await authed(env, "research-application-review", { id, action })).json.notification).toBe("queued");
+  });
+});
+
+describe("admin management — 机场入口配置", () => {
+  const key = "research_access";
+  const stored = env => env.DB.get("SELECT value_json, published FROM admin_system_configs WHERE key = ?", key);
+  const historyCount = env => env.DB.get("SELECT count(*) AS n FROM admin_system_config_versions WHERE key = ?", key).n;
+
+  it("有效管理员均可读开关，只有系统角色可改，缺少角色时研究动作拒绝访问", async () => {
+    const env = makeEnv();
+    expect((await api(env, "research-entry-config")).status).toBe(401);
+    expect((await api(env, "research-entry-config-save", { body: { restricted: true } })).status).toBe(401);
+    const hashes = {};
+    for (const role of ["readonly", "airport", "content", "sponsor", "system"]) {
+      const token = `fixture-entry-config-${role}`;
+      hashes[role] = seedCredential(env, token, role);
+      const read = await authed(env, "research-entry-config", {}, token);
+      expect(read.status).toBe(200);
+      expect(read.json).toEqual({ restricted: false, updated_at: null });
+      if (role !== "system") {
+        expect((await authed(env, "research-entry-config-save", { restricted: true }, token)).status).toBe(403);
+      }
+    }
+    expect(stored(env)).toBeNull();
+    const changed = await authed(env, "research-entry-config-save", { restricted: true }, "fixture-entry-config-system");
+    expect(changed.status).toBe(200);
+    expect(changed.json).toEqual({ restricted: true, updated_at: expect.any(String) });
+    expect(stored(env)).toEqual({ value_json: '{"restricted":true}', published: 1 });
+    expect((await authed(env, "research-entry-config", {}, "fixture-entry-config-readonly")).json).toEqual(changed.json);
+    env.DB.run("DELETE FROM admin_credential_roles WHERE token_sha256 = ?", hashes.readonly);
+    for (const action of ["research-entry-config", "research-entry-config-save"]) {
+      expect((await authed(env, action, { restricted: false }, "fixture-entry-config-readonly")).status).toBe(503);
+    }
+    expect(stored(env).value_json).toBe('{"restricted":true}');
+  });
+
+  it("专属开关严格要求布尔值，并在保存时同时发布、留版本和审计", async () => {
+    const env = makeEnv();
+    for (const restricted of [undefined, null, 0, 1, "false", "true", {}, []]) {
+      const response = await authed(env, "research-entry-config-save", { restricted });
+      expect(response.status).toBe(400);
+      expect(response.json).toEqual({ error: "invalid_restricted" });
+    }
+    expect(stored(env)).toBeNull();
+    for (const restricted of [true, false]) {
+      const saved = await authed(env, "research-entry-config-save", { restricted });
+      expect(saved.status).toBe(200);
+      expect(saved.json.restricted).toBe(restricted);
+      expect(stored(env)).toEqual({ value_json: JSON.stringify({ restricted }), published: 1 });
+      expect((await authed(env, "research-entry-config")).json).toEqual(saved.json);
+    }
+    expect(historyCount(env)).toBe(2);
+    const history = await authed(env, "system-config-history", { key });
+    expect(history.json.items.map(row => row.value)).toEqual(expect.arrayContaining([{ restricted: true }, { restricted: false }]));
+    expect(env.DB.get("SELECT count(*) AS n FROM admin_audit_events WHERE action = 'research-entry-config-save' AND target_id = ?", key).n)
+      .toBe(2);
+  });
+
+  it("版本记录失败会回滚专属开关写入", async () => {
+    const env = makeEnv();
+    env.DB.run(`CREATE TRIGGER fixture_research_config_failure BEFORE INSERT ON admin_system_config_versions
+      WHEN NEW.key = 'research_access' BEGIN SELECT RAISE(ABORT, 'fixture_config_history_unavailable'); END;`);
+    expect((await authed(env, "research-entry-config-save", { restricted: true })).status).toBe(500);
+    expect(stored(env)).toBeNull();
+    expect(historyCount(env)).toBe(0);
+    expect(env.DB.get("SELECT count(*) AS n FROM admin_audit_events WHERE action = 'research-entry-config-save' AND target_id = ?", key).n)
+      .toBe(0);
+  });
+
+  it("通用配置保存、发布与回滚维持布尔结构，并标明已被客户端使用的配置", async () => {
+    const env = makeEnv();
+    for (const value of [null, [], {}, { restricted: "false" }, { restricted: true, extra: true }]) {
+      const invalid = await authed(env, "system-config-save", { key, value });
+      expect(invalid.status).toBe(400);
+      expect(invalid.json).toEqual({ error: "invalid_research_config" });
+    }
+    expect(stored(env)).toBeNull();
+    expect((await authed(env, "system-config-save", { key, value: { restricted: true } })).status).toBe(200);
+    expect(stored(env)).toEqual({ value_json: '{"restricted":true}', published: 0 });
+    expect((await authed(env, "research-entry-config")).json.restricted).toBe(false);
+    const originalVersion = env.DB.get("SELECT id FROM admin_system_config_versions WHERE key = ? ORDER BY id LIMIT 1", key).id;
+    expect((await authed(env, "system-config-publish", { key, published: true })).json)
+      .toMatchObject({ ok: true, key, published: true, consumed_by_client: true });
+    expect((await authed(env, "research-entry-config")).json.restricted).toBe(true);
+    expect((await authed(env, "system-config-save", { key, value: { restricted: false } })).status).toBe(200);
+    expect((await authed(env, "research-entry-config")).json.restricted).toBe(false);
+    expect((await authed(env, "system-config-rollback", { key, version_id: originalVersion })).json)
+      .toMatchObject({ ok: true, key, published: true, consumed_by_client: true });
+    expect((await authed(env, "research-entry-config")).json.restricted).toBe(true);
+
+    const otherKey = "fixture_unconsumed_setting";
+    expect((await authed(env, "system-config-save", { key: otherKey, value: { anything: true } })).status).toBe(200);
+    expect((await authed(env, "system-config-publish", { key: otherKey, published: true })).json.consumed_by_client).toBe(false);
+    const list = await authed(env, "system-config");
+    expect(list.json.consumed_by_client).toBe(true);
+    expect(list.json.items.find(row => row.key === key).consumed_by_client).toBe(true);
+    expect(list.json.items.find(row => row.key === otherKey).consumed_by_client).toBe(false);
+    const filtered = await authed(env, "system-config", { q: otherKey });
+    expect(filtered.json.consumed_by_client).toBe(false);
+    const inventory = await authed(env, "config-inventory");
+    expect(inventory.json.items.find(row => row.key === key)).toMatchObject({ editable: true, consumed: true });
+  });
+
+  it("恶意旧版本无法回滚成坏值，坏的未发布配置无法发布但可下线", async () => {
+    const env = makeEnv();
+    await authed(env, "research-entry-config-save", { restricted: true });
+    env.DB.run(`INSERT INTO admin_system_config_versions (key, value_json, actor, note, created_at)
+      VALUES (?, ?, 'legacy', '', ?)`, key, '{"restricted":"false"}', S);
+    const badId = env.DB.get("SELECT max(id) AS id FROM admin_system_config_versions WHERE key = ?", key).id;
+    const before = historyCount(env);
+    const rollback = await authed(env, "system-config-rollback", { key, version_id: badId });
+    expect(rollback.status).toBe(400);
+    expect(rollback.json).toEqual({ error: "invalid_research_config" });
+    expect(stored(env)).toEqual({ value_json: '{"restricted":true}', published: 1 });
+    expect(historyCount(env)).toBe(before);
+    env.DB.run("UPDATE admin_system_configs SET value_json = ?, published = 0 WHERE key = ?", '{"restricted":"false"}', key);
+    const publish = await authed(env, "system-config-publish", { key, published: true });
+    expect(publish.status).toBe(400);
+    expect(publish.json).toEqual({ error: "invalid_research_config" });
+    expect(stored(env).published).toBe(0);
+    expect(historyCount(env)).toBe(before);
+    expect((await authed(env, "system-config-publish", { key, published: false })).status).toBe(200);
+    expect((await authed(env, "research-entry-config")).json.restricted).toBe(false);
   });
 });
 

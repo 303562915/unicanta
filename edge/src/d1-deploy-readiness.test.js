@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   READINESS_PROBES, READINESS_SQL, REQUIRED_MIGRATION, REQUIRED_RESEARCH_MIGRATION,
   REQUIRED_PROMOTION_MIGRATION, waitForD1Readiness,
+  REQUIRED_REFERRAL_MIGRATION, REQUIRED_NOTIFICATION_MIGRATION,
 } from "../scripts/check-d1-readiness.mjs";
 import { splitStatements } from "../scripts/sql-statements.mjs";
 
@@ -19,6 +20,10 @@ const readyFlags = () => ({
   research_migration_applied: 1, research_table_ready: 1,
   promotion_migration_applied: 1, promotion_claims_ready: 1, promotion_pending_index_ready: 1,
   promotion_owner_index_ready: 1, promotion_status_index_ready: 1,
+  research_referral_migration_applied: 1, research_invite_codes_ready: 1, research_referrals_ready: 1,
+  research_referral_index_ready: 1, research_reward_index_ready: 1, research_reward_trigger_ready: 1,
+  research_notification_migration_applied: 1, research_outbox_ready: 1, research_outbox_index_ready: 1,
+  research_notification_trigger_ready: 1,
 });
 const apiResponse = (body, status = 200) => ({
   ok: status >= 200 && status < 300, status, json: async () => body,
@@ -40,7 +45,7 @@ function options(fetchImpl) {
 }
 
 describe("D1 production deployment readiness gate", () => {
-  it("requires all three migration records, their schema and queryable columns, using SELECT only", async () => {
+  it("requires all migration records, their schema and queryable columns, using SELECT only", async () => {
     const fetchImpl = readyFetch();
     const config = options(fetchImpl);
     await expect(waitForD1Readiness(config)).resolves.toEqual({ ready: true, attempts: 1 });
@@ -59,6 +64,8 @@ describe("D1 production deployment readiness gate", () => {
     expect(config.log).toHaveBeenCalledWith(expect.stringContaining(REQUIRED_MIGRATION));
     expect(config.log).toHaveBeenCalledWith(expect.stringContaining(REQUIRED_RESEARCH_MIGRATION));
     expect(config.log).toHaveBeenCalledWith(expect.stringContaining(REQUIRED_PROMOTION_MIGRATION));
+    expect(config.log).toHaveBeenCalledWith(expect.stringContaining(REQUIRED_REFERRAL_MIGRATION));
+    expect(config.log).toHaveBeenCalledWith(expect.stringContaining(REQUIRED_NOTIFICATION_MIGRATION));
   });
 
   it.each([
@@ -66,6 +73,10 @@ describe("D1 production deployment readiness gate", () => {
     "research_migration_applied", "research_table_ready",
     "promotion_migration_applied", "promotion_claims_ready", "promotion_pending_index_ready",
     "promotion_owner_index_ready", "promotion_status_index_ready",
+    "research_referral_migration_applied", "research_invite_codes_ready", "research_referrals_ready",
+    "research_referral_index_ready", "research_reward_index_ready", "research_reward_trigger_ready",
+    "research_notification_migration_applied", "research_outbox_ready", "research_outbox_index_ready",
+    "research_notification_trigger_ready",
   ])(
     "waits when %s is pending, then completes when the migration is ready", async (flag) => {
       const fetchImpl = readyFetch().mockResolvedValueOnce(queryResponse([{ ...readyFlags(), [flag]: 0 }]));
@@ -170,7 +181,7 @@ describe("D1 production deployment readiness gate", () => {
     });
     const config = options(fetchImpl);
     await expect(waitForD1Readiness(config)).rejects.toThrow(/research_applications: API error.*deployment blocked/);
-    expect(fetchImpl).toHaveBeenCalledTimes(1 + READINESS_PROBES.length);
+    expect(fetchImpl).toHaveBeenCalledTimes(2 + READINESS_PROBES.findIndex(probe => probe.name === "research_applications"));
     expect(config.wait).not.toHaveBeenCalled();
     expect(config.log).not.toHaveBeenCalled();
   });
@@ -204,18 +215,39 @@ describe("D1 production deployment readiness gate", () => {
         for (const statement of splitStatements(readFileSync(resolve(migrations, name), "utf8"))) db.exec(statement);
       }
       db.exec("CREATE TABLE d1_migrations (name TEXT PRIMARY KEY)");
-      expect(db.prepare(READINESS_SQL).get()).toMatchObject({
-        ...readyFlags(), migration_applied: 0, research_migration_applied: 0, promotion_migration_applied: 0,
-      });
-      db.prepare("INSERT INTO d1_migrations (name) VALUES (?)").run(REQUIRED_MIGRATION);
-      expect(db.prepare(READINESS_SQL).get()).toMatchObject({
-        ...readyFlags(), research_migration_applied: 0, promotion_migration_applied: 0,
-      });
-      db.prepare("INSERT INTO d1_migrations (name) VALUES (?)").run(REQUIRED_PROMOTION_MIGRATION);
-      expect(db.prepare(READINESS_SQL).get()).toMatchObject({ ...readyFlags(), research_migration_applied: 0 });
-      db.prepare("INSERT INTO d1_migrations (name) VALUES (?)").run(REQUIRED_RESEARCH_MIGRATION);
+      const required = [
+        [REQUIRED_MIGRATION, "migration_applied"],
+        [REQUIRED_PROMOTION_MIGRATION, "promotion_migration_applied"],
+        [REQUIRED_RESEARCH_MIGRATION, "research_migration_applied"],
+        [REQUIRED_REFERRAL_MIGRATION, "research_referral_migration_applied"],
+        [REQUIRED_NOTIFICATION_MIGRATION, "research_notification_migration_applied"],
+      ];
+      const expected = { ...readyFlags(), ...Object.fromEntries(required.map(([, flag]) => [flag, 0])) };
+      expect(db.prepare(READINESS_SQL).get()).toMatchObject(expected);
+      for (const [migration, flag] of required) {
+        db.prepare("INSERT INTO d1_migrations (name) VALUES (?)").run(migration);
+        expected[flag] = 1;
+        expect(db.prepare(READINESS_SQL).get()).toMatchObject(expected);
+      }
       expect(db.prepare(READINESS_SQL).get()).toMatchObject(readyFlags());
       for (const probe of READINESS_PROBES) expect(db.prepare(probe.sql).all()).toEqual([]);
+
+      for (const [trigger, flag] of [
+        ["research_referral_grants", "research_reward_trigger_ready"],
+        ["research_review_notification", "research_notification_trigger_ready"],
+      ]) {
+        db.exec("SAVEPOINT missing_research_trigger");
+        db.exec(`DROP TRIGGER ${trigger}`);
+        expect(db.prepare(READINESS_SQL).get()).toMatchObject({ ...readyFlags(), [flag]: 0 });
+        db.exec("ROLLBACK TO missing_research_trigger");
+        db.exec("RELEASE missing_research_trigger");
+      }
+
+      const outboxProbe = READINESS_PROBES.find((probe) => probe.name === "research_notification_outbox");
+      db.exec("ALTER TABLE research_notification_outbox RENAME COLUMN lease_until TO old_lease_until");
+      expect(db.prepare(READINESS_SQL).get()).toMatchObject(readyFlags());
+      expect(() => db.prepare(outboxProbe.sql).all()).toThrow(/lease_until/);
+      db.exec("ALTER TABLE research_notification_outbox RENAME COLUMN old_lease_until TO lease_until");
 
       db.exec("ALTER TABLE research_applications RENAME COLUMN apps_json TO inventory");
       expect(db.prepare(READINESS_SQL).get()).toMatchObject(readyFlags());

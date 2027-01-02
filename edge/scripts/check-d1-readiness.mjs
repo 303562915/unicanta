@@ -7,6 +7,8 @@ import { pathToFileURL } from "node:url";
 export const REQUIRED_MIGRATION = "0147_crowd_airport_admin_archive.sql";
 export const REQUIRED_RESEARCH_MIGRATION = "0148_research_applications.sql";
 export const REQUIRED_PROMOTION_MIGRATION = "0148_promotion_ambassadors.sql";
+export const REQUIRED_REFERRAL_MIGRATION = "0149_research_referrals.sql";
+export const REQUIRED_NOTIFICATION_MIGRATION = "0150_research_notifications.sql";
 export const READINESS_SQL = `SELECT
   EXISTS (SELECT 1 FROM d1_migrations WHERE name = '${REQUIRED_MIGRATION}') AS migration_applied,
   EXISTS (SELECT 1 FROM d1_migrations WHERE name = '${REQUIRED_RESEARCH_MIGRATION}') AS research_migration_applied,
@@ -19,7 +21,17 @@ export const READINESS_SQL = `SELECT
   EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'promotion_ambassador_claims') AS promotion_claims_ready,
   EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'index' AND tbl_name = 'promotion_ambassador_claims' AND name = 'promotion_ambassador_claims_pending_post_idx') AS promotion_pending_index_ready,
   EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'index' AND tbl_name = 'promotion_ambassador_claims' AND name = 'promotion_ambassador_claims_owner_idx') AS promotion_owner_index_ready,
-  EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'index' AND tbl_name = 'promotion_ambassador_claims' AND name = 'promotion_ambassador_claims_status_idx') AS promotion_status_index_ready`;
+  EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'index' AND tbl_name = 'promotion_ambassador_claims' AND name = 'promotion_ambassador_claims_status_idx') AS promotion_status_index_ready,
+  EXISTS (SELECT 1 FROM d1_migrations WHERE name = '${REQUIRED_REFERRAL_MIGRATION}') AS research_referral_migration_applied,
+  EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'research_invite_codes') AS research_invite_codes_ready,
+  EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'research_referrals') AS research_referrals_ready,
+  EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'index' AND tbl_name = 'research_referrals' AND name = 'research_referrals_inviter_idx') AS research_referral_index_ready,
+  EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'index' AND tbl_name = 'points_ledger' AND name = 'points_ledger_research_invite_ref_idx') AS research_reward_index_ready,
+  EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'research_referrals' AND name = 'research_referral_grants') AS research_reward_trigger_ready,
+  EXISTS (SELECT 1 FROM d1_migrations WHERE name = '${REQUIRED_NOTIFICATION_MIGRATION}') AS research_notification_migration_applied,
+  EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'research_notification_outbox') AS research_outbox_ready,
+  EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'index' AND tbl_name = 'research_notification_outbox' AND name = 'research_notification_pending_idx') AS research_outbox_index_ready,
+  EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'research_applications' AND name = 'research_review_notification') AS research_notification_trigger_ready`;
 
 // LIMIT 0 resolves every required column/view dependency without reading or
 // returning business rows or applicant inventory. Ledger/schema names alone cannot
@@ -49,6 +61,18 @@ export const READINESS_PROBES = Object.freeze([
     name: "research_applications",
     sql: "SELECT id, owner, status, apps_json, created_at, reviewed_at FROM research_applications LIMIT 0",
   },
+  {
+    name: "research_invite_codes",
+    sql: "SELECT owner, code, created_at FROM research_invite_codes LIMIT 0",
+  },
+  {
+    name: "research_referrals",
+    sql: "SELECT invitee, inviter, code, redeemed_at FROM research_referrals LIMIT 0",
+  },
+  {
+    name: "research_notification_outbox",
+    sql: "SELECT application_id, owner, status, created_at, sent_at, attempts, next_attempt_at, lease_until, cancelled FROM research_notification_outbox LIMIT 0",
+  },
 ]);
 
 const READINESS_FLAGS = [
@@ -56,6 +80,10 @@ const READINESS_FLAGS = [
   "research_migration_applied", "research_table_ready",
   "promotion_migration_applied", "promotion_claims_ready", "promotion_pending_index_ready",
   "promotion_owner_index_ready", "promotion_status_index_ready",
+  "research_referral_migration_applied", "research_invite_codes_ready", "research_referrals_ready",
+  "research_referral_index_ready", "research_reward_index_ready", "research_reward_trigger_ready",
+  "research_notification_migration_applied", "research_outbox_ready", "research_outbox_index_ready",
+  "research_notification_trigger_ready",
 ];
 
 function apiFailure(response, body, result, label) {
@@ -96,7 +124,9 @@ export async function waitForD1Readiness({
   const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/d1/database/${encodeURIComponent(database)}/query`;
   const deadline = now() + maxWaitMs;
   let attempts = 0;
-  let pending = [REQUIRED_MIGRATION, REQUIRED_RESEARCH_MIGRATION, REQUIRED_PROMOTION_MIGRATION];
+  const requiredMigrations = [REQUIRED_MIGRATION, REQUIRED_RESEARCH_MIGRATION, REQUIRED_PROMOTION_MIGRATION,
+    REQUIRED_REFERRAL_MIGRATION, REQUIRED_NOTIFICATION_MIGRATION];
+  let pending = [...requiredMigrations];
   const timedOut = () => new Error(`D1 readiness timed out after ${maxWaitMs}ms (pending: ${pending.join(", ")}); deployment blocked`);
 
   async function query(sql, label) {
@@ -140,7 +170,7 @@ export async function waitForD1Readiness({
           throw new Error(`D1 readiness ${probe.name}: unexpected rows from LIMIT 0; deployment blocked`);
         }
       }
-      log(`D1 readiness passed: ${REQUIRED_MIGRATION}, ${REQUIRED_RESEARCH_MIGRATION} and ${REQUIRED_PROMOTION_MIGRATION} recorded; required schema present and tables/views queryable (${attempts} check(s)).`);
+      log(`D1 readiness passed: ${requiredMigrations.join(", ")} recorded; required schema present and tables/views queryable (${attempts} check(s)).`);
       return { ready: true, attempts };
     }
     const remaining = deadline - now();

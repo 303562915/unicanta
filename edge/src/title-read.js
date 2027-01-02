@@ -398,10 +398,14 @@ const CATALOG = Object.freeze([
     unit: "",
   },
   ...[
-    ["promotion_ambassador_l1", "推广大使 L1", "gold", "审核通过一条符合 L1 标准的推广作品"],
+    ["promotion_ambassador_l1", "推广大使 L1", "gold", "成功邀请 5 位用户，或审核通过一条符合 L1 标准的推广作品"],
     ["promotion_ambassador_l2", "推广大使 L2", "cyan", "审核通过一条符合 L2 标准的推广作品"],
     ["promotion_ambassador_l3", "推广大使 L3", "green", "审核通过一条符合 L3 标准的推广作品"],
-  ].map(([key, label, variant, how]) => ({ key, label, variant, desc: "推广 UniCanta 并通过作品审核", how, need: 1, unit: "" })),
+  ].map(([key, label, variant, how]) => ({
+    key, label, variant,
+    desc: key === "promotion_ambassador_l1" ? "邀请用户或通过推广作品审核" : "推广 UniCanta 并通过作品审核",
+    how, need: 1, unit: "",
+  })),
 ]);
 
 // 评价三档的门槛（原文：n >= need 且 targets >= pages）。
@@ -446,7 +450,8 @@ export function titlesForBody(owner, counts, manual = []) {
       variant: entry.variant,
       desc: entry.desc,
       how: manuallyGranted
-        ? entry.key.startsWith("promotion_ambassador_") ? "经推广作品审核通过后授予" : "由管理员手工授予"
+        ? entry.key === "promotion_ambassador_l1" ? "成功邀请 5 位用户，或经推广作品审核通过后授予"
+          : entry.key.startsWith("promotion_ambassador_") ? "经推广作品审核通过后授予" : "由管理员手工授予"
         : entry.how,
       need: entry.need,
       unit: entry.unit,

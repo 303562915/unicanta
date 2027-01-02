@@ -624,6 +624,10 @@ data class AppSettingsProto(
     @ProtoNumber(112) val discoverySurveyPendingId: String = "",
     /** Show only tools belonging to this phone's vendor; off by default. */
     @ProtoNumber(113) val filterTweaksToDevice: Boolean = false,
+    /** Last successfully fetched entry setting; an installation starts in the normal open mode. */
+    @ProtoNumber(114) val researchEntryRestricted: Boolean = false,
+    /** Account whose approval was last confirmed online; never grants invitation write privileges. */
+    @ProtoNumber(115) val researchApprovedOwner: String = "",
 )
 
 /**

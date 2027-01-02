@@ -10,9 +10,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -31,20 +33,31 @@ import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.community.ResearchApp
 import io.github.samolego.canta.data.community.ResearchStatus
 import io.github.samolego.canta.generated.resources.Res
-import io.github.samolego.canta.generated.resources.ah_title
 import io.github.samolego.canta.generated.resources.app_community_retry
 import io.github.samolego.canta.generated.resources.app_list_restricted_open_settings
 import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.mine_airport_pending
+import io.github.samolego.canta.generated.resources.research_airport_title
 import io.github.samolego.canta.generated.resources.research_apply_title
 import io.github.samolego.canta.generated.resources.research_approved
 import io.github.samolego.canta.generated.resources.research_consent
 import io.github.samolego.canta.generated.resources.research_empty
+import io.github.samolego.canta.generated.resources.research_email_action
+import io.github.samolego.canta.generated.resources.research_email_loading
+import io.github.samolego.canta.generated.resources.research_email_notice
+import io.github.samolego.canta.generated.resources.research_email_title
+import io.github.samolego.canta.generated.resources.research_entry_options
+import io.github.samolego.canta.generated.resources.research_invitation_open
 import io.github.samolego.canta.generated.resources.research_locked
 import io.github.samolego.canta.generated.resources.research_pending
+import io.github.samolego.canta.generated.resources.research_pending_title
 import io.github.samolego.canta.generated.resources.research_preview
+import io.github.samolego.canta.generated.resources.research_preview_clear
 import io.github.samolego.canta.generated.resources.research_preview_count
+import io.github.samolego.canta.generated.resources.research_preview_local
 import io.github.samolego.canta.generated.resources.research_rejected
+import io.github.samolego.canta.generated.resources.research_review_alternative
+import io.github.samolego.canta.generated.resources.research_review_notice_title
 import io.github.samolego.canta.generated.resources.research_review_purpose
 import io.github.samolego.canta.generated.resources.research_review_retention
 import io.github.samolego.canta.generated.resources.research_status_unavailable
@@ -60,10 +73,13 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-internal fun researchEntryTitle(status: ResearchStatus?): StringResource = when (status) {
-    null, ResearchStatus.LOCKED -> Res.string.mine_airport_pending
-    ResearchStatus.ELIGIBLE, ResearchStatus.REJECTED, ResearchStatus.PENDING -> Res.string.research_apply_title
-    ResearchStatus.APPROVED -> Res.string.ah_title
+internal fun researchEntryTitle(
+    status: ResearchStatus?,
+    hasAccess: Boolean = status == ResearchStatus.APPROVED,
+): StringResource = when {
+    hasAccess -> Res.string.research_airport_title
+    status == ResearchStatus.PENDING -> Res.string.research_pending_title
+    else -> Res.string.mine_airport_pending
 }
 
 @Composable
@@ -73,29 +89,106 @@ internal fun ResearchApplicationScreen(
     onSubmit: suspend (List<ResearchApp>) -> Boolean,
     onBack: () -> Unit,
     onRetry: (() -> Unit)? = null,
+    onOpenInvitation: () -> Unit = {},
+    emailBound: Boolean? = null,
+    onOpenEmail: () -> Unit = {},
 ) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             ScreenTopBar(
-                title = stringResource(researchEntryTitle(status)),
+                title = stringResource(Res.string.research_apply_title),
                 onNavigateBack = onBack,
             )
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
             when (status) {
-                null -> if (onRetry == null) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
-                } else {
-                    ResearchStatusMessage(Res.string.research_status_unavailable)
-                    Button(onClick = onRetry) { Text(stringResource(Res.string.app_community_retry)) }
+                null, ResearchStatus.APPROVED, ResearchStatus.PENDING -> {
+                    LazyColumn(
+                        contentPadding = PaddingValues(vertical = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        item { ResearchAccessOverview(onOpenInvitation = onOpenInvitation) }
+                        item {
+                            when (status) {
+                                ResearchStatus.APPROVED -> ResearchStatusMessage(Res.string.research_approved)
+                                ResearchStatus.PENDING -> ResearchStatusMessage(Res.string.research_pending)
+                                else -> if (onRetry == null) {
+                                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                                } else {
+                                    ResearchStatusMessage(Res.string.research_status_unavailable)
+                                    Button(onClick = onRetry) { Text(stringResource(Res.string.app_community_retry)) }
+                                }
+                            }
+                        }
+                    }
                 }
-                ResearchStatus.LOCKED -> ResearchStatusMessage(Res.string.research_locked)
-                ResearchStatus.APPROVED -> ResearchStatusMessage(Res.string.research_approved)
-                ResearchStatus.PENDING -> ResearchStatusMessage(Res.string.research_pending)
-                ResearchStatus.ELIGIBLE, ResearchStatus.REJECTED -> key(status) {
-                    ResearchApplicationForm(platform, status == ResearchStatus.REJECTED, onSubmit, onBack)
+                ResearchStatus.LOCKED, ResearchStatus.ELIGIBLE, ResearchStatus.REJECTED -> key(status, emailBound) {
+                    if (emailBound == true) {
+                        ResearchApplicationForm(
+                            platform = platform,
+                            rejected = status == ResearchStatus.REJECTED,
+                            onSubmit = onSubmit,
+                            onBack = onBack,
+                            onOpenInvitation = onOpenInvitation,
+                        )
+                    } else {
+                        LazyColumn(
+                            contentPadding = PaddingValues(vertical = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            item { ResearchAccessOverview(onOpenInvitation = onOpenInvitation) }
+                            item {
+                                ResearchEmailNotice(
+                                    emailBound = emailBound,
+                                    onOpenEmail = onOpenEmail,
+                                    onRetry = onRetry,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResearchEmailNotice(
+    emailBound: Boolean?,
+    onOpenEmail: () -> Unit,
+    onRetry: (() -> Unit)?,
+) {
+    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(Res.string.research_email_title), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(Res.string.research_email_notice),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (emailBound == null) {
+                if (onRetry == null) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Text(
+                        stringResource(Res.string.research_email_loading),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    Text(
+                        stringResource(Res.string.research_status_unavailable),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    Button(onClick = onRetry, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text(stringResource(Res.string.app_community_retry))
+                    }
+                }
+            } else {
+                Button(onClick = onOpenEmail, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(stringResource(Res.string.research_email_action))
                 }
             }
         }
@@ -104,7 +197,34 @@ internal fun ResearchApplicationScreen(
 
 @Composable
 private fun ResearchStatusMessage(message: StringResource) {
-    Text(text = stringResource(message), modifier = Modifier.padding(vertical = 16.dp))
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Text(text = stringResource(message), modifier = Modifier.fillMaxWidth().padding(20.dp))
+    }
+}
+
+@Composable
+private fun ResearchAccessOverview(onOpenInvitation: () -> Unit, enabled: Boolean = true) {
+    val colors = MaterialTheme.colorScheme
+    Surface(shape = RoundedCornerShape(24.dp), color = colors.primaryContainer) {
+        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                text = stringResource(Res.string.research_entry_options),
+                style = MaterialTheme.typography.titleLarge,
+                color = colors.onPrimaryContainer,
+            )
+            Text(
+                text = stringResource(Res.string.research_locked),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onPrimaryContainer,
+            )
+            OutlinedButton(onClick = onOpenInvitation, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(Res.string.research_invitation_open))
+            }
+        }
+    }
 }
 
 @Composable
@@ -113,6 +233,7 @@ private fun ResearchApplicationForm(
     rejected: Boolean,
     onSubmit: suspend (List<ResearchApp>) -> Boolean,
     onBack: () -> Unit,
+    onOpenInvitation: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     // Keep the preview and consent only while this form is open. Submit exactly what was shown.
@@ -158,12 +279,19 @@ private fun ResearchApplicationForm(
             contentPadding = PaddingValues(vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            item { ResearchAccessOverview(onOpenInvitation = onOpenInvitation, enabled = !busy) }
             if (rejected) {
                 item { Text(stringResource(Res.string.research_rejected), color = colors.error) }
             }
             item {
-                Surface(shape = MaterialTheme.shapes.large, color = colors.surfaceContainerLow) {
-                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(shape = RoundedCornerShape(24.dp), color = colors.surfaceContainerLow) {
+                    Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(stringResource(Res.string.research_review_notice_title), style = typography.titleMedium)
+                        Text(
+                            text = stringResource(Res.string.research_review_alternative),
+                            style = typography.bodyMedium,
+                            color = colors.onSurfaceVariant,
+                        )
                         Text(stringResource(Res.string.research_review_purpose), style = typography.bodyLarge)
                         Text(
                             text = stringResource(Res.string.research_review_retention),
@@ -175,13 +303,34 @@ private fun ResearchApplicationForm(
             }
             if (apps.isNotEmpty()) {
                 item {
-                    Text(stringResource(Res.string.research_preview_count, apps.size), style = typography.titleMedium)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(Res.string.research_preview_count, apps.size), style = typography.titleMedium)
+                        Text(
+                            stringResource(Res.string.research_preview_local),
+                            style = typography.bodyMedium,
+                            color = colors.onSurfaceVariant,
+                        )
+                        TextButton(
+                            onClick = { apps = emptyList(); agreed = false; error = null },
+                            enabled = !busy,
+                        ) { Text(stringResource(Res.string.research_preview_clear)) }
+                    }
                 }
                 items(apps, key = { it.packageName }) { app ->
-                    Column {
-                        Text(app.name, style = typography.bodyLarge)
-                        Text(app.packageName, style = typography.bodyMedium, color = colors.onSurfaceVariant)
+                    Surface(shape = RoundedCornerShape(16.dp), color = colors.surfaceContainerLow) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(app.name, style = typography.bodyLarge)
+                            Text(app.packageName, style = typography.bodyMedium, color = colors.onSurfaceVariant)
+                        }
                     }
+                }
+                item {
+                    CheckboxRow(
+                        checked = agreed,
+                        onCheckedChange = { agreed = it },
+                        label = stringResource(Res.string.research_consent),
+                        enabled = !busy,
+                    )
                 }
             }
         }
@@ -194,14 +343,6 @@ private fun ResearchApplicationForm(
                     Text(stringResource(Res.string.app_list_restricted_open_settings))
                 }
             }
-        }
-        if (apps.isNotEmpty()) {
-            CheckboxRow(
-                checked = agreed,
-                onCheckedChange = { agreed = it },
-                label = stringResource(Res.string.research_consent),
-                enabled = !busy,
-            )
         }
         Row(
             modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
