@@ -4575,6 +4575,15 @@ If any can't be put back, grab the package from our GitHub download page: %1$s</
     <string name="haoka_all">All</string>
     <string name="haoka_other_operator">Other</string>
     <string name="haoka_order_lookup">Order lookup</string>
+    <string name="haoka_tongcha">SIM check</string>
+    <string name="haoka_tongcha_title">One-ID SIM Check &amp; Carrier Services</string>
+    <string name="haoka_tongcha_sim_title">Check phone cards under your ID</string>
+    <string name="haoka_tongcha_sim_query">Check now</string>
+    <string name="haoka_tongcha_order_query">Check orders on carrier sites</string>
+    <string name="haoka_tongcha_order_cancel">Cancel orders on carrier sites</string>
+    <string name="haoka_tongcha_apps_title">Check apps linked to your phone number</string>
+    <string name="haoka_tongcha_apps_guide">Search the WeChat official account “工信微报”, then open 政务服务 → 一证通查 → 互联网账号. Enter your phone number, the last 6 digits of your ID and an SMS code. Results usually arrive in WeChat within 48 hours.</string>
+    <string name="haoka_tongcha_close">Close</string>
     <string name="haoka_changes_title">Products updated</string>
     <string name="haoka_changes_summary">%1$d newly listed · %2$d delisted</string>
     <string name="haoka_changes_new_title">Newly listed</string>
