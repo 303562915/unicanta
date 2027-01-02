@@ -4,30 +4,10 @@ on:
   push:
     branches:
       - master
-    # 只在应用代码/构建可能变化时才编译开发版：纯后台（edge-pages / edge）、
-    # 文档站、仓库文档或运维数据提交不需要重编 APK，避免每次改管理端都推一个
-    # 与上一版完全相同的开发版给用户。workflow 文件自身不在忽略列表里，
-    # 所以改这个工作流仍会正常跑一次。
-    paths-ignore:
-      - "edge-pages/**"
-      - "edge/**"
-      - "docs/**"
-      - "site/**"
-      - "session-tasks/**"
-      - "ops/**"
-      - "backups/**"
-      - ".github/workflows/**"
-      - "*.md"
-  # 2026-11-27 加：**push 触发不够用。**
-  #
-  # 两个事实叠在一起会让开发版出不来：
-  #   1. `db-backup` 每 3～5 分钟往 master 提交一次，而它用的是 `GITHUB_TOKEN`——
-  #      GitHub 不会因为这种 push 再触发别的 workflow（防递归）。
-  #   2. 本工作流末尾那步 `Skip publication if this is no longer master HEAD`：
-  #      构建要几分钟，构建期间只要有人推了新提交，这一次就**构建成功但不发布**。
-  #
-  # 于是「代码刚推上去 → 构建中 → db-backup 又推了一条 → 跳过发布」会稳定发生，
-  # 表现成「明明构建成功了，下载页上还是旧包」。给一个手动入口，这种情况补一发就行。
+    # Every push gets a cheap source check. A documentation-only HEAD can still
+    # carry pending App changes from an earlier cancelled run. The gate compares
+    # with the source of the APK actually published, not the preceding commit.
+  # Dispatch and reruns use the same gate; they cannot republish identical inputs.
   workflow_dispatch:
 
 concurrency:
@@ -38,8 +18,34 @@ permissions:
   contents: write
 
 jobs:
+  changes:
+    name: Check published Android inputs
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      should_publish: ${{ steps.inputs.outputs.should_publish }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Test Android release decisions
+        run: python3 -m unittest discover -s .github/scripts -p 'test_android_release_gate.py' -v
+
+      - name: Compare with the published APK source
+        id: inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/android_release_gate.py
+
   publish:
     name: Build and publish signed development APK
+    needs: changes
+    if: needs.changes.outputs.should_publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # published 只有真的把 dev prerelease 更新掉之后才是 true（跳过发布时为空），
@@ -127,54 +133,18 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-      - name: Skip publication if this is no longer master HEAD
+      - name: Recheck Android inputs before publication
         id: current
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          git fetch origin master
-          if [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/master)" ]; then
-            echo "is_head=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # 2026-11-27 改：**只比「是不是 HEAD」会把开发版永远卡在旧包。**
-          #
-          # `db-backup` 每 3～5 分钟往 master 提交一次，而这次构建也要三分钟左右 ——
-          # 于是「构建期间又进来一条提交」是常态，不是意外。实测连续两次构建都是
-          # `success` + `Publish rolling prerelease: skipped`，下载页停在 build 675。
-          #
-          # 但那些提交**只改数据/页面文件**（`site/` 整个目录：社区快照 JSON、榜单镜像清单
-          # `site/apps/mirror.json`、机场目录、下载页 HTML；`ops/db-backup/`；
-          # `composeApp/src/commonMain/composeResources/files/*_snapshot.json`），一行 Kotlin
-          # 都没动。用旧 HEAD 编出来的 APK 和新 HEAD 是同一份代码，
-          # 区别只有「打到包里的社区快照是哪一版」—— 而客户端拿到快照要从 GitHub 读，
-          # 内置那份只是断网兜底，旧一轮没有影响。
-          #
-          # `site/apps/mirror.json` 是 2026-12-15 补进来的：`github-actions[bot]` 推的这类清单
-          # 提交**不触发任何 workflow**，而它一落地就让正在跑的那一轮 `is_head=false`。于是
-          # 「bot 推清单 → 所有构建都跳过发布 → 下载页一直停在旧 build」，谁也发不出去。
-          #
-          # 所以判断改成：**我之后新增的提交里有没有非数据 JSON 的改动**。
-          # 没有 → 当作 HEAD，照发；有 → 真的等处在新 HEAD 的那次构建来发。
-          # 过滤目录与上面的 paths-ignore 对齐：edge / edge-pages / docs 等纯后台改动
-          # 不会触发新的开发版构建，也不能让正在跑的这轮把发布跳过。
-          changed=$(git diff --name-only HEAD origin/master || true)
-          code=$(printf '%s\n' "$changed" \
-            | grep -vE '^(site/|ops/|edge/|edge-pages/|docs/|session-tasks/|backups/|composeApp/src/commonMain/composeResources/files/|\.github/workflows/)' \
-            | grep -vE '^[^/]+\.md$' \
-            | grep -v '^$' || true)
-          if [ -z "$code" ]; then
-            echo "is_head=true" >> "$GITHUB_OUTPUT"
-            echo "Newer commits only touched snapshot JSON; code is identical, publishing anyway."
-          else
-            echo "is_head=false" >> "$GITHUB_OUTPUT"
-            echo "A newer master commit changes code; skipping this publication:"
-            printf '%s\n' "$code"
-          fi
+        # The same comparison runs again after compilation, using fresh dev
+        # metadata and master. Newer non-App commits are safe; newer App inputs
+        # or an already-published equivalent APK make publication a real skip.
+        run: python3 .github/scripts/android_release_gate.py
 
       - name: Publish rolling prerelease
         id: publish
-        if: steps.current.outputs.is_head == 'true'
+        if: steps.current.outputs.should_publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_NUMBER: ${{ github.run_number }}
@@ -213,7 +183,7 @@ jobs:
         # 下载页只需要最近几代（`pages.yml` 生成 `development.json` 的 history 取最近 8 个），
         # 所以这里保留最近 KEEP 个构建，更老的 APK 与对应校验文件删掉。
         # 放在发布之后、镜像之前：新包先落地，失败也不会把正在用的旧包删光。
-        if: steps.current.outputs.is_head == 'true'
+        if: steps.publish.outputs.published == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           KEEP: 8
@@ -254,9 +224,9 @@ jobs:
 
       - name: Mirror APK to the image bed
         id: imagebed
-        # 只镜像真正发布出去的那一份（条件与上面同一个），而且失败不阻断发布：
+        # 只镜像真正发布出去的那一份，而且失败不阻断发布：
         # 图床只是国内下载更快的镜像，GitHub releases 上的直链才是权威产物。
-        if: steps.current.outputs.is_head == 'true'
+        if: steps.publish.outputs.published == 'true'
         env:
           RUN_NUMBER: ${{ github.run_number }}
           GH_TOKEN: ${{ github.token }}

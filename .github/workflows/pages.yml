@@ -71,7 +71,7 @@ jobs:
             echo "proceed=true" >> "$GITHUB_OUTPUT"
           else
             jobs=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs" \
-              --jq '.jobs[] | select(.name == "Build and publish signed development APK") | .steps[] | select(.name == "Publish rolling prerelease" and .conclusion == "success") | .name')
+              --jq '.jobs[] | select(.name == "Build and publish signed development APK") | .steps[]? | select(.name == "Publish rolling prerelease" and .conclusion == "success") | .name')
             if [ "$jobs" = 'Publish rolling prerelease' ]; then
               echo "proceed=true" >> "$GITHUB_OUTPUT"
             else
