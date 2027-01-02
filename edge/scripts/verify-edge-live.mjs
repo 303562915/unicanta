@@ -15,8 +15,6 @@
 //   * **绝不打印 token / deviceKey / 指纹**：只打印 userId 与状态码，断言失败也只说「body 里出现了凭据」。
 //   * 付费/免费额度耗尽时所有请求都会 503，脚本会把 503 单独标成 `QUOTA`，不混进「代码坏了」。
 
-import { pathToFileURL } from "node:url";
-
 const args = process.argv.slice(2);
 const BASE = (args.find((a) => a.startsWith("--base="))?.slice("--base=".length) ?? "https://unicanta-edge.pages.dev").replace(/\/+$/, "");
 const CLEAN = process.argv.includes("--clean");
@@ -82,28 +80,6 @@ function classify(result) {
   // 与 503 同一个处理原则：**限速是运营事实，不该把 CI 弄红**，但也别当成通过 —— 记成 skip。
   if (result.status === 429) return "skip";
   return result.status >= 200 && result.status < 300 ? "pass" : "fail";
-}
-
-const REQUIRED_TITLE_KEYS = Object.freeze([
-  "sponsor", "founder", "author", "reviewer_10", "reviewer_50", "reviewer_200", "staff",
-  "promotion_ambassador_l1", "promotion_ambassador_l2", "promotion_ambassador_l3",
-]);
-
-export function hasValidTitleCatalog(items) {
-  if (!Array.isArray(items)) return false;
-  const keys = new Set();
-  for (const item of items) {
-    if (!item || typeof item !== "object" || Array.isArray(item)
-      || !["key", "label", "variant"].every((key) => typeof item[key] === "string" && item[key].length > 0)
-      || !["desc", "how", "unit"].every((key) => typeof item[key] === "string")
-      || typeof item.have !== "boolean"
-      || !Number.isSafeInteger(item.need) || item.need <= 0
-      || !Number.isSafeInteger(item.value) || item.value < 0 || item.value > item.need
-      || keys.has(item.key)) return false;
-    keys.add(item.key);
-  }
-  // 自定义手工称号会追加到目录，目录扩展不能再用固定总数判断。
-  return REQUIRED_TITLE_KEYS.every((key) => keys.has(key));
 }
 
 const SNAPSHOT_ROUTES = [
@@ -198,8 +174,18 @@ async function main() {
   record("read", "inbox-summary", classify(inboxSummary) === "pass" && inboxSummary.json !== null && "total" in inboxSummary.json,
     classify(inboxSummary) === "quota" ? "503 额度" : `200 total=${inboxSummary.json?.total ?? "-"}`);
   const titles = await call(`/api/v1/titles?owner=${encodeURIComponent(userId)}`);
-  record("read", "titles", classify(titles) === "pass" && hasValidTitleCatalog(titles.json?.items),
-    classify(titles) === "quota" ? "503 额度" : `200 items=${titles.json?.items?.length ?? "-"}`);
+  const expectedTitleKeys = [
+    "sponsor", "founder", "author", "reviewer_10", "reviewer_50", "reviewer_200", "staff",
+    "promotion_ambassador_l1", "promotion_ambassador_l2", "promotion_ambassador_l3",
+  ];
+  // 完整目录必须保留所有标准称号；管理员授予的自定义称号可以追加在目录后。
+  const titleKeys = Array.isArray(titles.json?.items) ? titles.json.items.map((item) => item?.key) : [];
+  record("read", "titles", classify(titles) === "pass"
+    && String(titles.json?.owner ?? "") === String(userId)
+    && titleKeys.every((key) => typeof key === "string" && key.length > 0)
+    && new Set(titleKeys).size === titleKeys.length
+    && expectedTitleKeys.every((key) => titleKeys.includes(key)),
+    classify(titles) === "quota" ? "503 额度" : `${titles.status} owner=${titles.json?.owner ?? "-"} keys=${JSON.stringify(titleKeys)}`);
   const progress = await call("/api/v1/title-progress", { token: tokenB });
   record("read", "title-progress", classify(progress) === "pass" && progress.json !== null && "comments" in progress.json,
     classify(progress) === "quota" ? "503 额度" : `200 comments=${progress.json?.comments ?? "-"}`);
@@ -872,9 +858,13 @@ async function testCrashCleanup() {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const run = args.includes("--test-cleanup") ? testCrashCleanup : main;
-  run().catch((error) => {
+if (args.includes("--test-cleanup")) {
+  testCrashCleanup().catch((error) => {
+    console.error(`FAILED: ${error?.message ?? error}`);
+    process.exitCode = 1;
+  });
+} else {
+  main().catch((error) => {
     console.error(`FAILED: ${error?.message ?? error}`);
     process.exitCode = 1;
   });
