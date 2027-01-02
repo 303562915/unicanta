@@ -182,6 +182,7 @@ const REQUIRED_FIELDS: Record<string, string[]> = {
   "sponsor-claim-review-v2": ["id", "action"],
   "sponsor-claim-reopen": ["id", "reason"],
   "sponsor-entry-update": ["id"],
+  "sponsor-entry-delete": ["id"],
   "user-note-save": ["user_id"],
   "ban-v2": ["user_id", "kinds", "reason"],
   "unban-v2": ["id"],
