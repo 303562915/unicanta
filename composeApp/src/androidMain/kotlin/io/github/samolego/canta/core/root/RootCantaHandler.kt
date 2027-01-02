@@ -2,6 +2,7 @@ package io.github.samolego.canta.core.root
 
 import android.content.Context
 import android.os.Process
+import io.github.samolego.canta.core.LauncherEntry
 import io.github.samolego.canta.core.Occupancy
 import io.github.samolego.canta.core.OccupancyProbe
 import io.github.samolego.canta.core.LauncherIconController
@@ -39,6 +40,9 @@ class RootCantaHandler(
         val userId = selectedUserId
         return if (canControlLauncherIcons(userId)) launcherIconController.hidden(packageName) else null
     }
+
+    override suspend fun launcherEntries(): List<LauncherEntry> =
+        if (canControlLauncherIcons(selectedUserId) && prepare()) launcherIconController.entries() else emptyList()
 
     override suspend fun setLauncherIconHidden(packageName: String, hidden: Boolean): TweakRun {
         val userId = selectedUserId

@@ -271,6 +271,7 @@ import io.github.samolego.canta.ui.screen.UpdateState
 import io.github.samolego.canta.ui.screen.isNewerThanInstalled
 import io.github.samolego.canta.ui.screen.latestReleaseFromPage
 import io.github.samolego.canta.ui.screen.TweaksScreen
+import io.github.samolego.canta.ui.screen.LauncherAppsScreen
 import io.github.samolego.canta.ui.screen.SimCountryScreen
 import io.github.samolego.canta.ui.screen.DebugSwitchScreen
 import io.github.samolego.canta.ui.screen.PartitionBackupScreen
@@ -2189,7 +2190,14 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     guideAnchors = planAnchors,
                 )
             }
+            backPreviewComposable(route = Screen.LauncherApps.route) {
+                LauncherAppsScreen(
+                    handler = handler,
+                    onNavigateBack = { navController.navigateUp() },
+                )
+            }
             backPreviewComposable(route = Screen.Tweaks.route) {
+                val filterTweaksToDevice by settingsViewModel.filterTweaksToDevice.collectAsStateWithLifecycle()
                 TweaksScreen(
                     handler = handler,
                     onOpenAudioScene = { navController.navigate(Screen.Audio.routeFor("scene")) },
@@ -2198,6 +2206,9 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     onOpenPartitionBackup = { navController.navigate(Screen.PartitionBackup.route) },
                     onOpenDebugSwitch = { navController.navigate(Screen.DebugSwitch.route) },
                     onOpenVioletTools = { navController.navigate(Screen.VioletTools.route) },
+                    onOpenLauncherApps = { navController.navigate(Screen.LauncherApps.route) },
+                    filterToDevice = filterTweaksToDevice,
+                    onFilterToDeviceChange = settingsViewModel::saveFilterTweaksToDevice,
                 )
             }
             backPreviewComposable(route = Screen.VioletTools.route) {
