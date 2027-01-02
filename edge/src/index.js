@@ -31,6 +31,7 @@ import { recommendAppMeta } from "./recommend-app-meta.js";
 import { telemetryExtraWrite } from "./telemetry-extra.js";
 import { telemetryWrite } from "./telemetry-write.js";
 import { readTitles } from "./title-read.js";
+import { promotionAmbassadors } from "./promotion-ambassadors.js";
 import { voteWrite } from "./vote-write.js";
 import { readHyperosCatalog, refreshHyperosCatalog } from "./hyperos-catalog.js";
 import { readRecommendedApps } from "./recommended-apps.js";
@@ -117,7 +118,7 @@ function domainOfPath(pathname) {
     || pathname === "/api/v1/sponsor-entries/mine" || pathname === "/api/v1/sponsor-entries/hide"
   ) return "posts";
   if (pathname === "/api/v1/sponsor-claims" || pathname === "/api/v1/sponsor-claims/mine") return "posts";
-  if (pathname === "/api/v1/discovery-survey") return "submit";
+  if (pathname === "/api/v1/discovery-survey" || pathname === "/api/v1/promotion-ambassadors") return "submit";
   if (
     pathname === "/api/v1/package-additions"
     || pathname === "/api/v1/stamps"
@@ -332,6 +333,10 @@ export default {
     if (url.pathname === "/api/v1/sponsor-claims" || url.pathname === "/api/v1/sponsor-claims/mine") {
       const claims = await sponsorClaims(request, env);
       if (claims) return claims;
+    }
+
+    if (url.pathname === "/api/v1/promotion-ambassadors") {
+      return promotionAmbassadors(request, env);
     }
 
     if (url.pathname === "/api/v1/discovery-survey") {

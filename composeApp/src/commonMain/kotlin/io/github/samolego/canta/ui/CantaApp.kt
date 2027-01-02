@@ -127,6 +127,7 @@ import io.github.samolego.canta.data.community.SocialRepository
 import io.github.samolego.canta.data.community.Conversation
 import io.github.samolego.canta.data.community.SponsorStore
 import io.github.samolego.canta.data.community.TitleStore
+import io.github.samolego.canta.data.community.PromotionAmbassadorStore
 import io.github.samolego.canta.data.community.InboxSummary
 import io.github.samolego.canta.data.community.FAVORITE_APP_MINE_CHECK_INTERVAL_MS
 import io.github.samolego.canta.data.community.FavoriteAirportsApi
@@ -529,6 +530,9 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
     // 称号：目录与判定都在后端 `titles_for`，这里只管取。与上面几个仓储同一种构造。
     val titleStore = remember {
         TitleStore(CommunityRpc(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) }))
+    }
+    val promotionAmbassadorStore = remember {
+        PromotionAmbassadorStore(CommunityRpc(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) }))
     }
     // 分享方案：把自己留下的一套软件晒出去。同样是自己的文件、自己的 RPC（`shared_plans` 那三个
     // 函数），不往 PlanRepository 里挤。
@@ -3334,6 +3338,8 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                     viewer = writtenIdentity.owner,
                     onNavigateBack = { navController.navigateUp() },
                     onOpenProfile = { profileOwner -> navController.navigate(Screen.Uploader.routeFor(profileOwner)) },
+                    ambassadorStore = promotionAmbassadorStore,
+                    platform = platform,
                 )
             }
             backPreviewComposable(route = AccountRoute) {

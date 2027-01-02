@@ -8,6 +8,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
@@ -47,7 +48,13 @@ class CommunityRpc(
         private set
 
     /** 这次写调用要带的凭据；取不到就是空串，后端据此拒绝记在某个身份名下。 */
-    suspend fun token(): String = runCatching { identityToken() }.getOrDefault("").trim()
+    suspend fun token(): String = try {
+        identityToken().trim()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        ""
+    }
 
     /**
      * 公开快照读（[PublicSnapshotAdapter]）复用的那一个 `HttpClient`。
@@ -67,6 +74,27 @@ class CommunityRpc(
     fun clearFailure() {
         lastError = null
         lastFailureWasNetwork = false
+    }
+
+    /** 新的直接 Edge 读写调用收到明确 HTTP 错误时复用同一健康状态。 */
+    fun markRefused(reason: String) {
+        lastError = reason.take(200).ifBlank { "request_refused" }
+        lastFailureWasNetwork = false
+        BackendHealth.reportRefusal()
+    }
+
+    /** Record an HTTP response without changing the response into a network error. */
+    fun markAnswered() {
+        lastError = null
+        lastFailureWasNetwork = false
+        BackendHealth.reportReachable()
+    }
+
+    /** A direct Edge request failed before receiving an HTTP response. */
+    fun markUnreachable() {
+        lastError = null
+        lastFailureWasNetwork = true
+        BackendHealth.reportUnreachable()
     }
 
     /**
