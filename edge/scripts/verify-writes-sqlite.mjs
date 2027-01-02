@@ -761,8 +761,16 @@ async function main() {
   }
   // ---------- 称号（0019）与通知（0018） ----------
   const titles = await send(env, `/api/v1/titles?owner=${encodeURIComponent(userId)}`, { token: TOKEN });
-  check("titles 返回 7 项称号", titles.status === 200 && Array.isArray(titles.json?.items) && titles.json.items.length === 7,
-    `owner=${titles.json?.owner} items=${titles.json?.items?.length}`);
+  const expectedTitleKeys = [
+    "sponsor", "founder", "author", "reviewer_10", "reviewer_50", "reviewer_200", "staff",
+    "promotion_ambassador_l1", "promotion_ambassador_l2", "promotion_ambassador_l3",
+  ];
+  const titleKeys = Array.isArray(titles.json?.items) ? titles.json.items.map((item) => item.key) : [];
+  check("titles 返回完整的 10 项称号目录", titles.status === 200
+    && titleKeys.length === expectedTitleKeys.length
+    && new Set(titleKeys).size === expectedTitleKeys.length
+    && expectedTitleKeys.every((key) => titleKeys.includes(key)),
+    `owner=${titles.json?.owner} keys=${JSON.stringify(titleKeys)}`);
   const compact = await send(env, `/api/v1/titles?owner=${encodeURIComponent(userId)}&shape=compact`, { token: TOKEN });
   check("titles?shape=compact 返回裸数组", compact.status === 200 && Array.isArray(compact.json), `len=${Array.isArray(compact.json) ? compact.json.length : "-"}`);
   const progress = await send(env, "/api/v1/title-progress", { token: TOKEN });

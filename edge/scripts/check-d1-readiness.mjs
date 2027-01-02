@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 
 export const REQUIRED_MIGRATION = "0147_crowd_airport_admin_archive.sql";
 export const REQUIRED_RESEARCH_MIGRATION = "0148_research_applications.sql";
+export const REQUIRED_PROMOTION_MIGRATION = "0148_promotion_ambassadors.sql";
 export const READINESS_SQL = `SELECT
   EXISTS (SELECT 1 FROM d1_migrations WHERE name = '${REQUIRED_MIGRATION}') AS migration_applied,
   EXISTS (SELECT 1 FROM d1_migrations WHERE name = '${REQUIRED_RESEARCH_MIGRATION}') AS research_migration_applied,
@@ -13,11 +14,16 @@ export const READINESS_SQL = `SELECT
   EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'crowd_airport_admin_archive') AS archive_ready,
   EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'view' AND name = 'crowd_airports_admin_visible') AS admin_view_ready,
   EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'view' AND name = 'crowd_airports_visible') AS public_view_ready,
-  EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'research_applications') AS research_table_ready`;
+  EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'research_applications') AS research_table_ready,
+  EXISTS (SELECT 1 FROM d1_migrations WHERE name = '${REQUIRED_PROMOTION_MIGRATION}') AS promotion_migration_applied,
+  EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'promotion_ambassador_claims') AS promotion_claims_ready,
+  EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'index' AND tbl_name = 'promotion_ambassador_claims' AND name = 'promotion_ambassador_claims_pending_post_idx') AS promotion_pending_index_ready,
+  EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'index' AND tbl_name = 'promotion_ambassador_claims' AND name = 'promotion_ambassador_claims_owner_idx') AS promotion_owner_index_ready,
+  EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'index' AND tbl_name = 'promotion_ambassador_claims' AND name = 'promotion_ambassador_claims_status_idx') AS promotion_status_index_ready`;
 
 // LIMIT 0 resolves every required column/view dependency without reading or
-// returning business rows or applicant inventory. Ledger/schema names alone cannot catch
-// a partially applied migration that left a circular or otherwise broken view.
+// returning business rows or applicant inventory. Ledger/schema names alone cannot
+// catch missing columns or a partially applied migration that left a broken view.
 export const READINESS_PROBES = Object.freeze([
   {
     name: "crowd_airport_admin_overrides",
@@ -36,6 +42,10 @@ export const READINESS_PROBES = Object.freeze([
     sql: "SELECT id, source_id_order, name, url, summary, share, author, author_id, target, status, created_at, updated_at, period, total_price, details, group_id, joined, snapshot_generation FROM crowd_airports_visible LIMIT 0",
   },
   {
+    name: "promotion_ambassador_claims",
+    sql: "SELECT id, owner, platform, post_url, evidence_url, views, favorites, likes, note, status, requested_level, reviewed_level, review_note, created_at, reviewed_at, reviewer FROM promotion_ambassador_claims LIMIT 0",
+  },
+  {
     name: "research_applications",
     sql: "SELECT id, owner, status, apps_json, created_at, reviewed_at FROM research_applications LIMIT 0",
   },
@@ -44,6 +54,8 @@ export const READINESS_PROBES = Object.freeze([
 const READINESS_FLAGS = [
   "migration_applied", "overrides_ready", "archive_ready", "admin_view_ready", "public_view_ready",
   "research_migration_applied", "research_table_ready",
+  "promotion_migration_applied", "promotion_claims_ready", "promotion_pending_index_ready",
+  "promotion_owner_index_ready", "promotion_status_index_ready",
 ];
 
 function apiFailure(response, body, result, label) {
@@ -84,7 +96,7 @@ export async function waitForD1Readiness({
   const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/d1/database/${encodeURIComponent(database)}/query`;
   const deadline = now() + maxWaitMs;
   let attempts = 0;
-  let pending = [REQUIRED_MIGRATION, REQUIRED_RESEARCH_MIGRATION];
+  let pending = [REQUIRED_MIGRATION, REQUIRED_RESEARCH_MIGRATION, REQUIRED_PROMOTION_MIGRATION];
   const timedOut = () => new Error(`D1 readiness timed out after ${maxWaitMs}ms (pending: ${pending.join(", ")}); deployment blocked`);
 
   async function query(sql, label) {
@@ -128,7 +140,7 @@ export async function waitForD1Readiness({
           throw new Error(`D1 readiness ${probe.name}: unexpected rows from LIMIT 0; deployment blocked`);
         }
       }
-      log(`D1 readiness passed: ${REQUIRED_MIGRATION} and ${REQUIRED_RESEARCH_MIGRATION} recorded and required tables/views queryable (${attempts} check(s)).`);
+      log(`D1 readiness passed: ${REQUIRED_MIGRATION}, ${REQUIRED_RESEARCH_MIGRATION} and ${REQUIRED_PROMOTION_MIGRATION} recorded; required schema present and tables/views queryable (${attempts} check(s)).`);
       return { ready: true, attempts };
     }
     const remaining = deadline - now();

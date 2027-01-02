@@ -125,6 +125,7 @@ const READ_ACTIONS = new Set([
   "chat-groups", "chat-group-detail", "chat-group-members", "chat-messages",
   "airport-comments", "airport-review-airports", "airports", "airport-catalog-signups",
   "sponsor-claims", "sponsor-claims-v2", "sponsor-claim-detail", "sponsor-entries", "sponsor-entry-detail",
+  "promotion-ambassador-claims",
   "recommend-catalog", "recommend-catalog-history", "recommend-suggestions", "recommend-suggestion-detail",
   "fixes-description", "fixes-level", "fixes-packages", "fixes-level-ballots",
   "points-accounts", "points-ledger", "points-offers", "points-orders", "points-codes", "points-checkins",
@@ -159,7 +160,7 @@ for (const action of [
   "research-applications", "research-application-detail", "research-application-review",
 ]) allow(action, ["airport"]);
 
-for (const action of ["sponsor-claim-review", "sponsor-claim-review-v2", "sponsor-entry-update", "sponsor-entry-delete", "sponsor-claim-reopen"]) {
+for (const action of ["sponsor-claim-review", "sponsor-claim-review-v2", "sponsor-entry-update", "sponsor-entry-delete", "sponsor-claim-reopen", "promotion-ambassador-review"]) {
   allow(action, ["sponsor"]);
 }
 

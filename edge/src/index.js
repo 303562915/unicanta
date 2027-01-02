@@ -32,6 +32,8 @@ import { recommendAppMeta } from "./recommend-app-meta.js";
 import { telemetryExtraWrite } from "./telemetry-extra.js";
 import { telemetryWrite } from "./telemetry-write.js";
 import { readTitles } from "./title-read.js";
+import { promotionAmbassadors } from "./promotion-ambassadors.js";
+import { disabledWriteResponse } from "./write-kill.js";
 import { voteWrite } from "./vote-write.js";
 import { readHyperosCatalog, refreshHyperosCatalog } from "./hyperos-catalog.js";
 import { readRecommendedApps } from "./recommended-apps.js";
@@ -76,20 +78,6 @@ const META_HEADERS = {
   "X-Content-Type-Options": "nosniff",
 };
 
-/**
- * 一条环境变量关掉一个写域：`EDGE_WRITE_KILL="comments,points"`（或 `all`）。
- *
- * 客户端开关改不了线上；这个闸允许通过环境变量暂停有问题的写域，无须回滚整个部署。
- * 被暂停的写域返回 503 write_disabled，客户端保留失败提示以便稍后重试。
- *
- * `all` 只关写侧：身份、快照读、通知/称号这些读口不受影响 —— 全站一起关等于所有人白屏。
- */
-function killedDomains(env) {
-  const raw = env?.EDGE_WRITE_KILL;
-  if (typeof raw !== "string" || raw.trim() === "") return new Set();
-  return new Set(raw.toLowerCase().split(/[\s,]+/).filter((name) => name.length > 0));
-}
-
 /** 路径 → 写域名；不是写路径就返回 null（读口、内部口一律不受总闸影响）。 */
 function domainOfPath(pathname) {
   if (pathname === "/api/v1/identity-bind" || pathname === "/api/v1/identity-resolve") return "identity";
@@ -118,7 +106,7 @@ function domainOfPath(pathname) {
   ) return "posts";
   if (pathname === "/api/v1/sponsor-claims" || pathname === "/api/v1/sponsor-claims/mine") return "posts";
   if (pathname === "/api/v1/research-access/apply") return "airport";
-  if (pathname === "/api/v1/discovery-survey") return "submit";
+  if (pathname === "/api/v1/discovery-survey" || pathname === "/api/v1/promotion-ambassadors") return "submit";
   if (
     pathname === "/api/v1/package-additions"
     || pathname === "/api/v1/stamps"
@@ -233,12 +221,10 @@ export default {
     // 远端总闸：`EDGE_WRITE_KILL` 是一个逗号/空格分隔的域名清单（也接受 `all`），命中的域当场 503。
     //
     // 客户端开关改不了线上；这个闸允许暂停单个写域，被暂停的请求明确返回服务不可用。
-    const killed = killedDomains(env);
-    if (killed.size > 0 && request.method !== "GET" && request.method !== "HEAD") {
+    if (env?.EDGE_WRITE_KILL && request.method !== "GET" && request.method !== "HEAD") {
       const domain = domainOfPath(url.pathname);
-      if (domain !== null && (killed.has("all") || killed.has(domain))) {
-        return jsonResponse({ error: "write_disabled", domain }, 503, NO_STORE_HEADERS);
-      }
+      const disabled = domain !== null && disabledWriteResponse(env, domain);
+      if (disabled) return disabled;
     }
 
     // 公开身份口：客户端以 token 绑定和解析 D1 身份；按来源 IP 限速，并在这里检查封禁。
@@ -333,6 +319,10 @@ export default {
 
     if (url.pathname === "/api/v1/research-access" || url.pathname === "/api/v1/research-access/apply") {
       return researchAccess(request, env);
+    }
+
+    if (url.pathname === "/api/v1/promotion-ambassadors") {
+      return promotionAmbassadors(request, env);
     }
 
     if (url.pathname === "/api/v1/discovery-survey") {

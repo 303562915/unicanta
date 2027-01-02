@@ -389,9 +389,10 @@ describe("titles_for shape over /api/v1/titles", () => {
     expect(body.owner).toBe(USER);
     expect(body.comments).toBe(0);
     expect(body.targets).toBe(0);
-    // 顺序照原文：sponsor / founder / author / reviewer_10 / reviewer_50 / reviewer_200 / staff。
+    // 自动称号后追加需要审核授予的推广大使三个等级。
     expect(body.items.map((item) => item.key)).toEqual([
       "sponsor", "founder", "author", "reviewer_10", "reviewer_50", "reviewer_200", "staff",
+      "promotion_ambassador_l1", "promotion_ambassador_l2", "promotion_ambassador_l3",
     ]);
     for (const item of body.items) {
       expect(item.have).toBe(false);
@@ -520,6 +521,25 @@ describe("per-title boundaries", () => {
       { key: "founder", label: "元老", variant: "red" },
       { key: "manual:%E7%A4%BE%E5%8C%BA%E4%B9%8B%E6%98%9F", label: "社区之星", variant: "gold" },
     ]);
+  });
+
+  it.each([
+    ["promotion_ambassador_l1", "推广大使 L1", "gold"],
+    ["promotion_ambassador_l2", "推广大使 L2", "cyan"],
+    ["promotion_ambassador_l3", "推广大使 L3", "green"],
+  ])("shows approved %s grants in collection and compact badges", async (key, label, variant) => {
+    // The review handler writes keys; legacy/manual edits may contain the display label.
+    for (const grant of [key, label]) {
+      const db = await boundDb({ activity: activityOf({ entry: { granted: [grant] } }) });
+      const full = await get(db, `/api/v1/titles?owner=${USER}`);
+      expect(itemOf(full.body, key)).toMatchObject({
+        label, variant, value: 1, have: true, how: "经推广作品审核通过后授予",
+      });
+      const otherLevels = full.body.items.filter((item) => item.key.startsWith("promotion_ambassador_") && item.key !== key);
+      expect(otherLevels.every((item) => !item.have && item.value === 0)).toBe(true);
+      const compact = await get(db, `/api/v1/titles?owner=${USER}&shape=compact`);
+      expect(compact.body).toEqual([{ key, label, variant }]);
+    }
   });
 });
 
