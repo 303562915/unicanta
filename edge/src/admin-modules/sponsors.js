@@ -620,6 +620,47 @@ async function sponsorEntryUpdate(env, payload, ctx) {
   return json({ ok: true, id });
 }
 
+async function sponsorEntryDelete(env, payload, ctx) {
+  const roleError = requireRole(ctx, ["sponsor"]);
+  if (roleError) return roleError;
+  const p = payload ?? {};
+  const id = parseId(p.id);
+  if (!id) return json({ error: "invalid_id" }, 400);
+
+  const entry = await env.DB.prepare(
+    `SELECT ${ENTRY_SELECT} FROM sponsor_entries WHERE id = ?`,
+  ).bind(id).first();
+  if (!entry) return json({ error: "not_found" }, 404);
+
+  const results = await env.DB.batch([
+    env.DB.prepare(
+      "DELETE FROM sponsor_hidden_overlay WHERE source_system = 'supabase' AND source_id = ?",
+    ).bind(id),
+    env.DB.prepare("DELETE FROM sponsor_entries WHERE id = ?").bind(id),
+    env.DB.prepare("DELETE FROM sponsor_entries_snapshot WHERE id = ?").bind(id),
+    env.DB.prepare(
+      "UPDATE snapshot_metadata SET row_count = (SELECT count(*) FROM sponsor_entries_snapshot) WHERE domain = 'sponsor_entries'",
+    ),
+  ]);
+  if (Number(results[1]?.meta?.changes ?? 0) !== 1) return json({ error: "conflict" }, 409);
+
+  await auditEvent(env, ctx, {
+    action: "sponsor-entry-delete",
+    domain: "sponsors",
+    targetId: id,
+    detail: "deleted sponsor entry and same-id snapshot copy",
+    before: {
+      owner: entry.owner,
+      name: entry.name,
+      amount_yuan: entry.amount_yuan,
+      token_count: entry.token_count,
+      kind: entry.kind,
+      hidden: entry.hidden,
+    },
+  });
+  return json({ ok: true, id });
+}
+
 export const actions = {
   "sponsor-claims-v2": async (env, payload) => sponsorClaimsV2(env, payload),
   "sponsor-claim-detail": async (env, payload) => sponsorClaimDetail(env, payload),
@@ -628,4 +669,5 @@ export const actions = {
   "sponsor-entries": async (env, payload) => sponsorEntries(env, payload),
   "sponsor-entry-detail": async (env, payload) => sponsorEntryDetail(env, payload),
   "sponsor-entry-update": async (env, payload, ctx) => sponsorEntryUpdate(env, payload, ctx),
+  "sponsor-entry-delete": async (env, payload, ctx) => sponsorEntryDelete(env, payload, ctx),
 };
