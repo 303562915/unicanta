@@ -2531,7 +2531,7 @@ class AndroidCantaPlatform(
     }
 
     /**
-     * 手动取消下载：清掉 [fileName] 这一份包的 `.part` / `.seg*` 临时文件（含 `s$index` 源后缀）。
+     * 手动取消下载：清掉 [fileName] 的 `.part` / `.seg*`，兼容旧数字与新 SHA-256 源后缀。
      * 同时清理推荐缓存目录与旧更新根目录中同名包的临时文件。
      * 正式落地的 APK 与校验文件不动。
      */
@@ -2541,29 +2541,9 @@ class AndroidCantaPlatform(
             recommendedApkDirectory(fileName),
             context.getExternalFilesDir("updates") ?: context.filesDir,
         )
-        val directPart = "$fileName.part"
-        val directSegPrefix = "$fileName.seg"
-        val sourcePrefix = "$fileName.s"
         for (directory in directories) {
             directory.listFiles { file ->
-                if (!file.isFile) return@listFiles false
-                val name = file.name
-                if (name == directPart) return@listFiles true
-                if (name.startsWith(directSegPrefix)) {
-                    val tail = name.removePrefix(directSegPrefix)
-                    return@listFiles tail.isNotEmpty() && tail.all { it.isDigit() }
-                }
-                if (name.startsWith(sourcePrefix)) {
-                    val rest = name.removePrefix(sourcePrefix)
-                    val dot = rest.indexOf('.')
-                    if (dot <= 0) return@listFiles false
-                    val source = rest.substring(0, dot)
-                    if (source.isEmpty() || !source.all { it.isDigit() }) return@listFiles false
-                    val tail = rest.substring(dot + 1)
-                    return@listFiles tail == "part" ||
-                        (tail.startsWith("seg") && tail.length > 3 && tail.drop(3).all { it.isDigit() })
-                }
-                false
+                file.isFile && isApkDownloadPartialFile(fileName, file.name)
             }?.forEach { it.delete() }
         }
     }
