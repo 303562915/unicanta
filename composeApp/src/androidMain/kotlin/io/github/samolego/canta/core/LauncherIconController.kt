@@ -20,14 +20,14 @@ internal class LauncherIconController(context: Context) {
 
     suspend fun entries(): List<LauncherEntry> = withContext(Dispatchers.IO) {
         val byPackage = launcherActivities().groupBy { it.packageName }
-        // Some launchers omit hidden entries from the global query. Recheck those packages
-        // with the same scoped lookup used when restoring, since they may have been removed.
+        // A global query may return only the visible aliases of a partly hidden package.
+        // Use the same package-scoped lookup as restore for every saved package.
         val savedPackages = preferences.all.keys
             .filter { it.startsWith(PREFERENCE_PREFIX) }
-            .map { it.removePrefix(PREFERENCE_PREFIX) }
+            .mapTo(mutableSetOf()) { it.removePrefix(PREFERENCE_PREFIX) }
         (byPackage.keys + savedPackages).mapNotNull { packageName ->
             if (packageName == ownPackageName || !PACKAGE_NAME.matches(packageName)) return@mapNotNull null
-            val activities = byPackage[packageName] ?: launcherActivities(packageName)
+            val activities = if (packageName in savedPackages) launcherActivities(packageName) else byPackage.getValue(packageName)
             launcherEntry(packageName, activities)
         }.sortedBy { it.appName.lowercase() }
     }

@@ -141,10 +141,12 @@ fun LauncherAppsScreen(
                     Text(stringResource(Res.string.launcher_apps_unavailable))
                     Spacer(Modifier.height(6.dp))
                     Text(stringResource(Res.string.launcher_apps_permission_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.height(12.dp))
-                    Button(onClick = {
-                        scope.launch { refresh(requestRoot = true) }
-                    }) { Text(stringResource(Res.string.launcher_apps_permission)) }
+                    if (handler.canRequestLauncherIconControl) {
+                        Spacer(Modifier.height(12.dp))
+                        Button(onClick = {
+                            scope.launch { refresh(requestRoot = true) }
+                        }) { Text(stringResource(Res.string.launcher_apps_permission)) }
+                    }
                 }
             }
             entries == null -> Box(content, contentAlignment = Alignment.Center) {

@@ -309,6 +309,9 @@ class PrivilegeChain(
     override val supportsLauncherIconControl: Boolean
         get() = active.supportsLauncherIconControl
 
+    override val canRequestLauncherIconControl: Boolean
+        get() = selectedUserId == 0 && root?.supportsLauncherIconControl == true
+
     override suspend fun launcherIconHidden(packageName: String): Boolean? =
         active.launcherIconHidden(packageName)
 

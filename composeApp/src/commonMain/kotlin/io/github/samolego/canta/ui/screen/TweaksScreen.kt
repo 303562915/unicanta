@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Extension
@@ -56,7 +57,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -160,11 +163,11 @@ private sealed interface RunStep {
  * 因为它后面是几十行名单，不是一个动作。
  *
  * Only vendors that actually ship a tool get a group; a vendor with no tool leaves no empty heading.
- * 分组是分类，不是按机型筛：不管这台手机是什么牌子，每一家的分组都在页面上，只是默认全部折叠，
- * 想看哪一家的工具自己点开——本机那一组排在第一个并用主题色标出来。本机那一组还额外带
+ * 默认显示全部厂商，开启筛选后只显示识别出的本机厂商。分组默认折叠，
+ * 本机那一组排在第一个并用主题色标出来。本机那一组还额外带
  * 「恢复所有已卸载的应用」；认不出 ROM 或那一家没工具时，这个动作退回页底独占一行。
  */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
 @Composable
 fun TweaksScreen(
     handler: CantaHandler,
@@ -195,6 +198,7 @@ fun TweaksScreen(
     // 双击底栏「工具」那一格：这一页回顶部。
     val tweakListState = rememberLazyListState()
     ScrollToTopEffect(tweakListState)
+    BackHandler(enabled = settingsDrawerOpen) { settingsDrawerOpen = false }
 
     LaunchedEffect(handler) {
         profile = handler.deviceProfile()
@@ -202,14 +206,11 @@ fun TweaksScreen(
         tweaks = RomTweaks.bundled()
     }
 
-    val allGroups = remember(tweaks, profile, filterToDevice) {
-        tweaks?.groupedFor(profile).orEmpty().let { groups ->
-            if (filterToDevice && familyKeyOf(profile?.rom.orEmpty()) != null) {
-                groups.filter { (family, _) -> family == familyKeyOf(profile?.rom.orEmpty()) }
-            } else groups
-        }
-    }
     val mine = profile?.let { familyKeyOf(it.rom) }
+    val allGroups = remember(tweaks, profile, filterToDevice) {
+        val groups = tweaks?.groupedFor(profile).orEmpty()
+        if (filterToDevice && mine != null) groups.filter { (family, _) -> family == mine } else groups
+    }
     val showUnknownDeviceFilterHint = filterToDevice && profileLoaded && mine == null
 
     /** Reads which apps are uninstalled for this user and asks before touching any of them. */
@@ -307,7 +308,9 @@ fun TweaksScreen(
                     ToolRow(Icons.Default.Extension, stringResource(Res.string.violet_tools_entry), onOpenVioletTools, compact = true)
                     ToolRow(Icons.Default.Storage, stringResource(Res.string.partition_backup_entry), onOpenPartitionBackup, compact = true)
                     ToolRow(Icons.Default.SimCard, stringResource(Res.string.sim_entry), onOpenSimCountry, compact = true)
-                    ToolRow(Icons.Default.Info, stringResource(Res.string.launcher_apps_entry), onOpenLauncherApps, compact = true)
+                    if (handler.supportsLauncherIconControl || handler.canRequestLauncherIconControl) {
+                        ToolRow(Icons.Default.Info, stringResource(Res.string.launcher_apps_entry), onOpenLauncherApps, compact = true)
+                    }
                 }
             }
             allGroups.forEach { (key, list) ->
@@ -404,6 +407,7 @@ fun TweaksScreen(
         }
         AnimatedVisibility(
             visible = settingsDrawerOpen,
+            modifier = Modifier.padding(padding),
             enter = fadeIn(tween(180)),
             exit = fadeOut(tween(150)),
         ) {
@@ -426,7 +430,7 @@ fun TweaksScreen(
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(Res.string.tweaks_settings_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                         androidx.compose.material3.IconButton(onClick = { settingsDrawerOpen = false }) {
-                            Icon(Icons.Default.ExpandMore, contentDescription = stringResource(Res.string.cancel))
+                            Icon(Icons.Default.Close, contentDescription = stringResource(Res.string.cancel))
                         }
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
