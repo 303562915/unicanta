@@ -14,7 +14,7 @@
 
 ## 本轮核对结论与待完成项
 
-**确实有未闭环项，但不能把“没有真机验收”一律写成“没有实现”。** 本轮补的是功能地图，没有修复下列产品或交付问题，也没有进行真机操作。“源码已接”仅表示可见入口接到实际实现；“部分实现 / 未开放”表示当前执行路径存在明确边界；“待验收”表示仍缺对应运行证据。
+**推荐评论有三处限制，普通用户建群尚未开放。** 本轮核对了 Android 页面、客户端请求、服务端处理和云端日志。下表列出各入口已有的实现，以及仍需真机或线上回读验收的行为。
 
 | 功能域 | 本轮源码结论 | 仍需验收的边界 |
 |---|---|---|
@@ -36,14 +36,14 @@
 
 ### 影响 App 数据更新的交付缺口
 
-以下是 **2027-01-02 观察到的依赖问题**，不是新增后台功能项，也不表示所有在线功能失效；修复后需以新的 run 和客户端回读更新状态。
+以下记录 **2027-01-02** 的运行结果。复验时请同时检查新的工作流结果和客户端实际读到的数据。
 
 | 影响面 | 已观察到的状态 | 证据与边界 |
 |---|---|---|
-| 社区离线快照的新鲜度 | 导出成功，回写仓库被 master 的 PR/必需检查保护拦截，离线/随包/镜像更新链未闭环 | [失败 run 53259591443](https://github.com/303562915/unicanta/actions/runs/53259591443)；[db-backup.yml](../.github/workflows/db-backup.yml) 的提交推送步骤。`PlanRepository` 已有 CF/D1 在线投影读取，不能据此写成在线方案列表全部不更新 |
-| 描述/级别修正进入应用总库 | 候选自动发布因缺 `BLOAT_PR_TOKEN` 未自动开 PR；投票、结算与总库发布应分开记录 | [失败 run 53261870625](https://github.com/303562915/unicanta/actions/runs/53261870625)；[bloat-corrections.yml](../.github/workflows/bloat-corrections.yml)。有投票成功反馈不等于新总库已发布 |
+| 社区离线快照的新鲜度 | 导出成功，回写仓库时被主分支的 PR 和必需检查规则拦截。随包和镜像数据可能滞后 | 在线方案列表可通过 `PlanRepository` 读取 Cloudflare D1 投影。[失败记录 53259591443](https://github.com/303562915/unicanta/actions/runs/53259591443) · [db-backup.yml](../.github/workflows/db-backup.yml) |
+| 级别修正和社区新增包（含新包说明）进入静态总库 | 缺少 `BLOAT_PR_TOKEN`，工作流未能为 `site/bloat/level_fixes.json` 的候选更新创建 PR | 核对候选合并结果，再刷新总库验证级别和新增包。应用详情页的描述修正走独立接口，见下方「应用详情、描述与投票」。[失败记录 53261870625](https://github.com/303562915/unicanta/actions/runs/53261870625) · [bloat-corrections.yml](../.github/workflows/bloat-corrections.yml) |
 
-近期 [线上写侧探针 53263162263](https://github.com/303562915/unicanta/actions/runs/53263162263) 未全通过：方案样本说明只有 12 字符，短于当前 22 字符门槛，错误对象又被打印为 `[object Object]`；评论另有当轮 503。前者说明探针需校准，后者仍待复核，均不足以认定整个 App 上传或评论功能未实现。线索：[verify-edge-live.mjs](../edge/scripts/verify-edge-live.mjs) 的 `plan-submits` 检查、[content-write.js](../edge/src/content-write.js) 的方案校验。
+[线上写入检查 53263162263](https://github.com/303562915/unicanta/actions/runs/53263162263) 中，提交方案的样本说明只有 12 个字符，低于 22 个字符的门槛。日志把错误对象打印成了 `[object Object]`，需用合规样本复验并记录具体错误。同一轮新增评论返回 HTTP 503，需单独复查。[检查脚本](../edge/scripts/verify-edge-live.mjs) · [方案校验](../edge/src/content-write.js)
 
 ## 顶层导航
 
@@ -68,8 +68,9 @@
 
 - **入口：** 在首页应用卡片打开详情；也可由安全规则、社区内容或消息中的应用引用进入。
 - **关注状态：** 详情加载、应用/包不存在、描述与徽标、投票已有选择、尚无社区数据、网络错误；页面上的“可以删/不可以删/不知道”属于社区意见，不等于系统执行结果。
-- **次级入口：** 描述修正历史与提案；级别修正投票。两者是不同事项，别把一处投票当作另一处已经生效。
-- **状态边界：** “不知道”和没有安全规则命中均不能算“安全”；可卸/可停徽标是受开关控制的三态预判，不能代替真实执行结果。修正票数、结算和总库下发是不同阶段，当前发布依赖见前面的交付缺口。
+- **描述修正**　从详情页进入修正历史或提交提案。页面通过 `GET /api/v1/description-fixes` 读取修正列表，优先展示已采纳的说明。复验时核对该包的修正状态和说明轮播首项。[PlanRepository.kt](../composeApp/src/commonMain/kotlin/io/github/samolego/canta/data/community/PlanRepository.kt) · [AppDetailScreen.kt](../composeApp/src/commonMain/kotlin/io/github/samolego/canta/ui/screen/AppDetailScreen.kt)
+- **级别修正**　从详情页进入级别修正投票。分别核对票数、结算结果和静态总库下发情况，发布进度见上方「影响 App 数据更新的交付缺口」。
+- **安全判断**　选择“不知道”或未命中安全规则时，安全性仍待确认。可卸/可停徽标由设置开关控制，实际操作结果需单独核验。
 - **证据：** 记录应用名/包名、设备上下文、投票选择和反馈；需要时只读核对对应展示状态。
 - **源码线索：** `ui/screen/AppDetailScreen.kt`、`ui/screen/DescriptionFixScreen.kt`、`ui/screen/LevelFixScreen.kt`。
 
