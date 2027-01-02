@@ -104,6 +104,7 @@ import org.jetbrains.compose.resources.decodeToImageBitmap
 import org.jetbrains.compose.resources.stringResource
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.haoka_all
+import io.github.samolego.canta.generated.resources.haoka_other_operator
 import io.github.samolego.canta.generated.resources.haoka_badge_activity
 import io.github.samolego.canta.generated.resources.haoka_badge_hot
 import io.github.samolego.canta.generated.resources.haoka_badge_new
@@ -132,6 +133,7 @@ import io.github.samolego.canta.generated.resources.haoka_no_link
 import io.github.samolego.canta.generated.resources.haoka_off_shelf
 import io.github.samolego.canta.generated.resources.haoka_off_shelf_tip
 import io.github.samolego.canta.generated.resources.haoka_open
+import io.github.samolego.canta.generated.resources.haoka_order_lookup
 import io.github.samolego.canta.generated.resources.haoka_province
 import io.github.samolego.canta.generated.resources.haoka_recommended
 import io.github.samolego.canta.generated.resources.haoka_region_all
@@ -162,7 +164,14 @@ import io.github.samolego.canta.generated.resources.haoka_watch_test_sent
 import io.github.samolego.canta.generated.resources.haoka_watch_title
 import io.github.samolego.canta.generated.resources.search
 
-private val HaokaOperators = listOf("精选", "移动", "联通", "电信", "广电", "宽带")
+internal const val HAOKA_STORE_ORDER_LOOKUP_URL = "https://web.haokalingqu.com/Search/Index"
+
+private val HaokaCarrierFilters = listOf(
+    HaokaCarrier.MOBILE,
+    HaokaCarrier.UNICOM,
+    HaokaCarrier.TELECOM,
+    HaokaCarrier.BROADCAST,
+)
 
 private data class HaokaFilterOption(val label: String, val value: String)
 
@@ -584,7 +593,21 @@ private fun HaokaStorePane(
                 HaokaOperatorRow(
                     selected = filter.operator,
                     onSelect = { op -> if (filter.operator != op) filter = filter.copy(operator = op) },
+                    onCarrierSelect = { carrier ->
+                        if (filter.operator != carrier) filter = filter.copy(operator = carrier)
+                    },
                 )
+                TextButton(
+                    onClick = { platform.openUrl(HAOKA_STORE_ORDER_LOOKUP_URL) },
+                    modifier = Modifier.align(Alignment.End).height(32.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.haoka_order_lookup),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                    )
+                }
             }
         }
 
@@ -877,18 +900,60 @@ private fun HaokaSelectorPill(
 private fun HaokaOperatorRow(
     selected: String,
     onSelect: (String) -> Unit,
+    onCarrierSelect: (String) -> Unit,
 ) {
     val allLabel = stringResource(Res.string.haoka_all)
-    Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        HaokaOperators.forEach { op ->
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            HaokaOperatorChip(label = allLabel, selected = selected == "精选") { onSelect("精选") }
+            HaokaOperatorChip(label = "宽带", selected = selected == "宽带") { onSelect("宽带") }
             HaokaOperatorChip(
-                label = if (op == "精选") allLabel else op,
-                selected = selected == op,
-            ) { onSelect(op) }
+                label = stringResource(Res.string.haoka_other_operator),
+                selected = selected == "特殊品",
+            ) { onSelect("特殊品") }
         }
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            HaokaCarrierFilters.forEach { carrier ->
+                val operator = carrier.operatorFilter
+                HaokaCarrierFilter(
+                    carrier = carrier,
+                    selected = selected == operator,
+                    onClick = { onCarrierSelect(operator) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HaokaCarrierFilter(carrier: HaokaCarrier, selected: Boolean, onClick: () -> Unit) {
+    val operator = carrier.operatorFilter
+    val scheme = MaterialTheme.colorScheme
+    val tint = haokaOperatorColor(operator)
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (selected) tint.copy(alpha = 0.12f) else scheme.surfaceContainerLow)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        HaokaCarrierLogo(carrier, size = 28.dp)
+        Text(
+            text = operator,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (selected) tint else scheme.onSurfaceVariant,
+            maxLines = 1,
+        )
     }
 }
 
@@ -985,14 +1050,22 @@ private fun HaokaStoreProductCard(
             .clickable { onOpenDetail() }
             .padding(14.dp),
     ) {
-        Text(
-            text = product.name,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            color = scheme.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = product.name,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = scheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            HaokaCarrierLogo(product.isp, size = 28.dp)
+        }
         if (badges.isNotEmpty()) {
             Spacer(Modifier.height(6.dp))
             FlowRow(
