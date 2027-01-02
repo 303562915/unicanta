@@ -6,6 +6,8 @@ import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { hmacFingerprint } from "./identity.js";
 import { promotionAmbassadors } from "./promotion-ambassadors.js";
+import { onRequest as pagesRoute } from "../../edge-pages/functions/api/v1/promotion-ambassadors.js";
+import worker from "./index.js";
 import { adminConsole } from "./admin-console.js";
 import { titlesForBody, titlesOfBody } from "./title-read.js";
 import { splitStatements } from "../scripts/sql-statements.mjs";
@@ -98,6 +100,27 @@ afterEach(() => {
 });
 
 describe("promotion ambassador claims", () => {
+  it.each(["submit", "points, SUBMIT posts", "all"])("pauses submissions but keeps both boards readable under %s", async (domains) => {
+    const env = await envWithIdentity();
+    env.EDGE_WRITE_KILL = domains;
+    for (const route of [pagesRoute, ({ request, env }) => worker.fetch(request, env)]) {
+      const blocked = await route({ request: userRequest("POST", claim), env });
+      expect(blocked.status).toBe(503);
+      expect(await blocked.json()).toEqual({ error: "write_disabled", domain: "submit" });
+      const board = await route({ request: userRequest("GET"), env });
+      expect(board.status).toBe(200);
+      expect((await board.json()).items).toEqual([]);
+    }
+  });
+
+  it("allows Pages submissions when only unrelated writes are paused", async () => {
+    const env = await envWithIdentity();
+    env.EDGE_WRITE_KILL = "posts,points";
+    const response = await pagesRoute({ request: userRequest("POST", claim), env });
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({ status: "pending", requested_level: 1 });
+  });
+
   it("serves the public board without identity and rejects anonymous submission", async () => {
     const env = await envWithIdentity();
     const anonymousRead = await answer(userRequest("GET", null, ""), env);

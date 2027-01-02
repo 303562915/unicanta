@@ -32,6 +32,7 @@ import { telemetryExtraWrite } from "./telemetry-extra.js";
 import { telemetryWrite } from "./telemetry-write.js";
 import { readTitles } from "./title-read.js";
 import { promotionAmbassadors } from "./promotion-ambassadors.js";
+import { disabledWriteResponse } from "./write-kill.js";
 import { voteWrite } from "./vote-write.js";
 import { readHyperosCatalog, refreshHyperosCatalog } from "./hyperos-catalog.js";
 import { readRecommendedApps } from "./recommended-apps.js";
@@ -75,21 +76,6 @@ const META_HEADERS = {
   ETag: META_ETAG,
   "X-Content-Type-Options": "nosniff",
 };
-
-/**
- * 一条环境变量关掉一个写域：`EDGE_WRITE_KILL="comments,points"`（或 `all`）。
- *
- * 为什么要有：客户端的开关改不了线上，Supabase 数据面又是 402 —— 一个写域上线后行为不对时，
- * 除了回滚整个部署没有第二个刹车。这个闸让「关掉一个域」变成改一个环境变量的事。
- * 关掉之后那一域回到「边缘 503、客户端回落 Supabase」，与该域上线前的表现一致。
- *
- * `all` 只关写侧：身份、快照读、通知/称号这些读口不受影响 —— 全站一起关等于所有人白屏。
- */
-function killedDomains(env) {
-  const raw = env?.EDGE_WRITE_KILL;
-  if (typeof raw !== "string" || raw.trim() === "") return new Set();
-  return new Set(raw.toLowerCase().split(/[\s,]+/).filter((name) => name.length > 0));
-}
 
 /** 路径 → 写域名；不是写路径就返回 null（读口、内部口一律不受总闸影响）。 */
 function domainOfPath(pathname) {
@@ -236,12 +222,10 @@ export default {
     // 而 Supabase 数据面是 402 —— 万一某个写域上线后行为不对，除了回滚部署没有第二个刹车。
     // 这个闸给了「一条环境变量关掉一个域」的能力，不用重新发版，也不用把整站拖下水。
     // 关掉之后那一域回到「边缘 503、客户端回落 Supabase」，与这个域还没上线时的表现一致。
-    const killed = killedDomains(env);
-    if (killed.size > 0 && request.method !== "GET" && request.method !== "HEAD") {
+    if (env?.EDGE_WRITE_KILL && request.method !== "GET" && request.method !== "HEAD") {
       const domain = domainOfPath(url.pathname);
-      if (domain !== null && (killed.has("all") || killed.has(domain))) {
-        return jsonResponse({ error: "write_disabled", domain }, 503, NO_STORE_HEADERS);
-      }
+      const disabled = domain !== null && disabledWriteResponse(env, domain);
+      if (disabled) return disabled;
     }
 
     // 公开身份口：客户端拿不到 SYNC_SECRET，而 Supabase 的数据面是 402（`identity_bind` 全挂），
