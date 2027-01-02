@@ -134,6 +134,7 @@ import io.github.samolego.canta.generated.resources.haoka_off_shelf
 import io.github.samolego.canta.generated.resources.haoka_off_shelf_tip
 import io.github.samolego.canta.generated.resources.haoka_open
 import io.github.samolego.canta.generated.resources.haoka_order_lookup
+import io.github.samolego.canta.generated.resources.haoka_tongcha
 import io.github.samolego.canta.generated.resources.haoka_province
 import io.github.samolego.canta.generated.resources.haoka_recommended
 import io.github.samolego.canta.generated.resources.haoka_region_all
@@ -389,6 +390,7 @@ private fun HaokaStorePane(
     var provincesReload by remember { mutableIntStateOf(0) }
     var showLocationSheet by remember { mutableStateOf(false) }
     var showFilterSheet by remember { mutableStateOf(false) }
+    var showTongcha by remember { mutableStateOf(false) }
     var catalogChanges by remember { mutableStateOf<HaokaCatalogChanges?>(null) }
     var addedIds by remember { mutableStateOf(emptySet<String>()) }
     var hotIds by remember { mutableStateOf(emptySet<String>()) }
@@ -597,16 +599,33 @@ private fun HaokaStorePane(
                         if (filter.operator != carrier) filter = filter.copy(operator = carrier)
                     },
                 )
-                TextButton(
-                    onClick = { platform.openUrl(HAOKA_STORE_ORDER_LOOKUP_URL) },
-                    modifier = Modifier.align(Alignment.End).height(32.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = stringResource(Res.string.haoka_order_lookup),
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
-                    )
+                    TextButton(
+                        onClick = { platform.openUrl(HAOKA_STORE_ORDER_LOOKUP_URL) },
+                        modifier = Modifier.height(32.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.haoka_order_lookup),
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                        )
+                    }
+                    TextButton(
+                        onClick = { showTongcha = true },
+                        modifier = Modifier.height(32.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.haoka_tongcha),
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }
@@ -768,6 +787,12 @@ private fun HaokaStorePane(
             onDismiss = { showFilterSheet = false },
         )
     }
+    if (showTongcha) {
+        HaokaTongchaDialog(
+            onOpenUrl = { url -> platform.openUrl(url) },
+            onDismiss = { showTongcha = false },
+        )
+    }
     catalogChanges?.let { changes ->
         if (showChanges) {
             HaokaChangesSheet(changes = changes, onDismiss = { showChanges = false })
@@ -916,8 +941,8 @@ private fun HaokaOperatorRow(
             ) { onSelect("特殊品") }
         }
         Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             HaokaCarrierFilters.forEach { carrier ->
@@ -926,6 +951,7 @@ private fun HaokaOperatorRow(
                     carrier = carrier,
                     selected = selected == operator,
                     onClick = { onCarrierSelect(operator) },
+                    modifier = Modifier.weight(1f),
                 )
             }
         }
@@ -933,16 +959,21 @@ private fun HaokaOperatorRow(
 }
 
 @Composable
-private fun HaokaCarrierFilter(carrier: HaokaCarrier, selected: Boolean, onClick: () -> Unit) {
+private fun HaokaCarrierFilter(
+    carrier: HaokaCarrier,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val operator = carrier.operatorFilter
     val scheme = MaterialTheme.colorScheme
     val tint = haokaOperatorColor(operator)
     Column(
-        modifier = Modifier
+        modifier = modifier
             .clip(RoundedCornerShape(12.dp))
             .background(if (selected) tint.copy(alpha = 0.12f) else scheme.surfaceContainerLow)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 7.dp),
+            .padding(horizontal = 4.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
