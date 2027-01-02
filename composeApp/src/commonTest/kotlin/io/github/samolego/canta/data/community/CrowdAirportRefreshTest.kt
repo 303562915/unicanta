@@ -5,6 +5,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.respondError
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest
@@ -12,6 +13,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class CrowdAirportRefreshTest {
@@ -135,6 +137,113 @@ class CrowdAirportRefreshTest {
             assertEquals(previous, repo.crowdAirports(viewer))
             assertTrue(secondPageRequested)
             assertEquals(previous, AirportListCache.readCrowd(viewer))
+        } finally {
+            client.close()
+        }
+    }
+
+    @Test
+    fun successfulPledgeInvalidatesProjectionBeforeUsingNewerMirror() = runBlocking {
+        val owner = "crowd-refresh-pledger"
+        var pledged = false
+        var mirrorReads = 0
+        val client = HttpClient(MockEngine { request ->
+            when {
+                request.method == HttpMethod.Post -> {
+                    pledged = true
+                    respond("""{"joined":2,"target":10,"status":"open","pledged":true}""")
+                }
+                request.url.encodedPath == "/api/v1/crowd-airports" && !pledged ->
+                    respond("""{"items":[{"id":71,"joined":1}]}""")
+                request.url.encodedPath == "/api/v1/crowd-airports" ->
+                    respondError(HttpStatusCode.ServiceUnavailable)
+                else -> {
+                    mirrorReads++
+                    respond("""[{"id":71,"joined":2,"target":10,"status":"open"}]""")
+                }
+            }
+        })
+        try {
+            val repo = PlanRepository(client)
+            assertEquals(1, assertNotNull(repo.crowdAirports(owner)).single().joined)
+            assertTrue(assertNotNull(repo.pledgeCrowdAirport(71L, owner)).pledged)
+            assertNull(AirportListCache.crowdProjection())
+            assertNull(AirportListCache.cachedCrowd(owner))
+            assertTrue(repo.cachedCrowdAirports(owner).isEmpty())
+
+            invalidateSnapshotCache(CROWD_AIRPORT_SNAPSHOT_CACHE_KEY)
+            val refreshed = assertNotNull(PlanRepository(client).crowdAirports(owner)).single()
+            assertEquals(2, refreshed.joined)
+            assertTrue(refreshed.pledged)
+            assertEquals(1, mirrorReads)
+        } finally {
+            client.close()
+        }
+    }
+
+    @Test
+    fun successfulCreationInvalidatesProjectionBeforeUsingNewerMirror() = runBlocking {
+        val owner = "crowd-refresh-creator"
+        var created = false
+        var mirrorReads = 0
+        val client = HttpClient(MockEngine { request ->
+            when {
+                request.method == HttpMethod.Post -> {
+                    created = true
+                    respond("""{"id":82,"group_id":null}""")
+                }
+                request.url.encodedPath == "/api/v1/crowd-airports" && !created ->
+                    respond("""{"items":[]}""")
+                request.url.encodedPath == "/api/v1/crowd-airports" ->
+                    respondError(HttpStatusCode.ServiceUnavailable)
+                else -> {
+                    mirrorReads++
+                    respond("""[{"id":82}]""")
+                }
+            }
+        })
+        try {
+            val repo = PlanRepository(client)
+            assertTrue(assertNotNull(repo.crowdAirports(owner)).isEmpty())
+            assertEquals(82L, repo.addCrowdAirport(name = "New project", authorId = owner))
+            assertNull(AirportListCache.crowdProjection())
+            assertNull(AirportListCache.cachedCrowd(owner))
+
+            val refreshed = assertNotNull(repo.crowdAirports(owner))
+            assertEquals(listOf(82L), refreshed.map { it.id })
+            assertTrue(refreshed.first().mine)
+            assertEquals(1, mirrorReads)
+        } finally {
+            client.close()
+        }
+    }
+
+    @Test
+    fun failedPledgeKeepsLastCompleteProjection() = runBlocking {
+        val owner = "crowd-refresh-rejected"
+        var readFails = false
+        var mirrorReads = 0
+        val client = HttpClient(MockEngine { request ->
+            when {
+                request.method == HttpMethod.Post -> {
+                    readFails = true
+                    respondError(HttpStatusCode.Conflict)
+                }
+                request.url.encodedPath != "/api/v1/crowd-airports" -> {
+                    mirrorReads++
+                    respond("[]")
+                }
+                readFails -> respondError(HttpStatusCode.ServiceUnavailable)
+                else -> respond("""{"items":[{"id":91,"joined":1}]}""")
+            }
+        })
+        try {
+            val repo = PlanRepository(client)
+            val previous = assertNotNull(repo.crowdAirports(owner))
+            assertNull(repo.pledgeCrowdAirport(91L, owner))
+            assertEquals(previous, AirportListCache.crowdProjection())
+            assertEquals(previous, repo.crowdAirports(owner))
+            assertEquals(0, mirrorReads)
         } finally {
             client.close()
         }

@@ -3217,6 +3217,7 @@ class PlanRepository(
     private fun invalidateCrowdSnapshot() {
         crowdSnapshotReadAt = 0L
         invalidateSnapshotCache(CROWD_AIRPORT_SNAPSHOT_CACHE_KEY)
+        AirportListCache.clearCrowd()
     }
 
     /**

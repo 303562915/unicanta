@@ -136,6 +136,11 @@ object AirportListCache {
         saveCrowd(CrowdListBlob(who = who, savedAt = currentTimeMillis(), entries = entries))
     }
 
+    /** 写操作成功后，旧人数和条目集合不能再阻止读取较新的远端快照。 */
+    internal fun clearCrowd() {
+        saveCrowd(null)
+    }
+
     private fun saveCrowd(blob: CrowdListBlob?) {
         crowds = blob
         crowdsLoaded = true
@@ -155,7 +160,7 @@ object AirportListCache {
     /** 丢掉两份缓存（退出身份这类场景用）；下一次 `read` 就是空表。 */
     fun clear() {
         airports = AirportListBlob()
-        saveCrowd(null)
+        clearCrowd()
         airportsLoaded = true
         val sink = airportStorage
         if (sink != null) scope.launch { runCatching { sink.write(ByteArray(0)) } }
