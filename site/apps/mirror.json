@@ -737,6 +737,17 @@
       "source": "https://github.com/roro2239/Stellar/releases/download/v1.1%28101000%29/stellar-v1.1-release.apk",
       "tag": "v1.1(101000)",
       "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/roro2239__Stellar/latest.apk"
+    },
+    {
+      "asset": "release-4.0.84+8c966c6.400084.apk",
+      "name": "TiebaLite",
+      "package": "com.huanchengfly.tieba.post",
+      "repo": "qaqmin/TiebaLite",
+      "sha256": "9f2d683d9a9d14033775c5e4972557eac92fa805f31e6c06fc77fac5f130e737",
+      "size": 10188364,
+      "source": "https://github.com/qaqmin/TiebaLite/releases/download/v4.0.84/release-4.0.84%2B8c966c6.400084.apk",
+      "tag": "v4.0.84",
+      "url": "https://cloudflare-imgbed-erh.pages.dev/file/unicanta/apps/qaqmin__TiebaLite/latest.apk"
     }
   ],
   "limit_bytes": 104857600,
