@@ -3,7 +3,7 @@
 // FakeD1 和 comment-write.test.js 里那个一样，是「协议/状态机替身」，不是 SQLite 模拟器：它只证明
 // Worker 的分支与参数绑定、以及几张表的读写语义（upsert / 覆盖 / 结算），不证明真实 D1 的 SQL 语法、
 // 约束、事务或并发。
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { hmacFingerprint } from "./identity.js";
 import { contentWrite, readStamps } from "./content-write.js";
@@ -193,8 +193,11 @@ class FakeD1 {
     }
     if (sql.includes("INSERT INTO package_additions (")) {
       const [id, pkg, name, removal, notes, device, author, authorId, createdAt, updatedAt] = args;
-      if (this.additions.has(pkg) || [...this.additions.values()].some((row) => row.id === id)) {
-        return { rows: [], changes: 0 };
+      if (this.additions.has(pkg)) {
+        throw new Error("D1_ERROR: UNIQUE constraint failed: package_additions.pkg: SQLITE_CONSTRAINT");
+      }
+      if ([...this.additions.values()].some((row) => row.id === id)) {
+        throw new Error("D1_ERROR: UNIQUE constraint failed: package_additions.id: SQLITE_CONSTRAINT");
       }
       this.additions.set(pkg, {
         id, pkg, name, removal, notes, device, author, author_id: authorId,
@@ -568,6 +571,37 @@ describe("content write — 包新增上报", () => {
     // 身份只认请求头 token：自报的 p_author_id 不会成为 author_id。
     expect(db.additions.get("com.example.bloat").author_id).toBe(USER_ID);
     expect(db.additionVotes.get(`${body.id}\u0000${USER_ID}`).agree).toBe(1);
+  });
+
+  it("retries a colliding local id without changing the existing report", async () => {
+    const db = new FakeD1();
+    const now = Date.parse("2027-01-02T12:00:00.000Z");
+    const existing = {
+      id: String(now * 1000 + 123), pkg: "com.example.existing", name: "原有应用",
+      removal: "Advanced", notes: "这条原有记录必须保留", device: "", author: "", author_id: OTHER_ID,
+      applied: 0, published: 0, created_at: utcMicros(now), updated_at: utcMicros(now),
+    };
+    db.additions.set(existing.pkg, { ...existing });
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+    const random = vi.spyOn(crypto, "getRandomValues")
+      .mockImplementationOnce((array) => { array[0] = 123; return array; })
+      .mockImplementationOnce((array) => { array[0] = 124; return array; });
+
+    try {
+      const response = await call(db, ADDITIONS, { body: addition() });
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        id: String(now * 1000 + 124), pkg: "com.example.bloat", agrees: 1, mine: true,
+      });
+      expect(random).toHaveBeenCalledTimes(2);
+      expect(db.additions.size).toBe(2);
+      expect(db.additions.get(existing.pkg)).toEqual(existing);
+      expect(db.additions.get("com.example.bloat").id).toBe(String(now * 1000 + 124));
+    } finally {
+      random.mockRestore();
+      clock.mockRestore();
+    }
   });
 
   it("rewrites the same package instead of opening a second row", async () => {
