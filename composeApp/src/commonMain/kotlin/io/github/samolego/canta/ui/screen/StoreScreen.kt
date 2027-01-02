@@ -248,6 +248,8 @@ internal fun StoreScreen(
     var walletError by remember { mutableStateOf<String?>(null) }
     /** 点一次「重试」+1；CDK 那一块兑换完也靠它把同一份钱包刷一遍。 */
     var walletKey by remember { mutableIntStateOf(0) }
+    var walletAppliedRevision by remember(who) { mutableIntStateOf(0) }
+    var shelfAppliedRevision by remember(who) { mutableIntStateOf(0) }
     // 上一屏画出来的那一份（见 [ScreenCache]）：**在 state 初始化时就摆上**，和方案详情、消息页一样。
     // 以前是"先 `loading = true`，再用 `LaunchedEffect(who)` 补缓存"，那一帧的转圈是躲不掉的：
     // 缓存明明在内存里，第一帧还是画了 `CircularProgressIndicator`，身份晚到一点就多转几百毫秒。
@@ -366,6 +368,7 @@ internal fun StoreScreen(
     }
     // 余额 / 签到状态 / 奖励值只读一次；用户从「每日签到」页点按钮后，才调用 checkIn 写入。
     LaunchedEffect(cdk, who, walletKey) {
+        val requestedRevision = walletKey
         val store = cdk
         // 没数据层 / 没身份时也别画 0：说清楚是哪一种没读到。
         if (store == null) {
@@ -380,13 +383,19 @@ internal fun StoreScreen(
         }
         walletReading = true
         val acct = store.account()
-        // 刷新失败时留着上一次读到的那份：那一份是真的，抹掉只会把已经看见的余额换成「读不到」。
-        wallet = acct ?: wallet
-        walletError = if (acct == null) store.lastError ?: txtCheckNetwork else null
-        walletReading = false
+        if (requestedRevision == walletKey) {
+            // Only the current successful request is an applied refresh receipt.
+            if (acct != null) {
+                wallet = acct
+                walletAppliedRevision = requestedRevision
+            }
+            walletError = if (acct == null) store.lastError ?: txtCheckNetwork else null
+            walletReading = false
+        }
     }
 
     LaunchedEffect(cdk, who, reloadKey) {
+        val requestedRevision = reloadKey
         val store = cdk
         if (store == null) {
             loading = false
@@ -406,17 +415,20 @@ internal fun StoreScreen(
             // 货架走边缘（`point_offers` 那条整体 402 的 RPC 只在边缘没答时才兜底，见 `CdkStore.shelf`）。
             // 回包同时带余额：`balance` 与 WalletCard 那份是同一个数（都出自账本求和）。
             val shelf = store.shelf()
-            if (shelf != null) {
-                balance = shelf.balance
-                // 就地合并：价格、库存没变的商品沿用旧实例，货架不整块重画。
-                val merged = stableMerge(offers, shelf.offers) { it.id }
-                if (merged !== offers) offers = merged
-                val mergedMine = stableMerge(mineOffers, shelf.myOffers) { it.id }
-                if (mergedMine !== mineOffers) mineOffers = mergedMine
-                error = null
-            } else {
-                // 这一趟挂了要留一句话：空货架照画就成了「还没有人挂东西」，那是假话（与 CDK 那块同一个口径）。
-                error = store.lastError ?: txtErrShelf
+            if (requestedRevision == reloadKey) {
+                if (shelf != null) {
+                    balance = shelf.balance
+                    // 就地合并：价格、库存没变的商品沿用旧实例，货架不整块重画。
+                    val merged = stableMerge(offers, shelf.offers) { it.id }
+                    if (merged !== offers) offers = merged
+                    val mergedMine = stableMerge(mineOffers, shelf.myOffers) { it.id }
+                    if (mergedMine !== mineOffers) mineOffers = mergedMine
+                    shelfAppliedRevision = requestedRevision
+                    error = null
+                } else {
+                    // 这一趟挂了要留一句话：空货架照画就成了「还没有人挂东西」，那是假话。
+                    error = store.lastError ?: txtErrShelf
+                }
             }
             // 订单那趟没拿到时是 null：照着画就等于因为一次断网把「我兑换的」清空，缓存里那份也白留了，
             // 所以只在真答了的时候替换。
@@ -545,11 +557,21 @@ internal fun StoreScreen(
                                 pane = CdkPane.SHOP,
                                 // 钱包由宿主共用（同一份），这一块不再自己读一遍余额。
                                 wallet = wallet,
-                                onWalletChanged = { walletKey++ },
+                                walletRequestedRevision = walletKey,
+                                walletAppliedRevision = walletAppliedRevision,
+                                onWalletChanged = {
+                                    walletKey++
+                                    walletKey
+                                },
                                 shelfOffers = offers,
+                                shelfRequestedRevision = reloadKey,
+                                shelfAppliedRevision = shelfAppliedRevision,
                                 shelfLoading = shelfLoading,
                                 shelfError = error,
-                                onShelfChanged = { reloadKey++ },
+                                onShelfChanged = {
+                                    reloadKey++
+                                    reloadKey
+                                },
                                 refreshKey = cdkRefreshKey,
                             )
                         }
@@ -603,11 +625,21 @@ internal fun StoreScreen(
                                 pane = CdkPane.REDEEMED,
                                 // 钱包是同一份，否则切页会换个数。
                                 wallet = wallet,
-                                onWalletChanged = { walletKey++ },
+                                walletRequestedRevision = walletKey,
+                                walletAppliedRevision = walletAppliedRevision,
+                                onWalletChanged = {
+                                    walletKey++
+                                    walletKey
+                                },
                                 shelfOffers = offers,
+                                shelfRequestedRevision = reloadKey,
+                                shelfAppliedRevision = shelfAppliedRevision,
                                 shelfLoading = shelfLoading,
                                 shelfError = error,
-                                onShelfChanged = { reloadKey++ },
+                                onShelfChanged = {
+                                    reloadKey++
+                                    reloadKey
+                                },
                                 refreshKey = cdkRefreshKey,
                             )
                         }
@@ -690,8 +722,15 @@ internal fun StoreScreen(
                                     setupGate = setupGate,
                                     pane = CdkPane.MINE,
                                     wallet = wallet,
-                                    onWalletChanged = { walletKey++ },
+                                    walletRequestedRevision = walletKey,
+                                    walletAppliedRevision = walletAppliedRevision,
+                                    onWalletChanged = {
+                                    walletKey++
+                                    walletKey
+                                },
                                     shelfOffers = offers,
+                                    shelfRequestedRevision = reloadKey,
+                                    shelfAppliedRevision = shelfAppliedRevision,
                                     sellerOffers = mineOffers,
                                     sellerCard = { offer ->
                                         SellerOfferCard(
@@ -703,7 +742,10 @@ internal fun StoreScreen(
                                     },
                                     shelfLoading = shelfLoading,
                                     shelfError = error,
-                                    onShelfChanged = { reloadKey++ },
+                                    onShelfChanged = {
+                                    reloadKey++
+                                    reloadKey
+                                },
                                     refreshKey = cdkRefreshKey,
                                 )
                             }
