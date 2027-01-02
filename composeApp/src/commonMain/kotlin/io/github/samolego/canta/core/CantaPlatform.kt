@@ -182,6 +182,9 @@ interface CantaPlatform {
      */
     fun isVpnActive(): Boolean = false
 
+    /** Whether a VPN or system HTTP proxy is available when choosing an APK download route. */
+    fun isDownloadProxyActive(): Boolean = isVpnActive()
+
     /**
      * Opens the place where the VPN is switched on: an installed proxy client when there is one
      * (its connect button is what actually matters), otherwise the system VPN screen. False where
@@ -403,6 +406,9 @@ interface CantaPlatform {
     /** Keep an active self-update download alive while Android is backgrounded. */
     fun setUpdateDownloadActive(active: Boolean) {}
 
+    /** Keep this recommendation download alive independently of other APK downloads. */
+    fun setApkDownloadActive(taskId: String, active: Boolean) {}
+
     /**
      * Downloads [url] into a place the privileged helper can read, reporting the bytes that arrived
      * and the size the server announced.
@@ -516,7 +522,7 @@ interface CantaPlatform {
      * 更新目录里是否已经躺着一个**完整**的、文件名为 [fileName] 的 APK（上次下完但没装成的那份）。
      *
      * 有就返回它的绝对路径；没有、不是完整的 APK（下了一半）、或者这个平台没有更新目录，返回 null。
-     * 只读：不移动、不删除、不下载。调用方据此把按钮从「下载并安装」改成「安装（已下载）」。
+     * 平台可将同名旧缓存迁入隔离目录，查询期间不下载。调用方据此显示「安装（已下载）」。
      */
     fun cachedApkPath(fileName: String): String? = null
 

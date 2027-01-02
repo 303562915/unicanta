@@ -12,29 +12,34 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import io.github.samolego.canta.util.LogUtils
 
-/** Keeps the process foreground while the self-update APK is downloading. */
+/** Keeps the process foreground while APK downloads are active. */
 class UpdateDownloadService : Service() {
     companion object {
         private const val TAG = "UpdateDownloadService"
         private const val CHANNEL_ID = "update-download"
         private const val NOTIFICATION_ID = 0xCA4D
-        private const val CHANNEL_NAME = "应用更新下载"
+        private const val CHANNEL_NAME = "应用下载"
+        private val activeOwners = mutableSetOf<String>()
+        private val ownersLock = Any()
 
-        fun setActive(context: Context, active: Boolean) {
-            runCatching {
-                val intent = Intent(context, UpdateDownloadService::class.java).apply {
-                    action = if (active) ACTION_START else ACTION_STOP
-                }
-                if (active) {
-                    ContextCompat.startForegroundService(context, intent)
-                } else {
-                    context.stopService(intent)
-                }
-            }.onFailure { LogUtils.w(TAG, "更新下载前台服务切换失败：${it.message}") }
+        fun setActive(context: Context, active: Boolean, owner: String = "self-update") {
+            synchronized(ownersLock) {
+                runCatching {
+                    val intent = Intent(context, UpdateDownloadService::class.java).apply {
+                        action = ACTION_START
+                    }
+                    if (active) {
+                        if (activeOwners.add(owner)) {
+                            ContextCompat.startForegroundService(context, intent)
+                        }
+                    } else if (activeOwners.remove(owner) && activeOwners.isEmpty()) {
+                        context.stopService(intent)
+                    }
+                }.onFailure { LogUtils.w(TAG, "应用下载前台服务切换失败：${it.message}") }
+            }
         }
 
         private const val ACTION_START = "io.github.samolego.canta.action.UPDATE_DOWNLOAD_START"
-        private const val ACTION_STOP = "io.github.samolego.canta.action.UPDATE_DOWNLOAD_STOP"
     }
 
     private var foregroundStarted = false
@@ -47,7 +52,7 @@ class UpdateDownloadService : Service() {
             startDownloadNotification()
             foregroundStarted = true
         }.onFailure {
-            LogUtils.w(TAG, "启动更新下载前台服务失败：${it.message}")
+            LogUtils.w(TAG, "启动应用下载前台服务失败：${it.message}")
             stopSelf()
         }
     }
@@ -66,7 +71,7 @@ class UpdateDownloadService : Service() {
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle(CHANNEL_NAME)
-            .setContentText("正在下载更新包")
+            .setContentText("正在下载应用安装包")
             .setOngoing(true)
             .setSilent(true)
             .build()
@@ -82,9 +87,8 @@ class UpdateDownloadService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            stopSelf()
-            return START_NOT_STICKY
+        synchronized(ownersLock) {
+            if (activeOwners.isEmpty()) stopSelf(startId)
         }
         return START_NOT_STICKY
     }
