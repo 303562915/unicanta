@@ -111,12 +111,14 @@ async function isMember(env, conversationId, member) {
 // Match the source precedence used by crowd_airports_visible, including a local row whose
 // group_id is still supplied by its snapshot. A group may be shared by several projects.
 function crowdGroupReferencesSql(conversation) {
+  // Numeric bindings may be REAL (138.0); normalize the validated integer ID before TEXT.
+  const groupId = `CAST(CAST(${conversation} AS INTEGER) AS TEXT)`;
   return `SELECT c.id FROM crowd_airports c
     LEFT JOIN crowd_airports_snapshot s ON s.id = c.id
-    WHERE coalesce(c.group_id, s.group_id) = CAST(${conversation} AS TEXT)
+    WHERE coalesce(c.group_id, s.group_id) = ${groupId}
     UNION ALL
     SELECT s.id FROM crowd_airports_snapshot s
-    WHERE s.group_id = CAST(${conversation} AS TEXT)
+    WHERE s.group_id = ${groupId}
       AND NOT EXISTS (SELECT 1 FROM crowd_airports c WHERE c.id = s.id)`;
 }
 
@@ -124,8 +126,9 @@ function crowdGroupOpenSql(conversation) {
   // The public view exists before and after the archive migration. Keep this check in the
   // mutation itself so an archive between the initial read and the write cannot admit a member.
   // A view/database error must fail the operation rather than retry an unguarded write.
+  const groupId = `CAST(CAST(${conversation} AS INTEGER) AS TEXT)`;
   return `(NOT EXISTS (${crowdGroupReferencesSql(conversation)})
-    OR EXISTS (SELECT 1 FROM crowd_airports_visible WHERE group_id = CAST(${conversation} AS TEXT)))`;
+    OR EXISTS (SELECT 1 FROM crowd_airports_visible WHERE group_id = ${groupId}))`;
 }
 
 async function allocateId(env, column) {

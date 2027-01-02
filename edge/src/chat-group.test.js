@@ -114,6 +114,20 @@ describe("crowd archive and group membership", () => {
     expect(f.member("10002")).toBeUndefined();
   });
 
+  it.each([138, Number.MAX_SAFE_INTEGER])("normalizes numeric and text request IDs against archived TEXT group IDs (%s)", async (conversationId) => {
+    const f = groupFixture({ archived: true });
+    f.sqlite.prepare("UPDATE conversations SET id = ?").run(conversationId);
+    f.sqlite.prepare("UPDATE conversation_members SET conversation_id = ?").run(conversationId);
+    f.sqlite.prepare("UPDATE crowd_airports SET group_id = ?").run(String(conversationId));
+    for (const requestId of [conversationId, String(conversationId)]) {
+      expect((await f.call("group_invite_create", { conversation: requestId })).body).toBeNull();
+      expect((await f.call("group_add_members", { conversation: requestId, members: ["10002"] })).body)
+        .toEqual({ conversation_id: conversationId, members: 1 });
+    }
+    expect((await f.call("group_invite_join", { code: "abc123" }, "10002")).body).toBeNull();
+    expect(f.sqlite.prepare("SELECT 1 FROM conversation_members WHERE member = '10002'").get()).toBeUndefined();
+  });
+
   it.each(["group_invite_join", "group_add_members"])("blocks an archive immediately before the %s insertion", async (fn) => {
     const f = groupFixture();
     f.DB.before = (sql) => {
