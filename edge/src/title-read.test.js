@@ -533,7 +533,9 @@ describe("per-title boundaries", () => {
       const db = await boundDb({ activity: activityOf({ entry: { granted: [grant] } }) });
       const full = await get(db, `/api/v1/titles?owner=${USER}`);
       expect(itemOf(full.body, key)).toMatchObject({
-        label, variant, value: 1, have: true, how: "经推广作品审核通过后授予",
+        label, variant, value: 1, have: true,
+        how: key === "promotion_ambassador_l1" ? "成功邀请 5 位用户，或经推广作品审核通过后授予" : "经推广作品审核通过后授予",
+        desc: key === "promotion_ambassador_l1" ? "邀请用户或通过推广作品审核" : "推广 UniCanta 并通过作品审核",
       });
       const otherLevels = full.body.items.filter((item) => item.key.startsWith("promotion_ambassador_") && item.key !== key);
       expect(otherLevels.every((item) => !item.have && item.value === 0)).toBe(true);

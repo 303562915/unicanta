@@ -12,6 +12,7 @@ import { researchReview } from "./research-review.js";
 const MIGRATIONS = [
   "0005_identity_private.sql", "0007_comment_write_authority.sql", "0020_points_authority.sql",
   "0069_admin_console.sql", "0110_admin_management.sql", "0148_research_applications.sql",
+  "0150_research_notifications.sql",
 ].map(name => readFileSync(new URL(`../migrations/${name}`, import.meta.url), "utf8"));
 const KEY = "A".repeat(43);
 const WRONG_KEY = "B".repeat(43);
@@ -20,6 +21,7 @@ const hash = value => createHash("sha256").update(value, "utf8").digest("hex");
 const SHA = hash(KEY);
 const IP = "192.0.2.29";
 const NOW = "2027-01-02T01:00:00.000Z";
+const STAMP = "2027-01-02T01:00:00.000000Z";
 const ID = "12345678-1234-4234-8234-123456789abc";
 const OTHER_ID = "22345678-1234-4234-8234-123456789abc";
 const NEW_ID = "32345678-1234-4234-8234-123456789abc";
@@ -83,7 +85,7 @@ afterEach(() => {
 
 function seed(id, owner, status = "pending") {
   db.prepare("INSERT INTO research_applications (id, owner, status, apps_json, created_at, reviewed_at) VALUES (?, ?, ?, ?, ?, ?)")
-    .run(id, owner, status, status === "pending" ? JSON.stringify(APPS) : null, NOW, status === "pending" ? null : NOW);
+    .run(id, owner, status, status === "pending" ? JSON.stringify(APPS) : null, NOW, status === "pending" ? null : STAMP);
 }
 
 function request(action, body = {}, headers = {}, key = KEY) {
@@ -184,7 +186,7 @@ for (const surface of ["Worker", "Pages"]) describe(`standalone research review 
   });
 
   it("lists only pending metadata, escapes search and never queries inventories while listing", async () => {
-    db.prepare("UPDATE research_applications SET status = 'approved', apps_json = NULL, reviewed_at = ? WHERE id = ?").run(NOW, OTHER_ID);
+    db.prepare("UPDATE research_applications SET status = 'approved', apps_json = NULL, reviewed_at = ? WHERE id = ?").run(STAMP, OTHER_ID);
     const response = await fetchVia(surface, "list");
     expect(response.status).toBe(200);
     expectPrivate(response);
@@ -214,11 +216,18 @@ for (const surface of ["Worker", "Pages"]) describe(`standalone research review 
     const response = await fetchVia(surface, "review", request("review", payload));
     expect(response.status).toBe(200);
     expectPrivate(response);
-    expect(await response.json()).toEqual({ ok: true, id: ID, status });
+    expect(await response.json()).toEqual({ ok: true, id: ID, status, notification: "queued" });
     expect(stored()).toMatchObject({ status, apps_json: null, reviewed_at: expect.any(String) });
+    const queued = db.prepare("SELECT * FROM research_notification_outbox WHERE application_id = ?").get(ID);
+    expect(queued).toEqual({
+      application_id: ID, owner: "10001", status, created_at: stored().reviewed_at,
+      next_attempt_at: stored().reviewed_at, attempts: 0, sent_at: null, lease_until: null, cancelled: 0,
+    });
     expect(stored(OTHER_ID)).toMatchObject({ status: "pending", apps_json: JSON.stringify(APPS), reviewed_at: null });
     expect((await fetchVia(surface, "detail", request("detail", { id: ID }))).status).toBe(409);
     expect((await fetchVia(surface, "review", request("review", payload))).status).toBe(409);
+    expect(db.prepare("SELECT * FROM research_notification_outbox WHERE application_id = ?").get(ID)).toEqual(queued);
+    expect(db.prepare("SELECT count(*) AS n FROM research_notification_outbox WHERE application_id = ?").get(ID).n).toBe(1);
     const events = db.prepare("SELECT * FROM admin_audit_events").all();
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({ actor: "research-direct", role: "research-review", target_id: ID, after_json: JSON.stringify({ status }) });
@@ -231,6 +240,7 @@ for (const surface of ["Worker", "Pages"]) describe(`standalone research review 
     const responses = await Promise.all(["approve", "reject"].map(action => fetchVia(surface, "review", request("review", { id: ID, action }))));
     expect(responses.map(response => response.status).sort()).toEqual([200, 409]);
     expect(stored().apps_json).toBeNull();
+    expect(db.prepare("SELECT count(*) AS n FROM research_notification_outbox WHERE application_id = ?").get(ID).n).toBe(1);
     expect(db.prepare("SELECT count(*) AS n FROM admin_audit_events").get().n).toBe(1);
   });
 
