@@ -1,6 +1,6 @@
 # 后端事故记录：Supabase 磁盘写入长期劣化（2026-11-24 / 11-25）
 
-> **历史归档**：本文记录已退役后端的事故与当时的排查方法，相关旧探针和工作流已删除。当前服务使用 Cloudflare Workers / D1，运维入口见 [AGENTS.md 第 10、15 节](../AGENTS.md)。
+> **历史归档**：本文记录已退役后端的事故与当时的排查方法，相关旧探针和工作流已删除。当前服务使用 Cloudflare Workers / D1，运维入口见 [AGENTS.md 第 10、15 节](https://github.com/303562915/unicanta/blob/master/AGENTS.md)。
 
 > 这是一份事故复盘 + 可直接粘贴给 Supabase Support 的工单正文。
 > 项目 `unicanta`，ref `axuhfogeovtsbxokqccf`（`ap-northeast-1`），PostgreSQL 17.12，Micro 档。
