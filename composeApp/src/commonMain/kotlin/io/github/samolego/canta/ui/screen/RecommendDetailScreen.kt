@@ -97,6 +97,8 @@ import io.github.samolego.canta.data.recommend.SuggestedApp
 import io.github.samolego.canta.data.recommend.SuggestedAppVote
 import io.github.samolego.canta.data.recommend.githubOwnerOf
 import io.github.samolego.canta.data.recommend.githubProxyUrl
+import io.github.samolego.canta.data.recommend.githubApkDownloadUrls
+import io.github.samolego.canta.data.recommend.githubDownloadProxyUrls
 import io.github.samolego.canta.data.recommend.githubProjectUrl
 import io.github.samolego.canta.data.recommend.githubRepoOf
 import io.github.samolego.canta.data.recommend.githubReadmeFileTarget
@@ -279,7 +281,10 @@ import kotlin.time.ExperimentalTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import io.github.samolego.canta.data.preset.generateUuid
@@ -495,14 +500,6 @@ fun RecommendDetailScreen(
     var loadError by remember(source, key) { mutableStateOf<String?>(null) }
     /** 正在投的那一票：同一时刻只发一趟。 */
     var voting by remember(source, key) { mutableStateOf(false) }
-    /**
-     * 「下载并安装」那条流程：通道、状态、跑它的协程域。
-     *
-     * 挂在这一层而不是挂在那块 UI 上：它是 `LazyColumn` 的第 0 项，滚到评论那边就离开组合了，
-     * 自己 `remember` 的状态会回到 Idle、`rememberCoroutineScope` 的协程会被取消——一次正在跑的
-     * 下载会因为"往下滚了一下"而静默停掉。放在页面这一层，滚到哪它都继续跑，回来还能看到进度。
-     */
-    val apk = remember(source, key) { ApkSlot(scope) }
     var autoDownloadStarted by remember(source, key, autoDownload) { mutableStateOf(false) }
     val followCacheKey = "recommend:followed:$me"
     var followedApps by remember(followCacheKey) {
@@ -983,6 +980,9 @@ fun RecommendDetailScreen(
                 }
 
                 else -> {
+                    // 目录、社区和旧详情链接共用同一项目的任务，避免并发写入同一安装包。
+                    val projectKey = recommendProjectKey(loaded.url)
+                    val apk = remember(projectKey) { RecommendApkTasks.get(projectKey) }
                     // 本机装没装、装的是哪个版本、有没有新版：进页面读一次（有装过记录才会去问一次
                     // GitHub）。挂在这一层而不是那块 UI 里：那块是 `LazyColumn` 的第 0 项，往下滚到
                     // 评论就离开组合了，`LaunchedEffect` 会跟着取消、滚回来又重新跑一遍。
@@ -1002,6 +1002,7 @@ fun RecommendDetailScreen(
                         apk.readmePath = ""
                         apk.readmeHistory = emptyList()
                         apk.readmeError = null
+                        apk.readmeLoading = false
                         val repo = repository ?: return@LaunchedEffect
                         if (githubProjectUrl(loaded.url) == null) return@LaunchedEffect
                         if (source != RECOMMEND_SOURCE_APP && loaded.readmeMarkdown.isNotBlank()) return@LaunchedEffect
@@ -1047,16 +1048,15 @@ fun RecommendDetailScreen(
                         mirror = AppMirror.find(mirrorRepo)
                     }
                     /** 镜像必须指向同一 APK 资产；同 tag 的不同架构文件不能参与换源。 */
-                    fun downloadUrlsFor(tag: String, githubUrl: String): List<String> = buildList {
-                        val hit = mirror
-                        if (hit != null && hit.tag == tag && hit.url.isNotBlank() &&
-                            hit.source.substringBefore('?') == githubUrl.substringBefore('?')
-                        ) {
-                            add(hit.url)
+                    fun downloadUrlsFor(tag: String, githubUrl: String): List<String> {
+                        val matchingMirror = mirror?.takeIf { hit ->
+                            hit.tag == tag && hit.url.isNotBlank() &&
+                                hit.source.substringBefore('?') == githubUrl.substringBefore('?')
                         }
-                        githubProxyUrl(githubUrl)?.let(::add)
-                        add(githubUrl)
-                    }.distinct()
+                        return githubApkDownloadUrls(
+                            githubUrl, matchingMirror?.url, platform.isDownloadProxyActive(),
+                        )
+                    }
                     /** 下载 / 安装的文案：协程 / suspend 函数里读不了 `stringResource`，先在组合里取好。 */
                     val stageLabels = mapOf(
                         InstallStage.PREPARING to stringResource(Res.string.recommend_apk_stage_preparing),
@@ -1160,6 +1160,7 @@ fun RecommendDetailScreen(
                                         partSuffix = when (url) {
                                             githubUrl -> "s10"
                                             githubProxyUrl(githubUrl) -> "s11"
+                                            githubDownloadProxyUrls(githubUrl).firstOrNull() -> "s13"
                                             else -> "s12"
                                         },
                                         onProgress = progressCallback@{ received, total ->
@@ -1201,7 +1202,7 @@ fun RecommendDetailScreen(
                                     is UpdateDownload.Done -> {
                                         landed = download.path
                                         if (countNetworkDownload) {
-                                            scope.launch {
+                                            RecommendApkTasks.scope.launch {
                                                 repository?.recordRecommendAppDownload(loaded.url, generateUuid())
                                             }
                                         }
@@ -1325,7 +1326,7 @@ fun RecommendDetailScreen(
                      * 那份 20 条的列表：一次只挑一个包，额度也省一半。
                      */
                     val quickDownload: (ApkChannel) -> Unit = quick@{ channel ->
-                        if (busy) return@quick
+                        if (busy || apk.job?.isCompleted == false) return@quick
                         val repo = repository
                         if (repo == null) {
                             apk.flow = ApkFlow.Failed(offlineLabel)
@@ -1338,11 +1339,11 @@ fun RecommendDetailScreen(
                         apk.cachedPath = null
                         apk.showAllAssets = false
                         apk.flow = ApkFlow.Looking
-                        apk.job = apk.scope.launch {
+                        apk.launchTask(platform, otherDownloadLabel) {
                             val found = repo.githubApk(loaded.url, channel, platform.supportedAbis())
                             if (found == null) {
                                 apk.flow = ApkFlow.Failed(repo.lastError ?: noneLabel)
-                                return@launch
+                                return@launchTask
                             }
                             // 挑中的那个就是本机优先的第一条（见 [GithubApk.assets]）：架构 / 大小 / 地址都齐了。
                             apk.foundAbi = found.abi
@@ -1399,7 +1400,7 @@ fun RecommendDetailScreen(
 
                     val confirm: () -> Unit = confirm@{
                         val picked = apk.flow as? ApkFlow.VersionPick ?: return@confirm
-                        if (busy) return@confirm
+                        if (busy || apk.job?.isCompleted == false) return@confirm
                         val release = picked.release
                         if (release == null) {
                             apk.flow = ApkFlow.Failed(txtApkNoVersion)
@@ -1448,7 +1449,7 @@ fun RecommendDetailScreen(
                             )
                         }
                         // 下载源就是这一条资产：tag 用所选版本的，文件名 / 地址 / 架构用资产自己的。
-                        apk.job = apk.scope.launch {
+                        apk.launchTask(platform, otherDownloadLabel) {
                             downloadAndInstall(
                                 tag = release.tag,
                                 assetName = asset.name,
@@ -1472,17 +1473,7 @@ fun RecommendDetailScreen(
                         if (apk.flow !is ApkFlow.Downloading) return@cancel
                         val job = apk.job ?: return@cancel
                         if (job.isCancelled) return@cancel
-                        val fileName = apk.fileName
                         job.cancel()
-                        // 原任务停止写入并完成清理后，才开放同名任务重新下载。
-                        apk.scope.launch {
-                            job.join()
-                            if (apk.job !== job) return@launch
-                            if (fileName != null) platform.discardApkPartial(fileName)
-                            apk.job = null
-                            apk.fileName = null
-                            apk.flow = ApkFlow.Idle
-                        }
                         platform.showMessage("已取消下载")
                     }
 
@@ -1598,7 +1589,9 @@ fun RecommendDetailScreen(
                                         tabTouched = true
                                         // 离开「历史版本」时把版本流程收起（含还在查的 Looking）：
                                         // 否则回来时点这一格会被当成"再点一次收起"，直接跳去评论。
-                                        if (apk.flow is ApkFlow.VersionPick || apk.flow is ApkFlow.Looking) {
+                                        if (apk.flow is ApkFlow.VersionPick ||
+                                            (apk.flow is ApkFlow.Looking && apk.job?.isCompleted != false)
+                                        ) {
                                             apk.flow = ApkFlow.Idle
                                         }
                                         tab = pickedTab
@@ -1837,7 +1830,7 @@ fun RecommendDetailScreen(
                                                 if (target != null && repo != null) {
                                                     apk.readmeRequest += 1
                                                     val token = apk.readmeRequest
-                                                    apk.scope.launch {
+                                                    scope.launch {
                                                         apk.readmeLoading = true
                                                         apk.readmeError = null
                                                         val raw = repo.githubRawFile(loaded.url, target)
@@ -2423,20 +2416,51 @@ private sealed interface ApkPlan {
     data class Downgrade(val from: String, val to: String) : ApkPlan
 }
 
-/**
- * 一条「下载并安装」流程在**页面这一层**的东西：选中的通道、现在的状态、跑它的协程域。
- *
- * 为什么不干脆都放在 [RecommendApkBox] 里：那个盒子是 `LazyColumn` 的第 0 项，滚到评论区时它就
- * 离开组合了——自己 `remember` 的状态会重置成 Idle，`rememberCoroutineScope` 的协程会被取消，
- * 于是一次正在跑的下载会因为"往下滚了一下"而静默停掉。这里的协程域是页面那一个
- * （`rememberCoroutineScope()`），所以滚到哪都继续跑完，滚回来还能看见进度。
- */
-private class ApkSlot(scope: CoroutineScope) {
-    /** 跑这条流程的协程域：页面的那一个，不是盒子自己的。 */
-    val scope: CoroutineScope = scope
+/** 进程内保留正在运行的下载，以及最近查看的 16 条下载状态。只从主线程访问。 */
+private object RecommendApkTasks {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val slots = LinkedHashMap<String, ApkSlot>()
+
+    fun get(identity: String): ApkSlot {
+        val slot = slots.remove(identity) ?: ApkSlot(identity)
+        // 重新插入，使最近查看的条目排在最后。正在下载 / 安装的条目一直保留。
+        slots[identity] = slot
+        val inactive = slots.filterValues { it.job?.isCompleted != false }.keys
+        inactive.take((inactive.size - 16).coerceAtLeast(0)).forEach(slots::remove)
+        return slot
+    }
+}
+
+/** 一条推荐应用的下载、安装及重新进入页面后显示的状态。 */
+private class ApkSlot(private val taskId: String) {
 
     /** 当前这一轮下载 / 安装跑的协程；「取消下载」时 cancel 它。 */
     var job: Job? = null
+
+    fun launchTask(platform: CantaPlatform, failureLabel: String, action: suspend () -> Unit) {
+        if (job?.isCompleted == false) return
+        fileName = null
+        platform.setApkDownloadActive(taskId, true)
+        // 立即进入 try/finally，保证刚启动就取消时也能释放前台服务。
+        job = RecommendApkTasks.scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                action()
+            } catch (e: CancellationException) {
+                // 下载器已等待所有写入者退出。把清理保留在原 job 内，完成后才允许重启或淘汰。
+                runCatching { fileName?.let(platform::discardApkPartial) }
+                    .onFailure { LogUtils.w(LogUtils.UPDATE_TAG, "清理推荐下载临时文件失败：${it.message}") }
+                fileName = null
+                flow = ApkFlow.Idle
+                throw e
+            } catch (e: Exception) {
+                LogUtils.w(LogUtils.UPDATE_TAG, "推荐下载或安装失败：${e.message}")
+                flow = ApkFlow.Failed(failureLabel)
+                platform.showMessage(failureLabel)
+            } finally {
+                platform.setApkDownloadActive(taskId, false)
+            }
+        }
+    }
 
     /** 这一轮正在下的那份包的落地文件名（取消时按它清临时文件）。 */
     var fileName: String? = null
@@ -2589,13 +2613,13 @@ private class ApkSlot(scope: CoroutineScope) {
             }
         }
         installed = packageName.takeIf { it.isNotEmpty() }?.let { platform.installedApp(it) }
-        // 换条目 / 重新进页面：上一轮那句"再点一次是重装"、上一轮的判定和那个架构都说的是别的事了。
-        sameVersionNotice = null
-        plan = null
-        foundAbi = ""
-        // 缓存路径与"全部摊开"说的都是上一个条目 / 上一次选中的那一条资产：换条目先一起丢掉。
-        cachedPath = null
-        showAllAssets = false
+        if (job?.isCompleted != false && flow !is ApkFlow.VersionPick) {
+            sameVersionNotice = null
+            plan = null
+            foundAbi = ""
+            cachedPath = null
+            showAllAssets = false
+        }
         // 本机装着就问一次最新版：那是"要不要更新"唯一能替人回答的地方，也是这一页存在的理由。
         // 判据是 `installed` 而不是"这里装过"——目录条目自带包名，从商店/F-Droid 装的那一份同样
         // 该看到有没有新版。额度靠 `githubApk` 里的 64 秒缓存挡重复，翻回去再进来不会又打一次。
@@ -2624,27 +2648,6 @@ private class ApkSlot(scope: CoroutineScope) {
         latest = found?.tag
         latestPublished = found?.publishedAt.orEmpty()
     }
-}
-
-/**
- * 一条 release 资产落到更新目录里叫什么名字。
- *
- * 规则只有这一份：下载（[downloadAndInstall] → `platform.downloadUpdate`）和"上次是不是已经下过"
- * （`platform.cachedApkPath`）必须问同一个名字——问出两个名字，缓存就永远命中不了（或者更糟：
- * 命中上一版）。所以两处都从这里取，不许各写一遍。
- *
- * 名字**必须带 tag**：很多仓库每个版本的资产名是固定的（`app-release.apk`），不带 tag 的话
- * v1.0 的包还在磁盘上时升到 v2.0，会一声不响地把 v1.0 装一遍。tag 里的 `/` 之类不能进文件名，
- * 换成下划线。
- *
- * @param assetName 资产自己的文件名；空串（老逻辑只给了地址）退到 URL 尾段，再退到 `app.apk`。
- */
-private fun apkFileName(tag: String, assetName: String, downloadUrl: String): String {
-    val safeTag = tag.replace(Regex("[^A-Za-z0-9._-]"), "_")
-    val name = assetName.ifBlank {
-        downloadUrl.substringAfterLast('/').substringBefore('?')
-    }.ifBlank { "app.apk" }
-    return "$safeTag-$name"
 }
 
 /**
@@ -2691,16 +2694,23 @@ private fun launchVersionPick(
     apk.cachedPath = null
     apk.showAllAssets = false
     apk.flow = ApkFlow.Looking
-    apk.scope.launch {
+    RecommendApkTasks.scope.launch {
         if (repository == null) {
             apk.flow = ApkFlow.Failed(offlineLabel)
             return@launch
         }
         // 版本列表：abi 一起交给数据层，让它标出哪些资产适配这台机器（空表 = 认不出，不挑）。
         // null 与空表是两件事：null = 这次没查到（网络 / 限流），空表 = 查到了但一个版本都没有。
-        val releases = repository.githubReleases(entry.url, platform.supportedAbis())
+        val releases = try {
+            repository.githubReleases(entry.url, platform.supportedAbis())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            LogUtils.w(LogUtils.UPDATE_TAG, "查询推荐应用版本失败：${e.message}")
+            null
+        }
         // 查的期间用户切到别的 tab 了：这一趟结果作废，别把 flow 写回 VersionPick。
-        if (apk.flow !is ApkFlow.Looking) return@launch
+        if (apk.flow !is ApkFlow.Looking || apk.job?.isCompleted == false) return@launch
         if (releases == null) {
             apk.flow = ApkFlow.Failed(repository.lastError ?: noneLabel)
             return@launch
@@ -2755,10 +2765,7 @@ private fun launchVersionPick(
  * 为什么放在详情页里而不是又开一个弹窗：这一页本来就是"要不要装它"的答案页，装的动作贴在它下面，
  * 人不用从弹窗里记住"我要装哪个"，也少了关掉弹窗之后不知道刚才装没装上的那一步。
  *
- * **一次只跑一条**：跑着的时候卡片按钮和版本列表全灰。理由不是防手抖——下载目录是所有下载共用的
- * 那一个，两条并发会互相把对方的包删掉（`downloadUpdate` 会清同名旧包），最后两条都装不上。
- *
- * 状态与协程域都在页面那一层（[ApkSlot]），不在这块 UI 里：滚到评论区时这里会离开组合。
+ * 每条推荐应用同时只有一个下载 / 安装任务，下载卡与版本列表共用 [ApkSlot]。
  */
 @Composable
 private fun RecommendApkBox(
@@ -2777,6 +2784,7 @@ private fun RecommendApkBox(
 ) {
     val scheme = MaterialTheme.colorScheme
     val flow = apk.flow
+    val scope = rememberCoroutineScope()
     /** 有东西在跑：下载卡与下面版本列表一起禁用。 */
     val busy = flow is ApkFlow.Looking || flow is ApkFlow.Downloading || flow is ApkFlow.Installing
     /** 没连上后端时「检查更新」那一句。 */
@@ -2887,7 +2895,7 @@ private fun RecommendApkBox(
             return@check
         }
         checking = true
-        apk.scope.launch {
+        scope.launch {
             try {
                 apk.checkLatest(platform, repository, entry)
             } finally {

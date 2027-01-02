@@ -1351,6 +1351,16 @@ class AndroidCantaPlatform(
             ?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) == true
     }.getOrDefault(false)
 
+    override fun isDownloadProxyActive(): Boolean {
+        if (isVpnActive()) return true
+        return runCatching {
+            val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            val proxy = manager.defaultProxy ?: return@runCatching false
+            !proxy.host.isNullOrBlank() && proxy.port > 0 ||
+                proxy.pacFileUrl != android.net.Uri.EMPTY
+        }.getOrDefault(false)
+    }
+
     /**
      * Opens the proxy client's own screen when one is installed: connecting is a button inside that
      * app, and this is the shortest path to it. Falls back to the system VPN settings, then to the
@@ -2458,6 +2468,10 @@ class AndroidCantaPlatform(
         UpdateDownloadService.setActive(context, active)
     }
 
+    override fun setApkDownloadActive(taskId: String, active: Boolean) {
+        UpdateDownloadService.setActive(context, active, owner = "recommend:$taskId")
+    }
+
     override suspend fun downloadUpdate(
         url: String,
         fileName: String,
@@ -2492,42 +2506,61 @@ class AndroidCantaPlatform(
             segmented
         } else updateDownload.withLock {
             LogUtils.i(LogUtils.UPDATE_TAG, "分段下载不可用，退回单流：$fileName")
-            downloadUpdateLocked(url, fileName, onProgress, partSuffix, heartbeat = true)
+            downloadUpdateLocked(
+                url,
+                fileName,
+                onProgress,
+                partSuffix,
+                heartbeat = true,
+                directory = recommendedApkDirectory(fileName),
+            )
         }
         // 只在完整落盘后才清理其它源留下的临时文件。
         if (result is UpdateDownload.Done) withContext(Dispatchers.IO) { discardApkPartial(fileName) }
         return result
     }
 
+    private fun recommendedApkDirectory(fileName: String): File {
+        val updatesDirectory = context.getExternalFilesDir("updates") ?: context.filesDir
+        return File(File(updatesDirectory, "recommended"), fileName)
+    }
+
     /**
      * 手动取消下载：清掉 [fileName] 这一份包的 `.part` / `.seg*` 临时文件（含 `s$index` 源后缀）。
+     * 同时清理推荐缓存目录与旧更新根目录中同名包的临时文件。
      * 正式落地的 APK 与校验文件不动。
      */
     override fun discardApkPartial(fileName: String) {
-        val directory = context.getExternalFilesDir("updates") ?: context.filesDir
+        if (fileName.isBlank() || fileName.contains('/') || fileName.contains('\\')) return
+        val directories = listOf(
+            recommendedApkDirectory(fileName),
+            context.getExternalFilesDir("updates") ?: context.filesDir,
+        )
         val directPart = "$fileName.part"
         val directSegPrefix = "$fileName.seg"
         val sourcePrefix = "$fileName.s"
-        directory.listFiles { file ->
-            if (!file.isFile) return@listFiles false
-            val name = file.name
-            if (name == directPart) return@listFiles true
-            if (name.startsWith(directSegPrefix)) {
-                val tail = name.removePrefix(directSegPrefix)
-                return@listFiles tail.isNotEmpty() && tail.all { it.isDigit() }
-            }
-            if (name.startsWith(sourcePrefix)) {
-                val rest = name.removePrefix(sourcePrefix)
-                val dot = rest.indexOf('.')
-                if (dot <= 0) return@listFiles false
-                val source = rest.substring(0, dot)
-                if (source.isEmpty() || !source.all { it.isDigit() }) return@listFiles false
-                val tail = rest.substring(dot + 1)
-                return@listFiles tail == "part" ||
-                    (tail.startsWith("seg") && tail.length > 3 && tail.drop(3).all { it.isDigit() })
-            }
-            false
-        }?.forEach { it.delete() }
+        for (directory in directories) {
+            directory.listFiles { file ->
+                if (!file.isFile) return@listFiles false
+                val name = file.name
+                if (name == directPart) return@listFiles true
+                if (name.startsWith(directSegPrefix)) {
+                    val tail = name.removePrefix(directSegPrefix)
+                    return@listFiles tail.isNotEmpty() && tail.all { it.isDigit() }
+                }
+                if (name.startsWith(sourcePrefix)) {
+                    val rest = name.removePrefix(sourcePrefix)
+                    val dot = rest.indexOf('.')
+                    if (dot <= 0) return@listFiles false
+                    val source = rest.substring(0, dot)
+                    if (source.isEmpty() || !source.all { it.isDigit() }) return@listFiles false
+                    val tail = rest.substring(dot + 1)
+                    return@listFiles tail == "part" ||
+                        (tail.startsWith("seg") && tail.length > 3 && tail.drop(3).all { it.isDigit() })
+                }
+                false
+            }?.forEach { it.delete() }
+        }
     }
 
     /**
@@ -2547,7 +2580,7 @@ class AndroidCantaPlatform(
         onProgress: (received: Long, total: Long) -> Unit,
         partSuffix: String = "",
     ): UpdateDownload? = withContext(Dispatchers.IO) {
-        val directory = context.getExternalFilesDir("updates") ?: context.filesDir
+        val directory = recommendedApkDirectory(fileName)
         if (!directory.exists() && !directory.mkdirs() && !directory.isDirectory) return@withContext null
         val target = File(directory, fileName)
         // 与单流那条路一致：磁盘上已经有一份完整的同名包，就不重下。
@@ -2704,25 +2737,11 @@ class AndroidCantaPlatform(
         partSuffix: String = "",
         cacheKey: String = "",
         heartbeat: Boolean = false,
+        directory: File = context.getExternalFilesDir("updates") ?: context.filesDir,
     ): UpdateDownload = withContext(Dispatchers.IO) {
-        val directory = context.getExternalFilesDir("updates") ?: context.filesDir
         if (!directory.exists() && !directory.mkdirs() && !directory.isDirectory) {
             LogUtils.e(LogUtils.UPDATE_TAG, "建不了更新目录 ${directory.absolutePath}")
             return@withContext UpdateDownload.Failed(UpdateDownloadFailure.STORAGE)
-        }
-        // 每次下载都是一次天然的清理点：把公共下载目录里以前留下的旧安装包收掉
-        // （原因见 `sweepStagedApks`）。这里本来就在 IO 线程上，不额外加启动路径的 I/O。
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            runCatching {
-                val resolver = context.contentResolver
-                val collection = externalDownloadsCollection() ?: return@runCatching
-                sweepStagedApks(
-                    resolver = resolver,
-                    collection = collection,
-                    folder = "${Environment.DIRECTORY_DOWNLOADS}/Canta/",
-                    keep = fileName,
-                )
-            }
         }
         // The first caller may already have fetched this release while the second one waited for
         // the lock: the bytes are on disk, so there is nothing to download. A stable and a
@@ -3225,26 +3244,34 @@ class AndroidCantaPlatform(
     }.getOrNull()
 
     /**
-     * 更新目录里那份已经下完、却还没装成的 [fileName]；没有就回答 null。
+     * 推荐缓存目录里已经下完、还留着的 [fileName]；没有就回答 null。
      *
-     * 目录与 [downloadUpdateLocked] 完全一致（`getExternalFilesDir("updates")`，拿不到才退到
-     * `filesDir`），文件名就是调用方交给 [downloadUpdate] 的那个名字——那条路径上也正是
-     * [downloadUpdate] 会直接返回"已存在"的位置。
+     * 每份推荐包使用 `updates/recommended/<fileName>/<fileName>`，与 [downloadApk] 落盘目录一致。
+     * 兼容旧更新根目录中调用方明确指定的同名完整包，迁入推荐目录后再返回，防止自更新清理
+     * 安装中的推荐缓存。迁移失败时交由下载器重新取得安装包。
      *
      * 判据是 [isCompleteApk] 而不是 `exists()`：下载器失败时会留着半截包，`pm install` 读不了它，
      * 界面却会照着 `exists()` 画出一个骗人的「安装（已下载）」。
      *
-     * 只读：不移动、不删除、不下载，也不看 hash 与 sidecar——那是 [downloadUpdateLocked] 内部
-     * 决定"要不要重下"的事，这里只回答"能不能直接拿去装"。
+     * 完整性由 [isCompleteApk] 判断，旧缓存旁的校验文件随包一起迁移。
      *
      * [fileName] 为空或带路径分隔符时直接回答 null：拼出目录外的路径没有意义。
      */
     override fun cachedApkPath(fileName: String): String? = runCatching {
         if (fileName.isBlank()) return@runCatching null
         if (fileName.contains('/') || fileName.contains('\\')) return@runCatching null
-        val directory = context.getExternalFilesDir("updates") ?: context.filesDir
+        val directory = recommendedApkDirectory(fileName)
         val candidate = File(directory, fileName)
-        if (!candidate.isFile || !isCompleteApk(candidate)) return@runCatching null
+        if (candidate.isFile && isCompleteApk(candidate)) return@runCatching candidate.absolutePath
+        val legacyDirectory = context.getExternalFilesDir("updates") ?: context.filesDir
+        val legacy = File(legacyDirectory, fileName)
+        if (!legacy.isFile || !isCompleteApk(legacy)) return@runCatching null
+        if (!directory.isDirectory && !directory.mkdirs()) return@runCatching null
+        if (!legacy.renameTo(candidate)) return@runCatching null
+        sidecarOf(candidate).delete()
+        sidecarOf(legacy).renameTo(sidecarOf(candidate))
+        updateUrlMarker(candidate).delete()
+        updateUrlMarker(legacy).renameTo(updateUrlMarker(candidate))
         candidate.absolutePath
     }.getOrNull()
 
