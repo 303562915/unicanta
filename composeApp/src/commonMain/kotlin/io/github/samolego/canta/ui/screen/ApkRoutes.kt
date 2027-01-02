@@ -50,21 +50,41 @@ private suspend fun probeApk(url: String): Boolean = try {
 internal fun prioritizeApkRoute(urls: List<String>, first: String?): List<String> =
     urls.sortedBy { it != first }
 
-private suspend fun raceApkRoutes(urls: List<String>): List<String> {
+internal suspend fun raceApkRoutes(
+    urls: List<String>,
+    probe: suspend (String) -> Boolean = ::probeApk,
+): List<String> {
     if (urls.size < 2) return urls
+    var reachableBackup: String? = null
     val first = withTimeoutOrNull(3000L) {
         coroutineScope {
             val answers = Channel<String?>(urls.size)
-            val jobs = urls.map { url -> launch { answers.send(url.takeIf { probeApk(it) }) } }
+            val jobs = urls.map { url ->
+                async {
+                    val reachable = probe(url)
+                    answers.send(url.takeIf { reachable })
+                    reachable
+                }
+            }
             try {
-                repeat(urls.size) { answers.receive()?.let { return@coroutineScope it } }
+                repeat(urls.size) {
+                    val reachable = answers.receive() ?: return@repeat
+                    if (reachable == urls.first()) return@coroutineScope reachable
+                    reachableBackup = reachable
+                    // 备选源可用后，给网络状态决定的首选源最多 400 ms，仍受总预算约束。
+                    return@coroutineScope if (withTimeoutOrNull(400L) { jobs.first().await() } == true) {
+                        urls.first()
+                    } else {
+                        reachable
+                    }
+                }
                 null
             } finally {
                 jobs.forEach { it.cancel() }
             }
         }
     }
-    return prioritizeApkRoute(urls, first)
+    return prioritizeApkRoute(urls, first ?: reachableBackup)
 }
 
 internal sealed interface ApkRoutePlan {
@@ -75,7 +95,7 @@ internal sealed interface ApkRoutePlan {
 internal suspend fun prepareApkRoutes(
     supported: Boolean,
     urls: List<String>,
-    race: suspend (List<String>) -> List<String> = ::raceApkRoutes,
+    race: suspend (List<String>) -> List<String> = { raceApkRoutes(it) },
 ): ApkRoutePlan = if (supported) ApkRoutePlan.Ready(race(urls)) else ApkRoutePlan.Unsupported
 
 internal class ApkRouteWatch {

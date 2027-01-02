@@ -24,3 +24,25 @@ fun githubProxyUrl(url: String): String? {
     if (supported.none { trimmed.startsWith(it) }) return null
     return GITHUB_PROXY_PREFIX + trimmed
 }
+
+/** APK 下载同时保留两个加速入口，复用现有 GitHub 域名白名单。 */
+fun githubDownloadProxyUrls(url: String): List<String> {
+    val comUrl = githubProxyUrl(url) ?: return emptyList()
+    return listOf("https://gh-proxy.org/" + url.trim(), comUrl)
+}
+
+/** mirrorUrl 应由调用方核实与 GitHub 地址指向同一版本、同一 APK。 */
+fun githubApkDownloadUrls(
+    githubUrl: String,
+    mirrorUrl: String?,
+    proxyActive: Boolean,
+): List<String> {
+    val direct = githubUrl.trim().takeIf { it.isNotEmpty() }
+    val mirror = mirrorUrl?.trim()?.takeIf { it.isNotEmpty() }
+    return buildList {
+        if (proxyActive) direct?.let(::add)
+        mirror?.let(::add)
+        addAll(githubDownloadProxyUrls(githubUrl))
+        if (!proxyActive) direct?.let(::add)
+    }.distinct()
+}
