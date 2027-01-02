@@ -78,9 +78,8 @@ const META_HEADERS = {
 /**
  * 一条环境变量关掉一个写域：`EDGE_WRITE_KILL="comments,points"`（或 `all`）。
  *
- * 为什么要有：客户端的开关改不了线上，Supabase 数据面又是 402 —— 一个写域上线后行为不对时，
- * 除了回滚整个部署没有第二个刹车。这个闸让「关掉一个域」变成改一个环境变量的事。
- * 关掉之后那一域回到「边缘 503、客户端回落 Supabase」，与该域上线前的表现一致。
+ * 客户端开关改不了线上；这个闸允许通过环境变量暂停有问题的写域，无须回滚整个部署。
+ * 被暂停的写域返回 503 write_disabled，客户端保留失败提示以便稍后重试。
  *
  * `all` 只关写侧：身份、快照读、通知/称号这些读口不受影响 —— 全站一起关等于所有人白屏。
  */
@@ -231,10 +230,7 @@ export default {
 
     // 远端总闸：`EDGE_WRITE_KILL` 是一个逗号/空格分隔的域名清单（也接受 `all`），命中的域当场 503。
     //
-    // 为什么需要它：客户端那几个开关（`EDGE_WRITE_ENABLED` / `*_SNAPSHOT_READ_ENABLED`）**改不了线上**，
-    // 而 Supabase 数据面是 402 —— 万一某个写域上线后行为不对，除了回滚部署没有第二个刹车。
-    // 这个闸给了「一条环境变量关掉一个域」的能力，不用重新发版，也不用把整站拖下水。
-    // 关掉之后那一域回到「边缘 503、客户端回落 Supabase」，与这个域还没上线时的表现一致。
+    // 客户端开关改不了线上；这个闸允许暂停单个写域，被暂停的请求明确返回服务不可用。
     const killed = killedDomains(env);
     if (killed.size > 0 && request.method !== "GET" && request.method !== "HEAD") {
       const domain = domainOfPath(url.pathname);
@@ -243,8 +239,7 @@ export default {
       }
     }
 
-    // 公开身份口：客户端拿不到 SYNC_SECRET，而 Supabase 的数据面是 402（`identity_bind` 全挂），
-    // 所以这两条必须是公开的。它们只认 token 本身，按来源 IP 限速，封禁在这里就能拒。
+    // 公开身份口：客户端以 token 绑定和解析 D1 身份；按来源 IP 限速，并在这里检查封禁。
     if (url.pathname === "/api/v1/identity-bind") {
       return identityBindPublic(request, env);
     }
@@ -279,7 +274,7 @@ export default {
       return readComments(request, env);
     }
 
-    // 更新诊断上报（0012）：Supabase 402 之后 `update_report` 零写入，用户报「装不上」时没有证据。
+    // 更新诊断上报（0012）：在 D1 留下检查、下载和安装的诊断证据。
     // 遥测扩展（0027）：崩溃 / 调整 / 操作失败 / 挑战 + 事件批次。全部匿名，只以散列记限速 key。
     if (
       url.pathname === "/api/v1/crash-reports"
@@ -569,8 +564,7 @@ export default {
     );
   },
 
-  // Cron entry point. 评论写入权威已经在 D1，不再跑 Supabase outbox 同步 / 对账；
-  // 这里只保留不依赖 Supabase 的定时任务。
+  // Cron entry point：D1 内容维护、公开目录抓取和订阅通知。
   async scheduled(controller, env, ctx) {
     const scheduledAt = controller?.scheduledTime ?? Date.now();
     const task = (async () => {
@@ -596,7 +590,6 @@ export default {
       console.log(JSON.stringify({ task: "favorite_airport_notify", ...airportNotify }));
       const airportPromoNotify = await notifyFavoriteAirportPromos(env).catch(() => ({ ok: false, error: "airport_promo_notify_crashed" }));
       console.log(JSON.stringify({ task: "favorite_airport_promo_notify", ...airportPromoNotify }));
-      // 评论写入权威已经在 D1；不再从 Supabase outbox 同步或对账。
       return {
         hyperosCatalog: catalogRefresh,
         hyperosNotify: notify,

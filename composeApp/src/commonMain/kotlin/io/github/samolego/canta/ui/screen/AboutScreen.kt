@@ -137,7 +137,6 @@ import io.github.samolego.canta.generated.resources.update_channel_stable
 import io.github.samolego.canta.generated.resources.ab_anon
 import io.github.samolego.canta.generated.resources.ab_anon_mark
 import io.github.samolego.canta.generated.resources.ab_load_failed
-import io.github.samolego.canta.generated.resources.ab_no_board
 import io.github.samolego.canta.ui.component.AppCardCorner
 import io.github.samolego.canta.ui.component.AppCardInset
 import io.github.samolego.canta.ui.component.AppCardRowGap
@@ -989,7 +988,6 @@ private fun SponsorWallCard(
     // @Composable，只能在组合里读，不能在点击的 lambda 里现读（那里不是可组合上下文）。
     val groupCopied = stringResource(Res.string.about_qq_group_copied)
     // 赞助榜失败的两句话同理：写在协程里赋值，那里读不了 stringResource。
-    val noBoard = stringResource(Res.string.ab_no_board)
     val loadFailed = stringResource(Res.string.ab_load_failed)
 
     LaunchedEffect(store, reloadKey) {
@@ -1010,11 +1008,7 @@ private fun SponsorWallCard(
             if (merged.isNotEmpty()) ScreenCache.put(SPONSOR_WALL_CACHE, next)
         } else {
             // 旧榜留着看，但这次没刷到要说得出来（下面非空分支也会把这句话画出来）。
-            error = if (s.functionMissing) {
-                noBoard
-            } else {
-                s.lastError ?: loadFailed
-            }
+            error = loadFailed
         }
     }
 

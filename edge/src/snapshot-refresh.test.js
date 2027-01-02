@@ -1,17 +1,11 @@
-// `snapshot-refresh.js` 的调度级测试。
-//
-// 覆盖的是控制流与失败语义：规划 → 应用 → 回读 → 发清单；源空、源 5xx、行数不自洽各自怎么收场。
-// 它不执行真实 D1 SQL、不连 Supabase、不跑 Cron：D1 用协议级 FakeD1，源用按 `sourceSql` 精确
-// 认域的 fake fetch。
+// D1 维护控制流：规划、保留内容、评分变更、计数校验与清单提交。
 
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DOMAINS } from "./snapshot-domains.js";
 import { refreshSnapshots } from "./snapshot-refresh.js";
 
-const TOKEN = "fixture-management-pat-with-more-than-32-characters";
-
-// 每个域一条合法的源行。字段名就是各自 sourceSql 里的别名。
+// 每个域一条合法行；原有内容先映射为已存在的 D1 行。
 const FIXTURES = {
   plans: { id: 35, title: "再一次精简", note: "", brand: "Xiaomi", model: "23013RK75C", codename: "marble", rom: "HyperOS", rom_version: 1, rom_build: "1.0.2", sdk: 34, market_name: "Redmi Note 12 Turbo", packages: ["com.a", "com.b"], owner: "10003", owner_name: "开发者", created_at: "2026-12-15T00:00:00.000000Z", rebooted_at: "", is_test: 0, votes: 3, comments: 1 },
   recommendations: { id: 53, name: "v3ray", url: "https://github.com/303562915/v3ray", category: "vpn", summary: "s", license: "MIT", author: "a", author_id: "1", icon: "https://x/y.png", applied: true, created_at: "2026-12-01T00:00:00.000000Z", updated_at: "2026-12-02T00:00:00.000001Z", agrees: 2, disagrees: 0 },
@@ -39,7 +33,7 @@ const domainOf = (name) => {
   return found;
 };
 
-// package_scores / package_scores_rom 的源是 D1 本地聚合（不再是 Supabase `sourceSql`），
+// package_scores / package_scores_rom 来自 D1 本地聚合，
 // FakeD1 按这条 SQL 精确认域。
 const LOCAL_DOMAINS = new Map(
   DOMAINS.filter((domain) => domain.source === "d1").map((domain) => [
@@ -64,6 +58,7 @@ function fakeD1(seed = {}, options = {}) {
   const tables = new Map(DOMAINS.map((domain) => [domain.table, (seed[domain.domain] ?? []).map((row) => ({ ...row }))]));
   const manifest = new Map();
   const writes = [];
+  const reads = [];
 
   const rowsOf = (table) => {
     if (!tables.has(table)) tables.set(table, []);
@@ -72,11 +67,13 @@ function fakeD1(seed = {}, options = {}) {
 
   const handle = (sql, args) => {
     const compact = sql.replace(/\s+/g, " ").trim();
+    reads.push(compact);
 
     // 本地聚合源（package_scores / package_scores_rom）：真实环境是 D1 上的 SQL，
     // 这里按 localSql 认域，直接给出已聚合好的源行。
     const localDomain = LOCAL_DOMAINS.get(compact);
     if (localDomain) {
+      if (options.localErrors?.[localDomain]) throw options.localErrors[localDomain];
       if (options.localRows?.[localDomain]) return options.localRows[localDomain].map((row) => ({ ...row }));
       if (options.localPackageScores !== undefined) {
         return options.localPackageScores.map((row) => ({ ...row }));
@@ -105,6 +102,7 @@ function fakeD1(seed = {}, options = {}) {
     const inserted = compact.match(TABLE_WRITE);
     if (inserted) {
       const table = inserted[1];
+      if (options.failWrites?.has(table)) throw new Error("D1 write rejected");
       const domain = DOMAINS.find((candidate) => candidate.table === table);
       const columns = compact.slice(compact.indexOf("(") + 1, compact.indexOf(")")).split(",").map((name) => name.trim());
       const records = [];
@@ -144,6 +142,7 @@ function fakeD1(seed = {}, options = {}) {
     tables,
     manifest,
     writes,
+    reads,
     prepare(sql) {
       const statement = {
         sql,
@@ -168,442 +167,223 @@ function fakeD1(seed = {}, options = {}) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// FakeSupabase：按 sourceSql 精确认域（不认错域，也不靠关键字猜）。
-// ---------------------------------------------------------------------------------------------
-
-function fakeSupabase(overrides = {}) {
-  const calls = [];
-  const bySql = new Map(DOMAINS.filter((domain) => domain.sourceSql).map((domain) => [domain.sourceSql, domain.domain]));
-  const impl = async (url, init) => {
-    const { query } = JSON.parse(init.body);
-    const domain = bySql.get(query);
-    if (!domain) throw new Error("fakeSupabase: unexpected query");
-    calls.push({ url: String(url), domain, authorization: init.headers.Authorization });
-    const override = overrides[domain];
-    if (override?.error) throw override.error;
-    if (override?.status) return new Response(JSON.stringify({ message: "upstream failed" }), { status: override.status });
-    return new Response(JSON.stringify(override?.rows ?? [FIXTURES[domain]]), { status: 200 });
-  };
-  return { impl, calls };
+function seedContent() {
+  return Object.fromEntries(
+    DOMAINS.filter((domain) => domain.source !== "d1")
+      .map((domain) => [domain.domain, [{ ...domain.map(FIXTURES[domain.domain]), snapshot_generation: "historical" }]]),
+  );
 }
 
-function envWith(db) {
-  return { SUPABASE_ACCESS_TOKEN: TOKEN, DB: db };
-}
+const envWith = (DB) => ({ DB });
+const entryOf = (result, name) => result.domains.find((entry) => entry.domain === name);
 
-// ---------------------------------------------------------------------------------------------
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
-describe("snapshot refresh in the Worker", () => {
-  it("正常一轮：18 个域都写进去，然后才推进 loaded_at", async () => {
-    const db = fakeD1();
-    const source = fakeSupabase();
-    const result = await refreshSnapshots(envWith(db), { fetchImpl: source.impl });
+describe("D1 snapshot maintenance", () => {
+  it("保留 16 个内容域，刷新两个评分域，全部校验后才推进清单", async () => {
+    const seed = seedContent();
+    const db = fakeD1(seed);
+    const result = await refreshSnapshots(envWith(db));
 
     expect(result.ok, JSON.stringify(result)).toBe(true);
     expect(result.failed).toBe(0);
     expect(result.domains).toHaveLength(18);
     expect(result.generation).toMatch(/^sync-\d{8}T\d{6}Z$/);
     expect(result.loadedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
-
-    for (const entry of result.domains) {
-      expect(entry.ok, `${entry.domain}: ${entry.error}`).toBe(true);
-      expect(entry.inserted, `${entry.domain} inserted`).toBe(1);
-      expect(entry.updated, `${entry.domain} updated`).toBe(0);
-      expect(entry.deleted, `${entry.domain} deleted`).toBe(0);
-      expect(entry.finalCount, `${entry.domain} finalCount`).toBe(1);
-      expect(entry.durationMs).toBeGreaterThanOrEqual(0);
-    }
-
-    // 清单：17 行，且只有这一处写入 loaded_at
+    expect(result.preservedDomains).toHaveLength(16);
     expect(db.manifest.size).toBe(18);
     for (const domain of DOMAINS) {
-      const meta = db.manifest.get(domain.domain);
-      expect(meta, `${domain.domain} 缺清单行`).toBeTruthy();
-      expect(meta.loaded_at).toBe(result.loadedAt);
-      expect(meta.row_count).toBe(1);
-      expect(meta.generation).toBe(result.generation);
-      expect(db.tables.get(domain.table)).toHaveLength(1);
-      // 分页键必须是 128 位数字串，消费端按它做 keyset 分页
+      const aggregate = domain.source === "d1";
+      const entry = entryOf(result, domain.domain);
+      expect(entry, domain.domain).toMatchObject({
+        ok: true, inserted: aggregate ? 1 : 0, updated: 0, deleted: 0, finalCount: 1,
+        preserved: !aggregate, source: aggregate ? "d1-aggregate" : "d1-preserved",
+      });
+      expect(db.manifest.get(domain.domain)).toMatchObject({
+        row_count: 1, loaded_at: result.loadedAt, generation: result.generation,
+      });
       expect(db.tables.get(domain.table)[0].source_id_order).toMatch(/^\d{128}$/);
+      if (!aggregate) expect(db.tables.get(domain.table)).toEqual(seed[domain.domain]);
     }
-
-    // token 只在请求头里，绝不能出现在摘要里
-    expect(source.calls.every((call) => call.authorization === `Bearer ${TOKEN}`)).toBe(true);
-    expect(JSON.stringify(result)).not.toContain(TOKEN);
+    const firstManifest = db.writes.findIndex((write) => write.kind === "manifest");
+    expect(db.writes.slice(firstManifest).every((write) => write.kind === "manifest")).toBe(true);
   });
 
-  it("源某域 0 行而 D1 有行：该域失败、不删投影、整轮不写、loaded_at 不动", async () => {
-    const posts = domainOf("posts");
-    const existing = posts.map(FIXTURES.posts);
-    const db = fakeD1({ posts: [existing] });
-    const source = fakeSupabase({ posts: { rows: [] } });
+  it("只有 D1 binding 即可运行，完全不发外部网络请求", async () => {
+    const network = vi.fn(() => { throw new Error("unexpected network"); });
+    vi.stubGlobal("fetch", network);
+    const result = await refreshSnapshots({ DB: fakeD1(seedContent()) });
 
-    const result = await refreshSnapshots(envWith(db), { fetchImpl: source.impl });
+    expect(result.ok, JSON.stringify(result)).toBe(true);
+    expect(result.source).toBe("d1");
+    expect(network).not.toHaveBeenCalled();
+    for (const domain of DOMAINS) expect(domain.sourceSql).toBeUndefined();
+  });
+
+  it("内容快照的原始字段、分页键和生成号保持原样", async () => {
+    const row = {
+      ...domainOf("posts").map(FIXTURES.posts), id: "legacy:3", source_id_order: "8".repeat(128),
+      snapshot_generation: "original-generation",
+    };
+    const db = fakeD1({ posts: [row] });
+    const result = await refreshSnapshots(envWith(db));
+
+    expect(result.ok).toBe(true);
+    expect(db.tables.get("posts_snapshot")).toEqual([row]);
+    expect(db.writes.filter((write) => write.table === "posts_snapshot")).toEqual([]);
+    expect(entryOf(result, "posts")).toMatchObject({ unchanged: 1, inserted: 0, updated: 0, deleted: 0 });
+  });
+
+  it("评分空源且 D1 有行时整轮失败，内容和清单都不写", async () => {
+    const scores = domainOf("package_scores");
+    const existing = scores.map(FIXTURES.package_scores);
+    const db = fakeD1({ package_scores: [existing] }, { localRows: { package_scores: [] } });
+    const result = await refreshSnapshots(envWith(db));
 
     expect(result.ok).toBe(false);
-    const entry = result.domains.find((candidate) => candidate.domain === "posts");
-    expect(entry, "posts 应该有记录").toBeTruthy();
-    expect(entry.ok).toBe(false);
-    expect(entry.error).toMatch(/源返回 0 行/);
-    expect(entry.fallback).toBe(false);
-    // 其它域都不许写：规划阶段就整轮作废
-    expect(db.manifest.size).toBe(0);
+    expect(entryOf(result, "package_scores").error).toMatch(/源返回 0 行/);
+    expect(db.tables.get(scores.table)).toEqual([existing]);
     expect(db.writes).toEqual([]);
-    expect(db.tables.get(posts.table)).toHaveLength(1);
+    expect(db.manifest.size).toBe(0);
     expect(result.loadedAt).toBeNull();
   });
 
-  it("源全空且 D1 也空：正常跑完，各域 0 行、清单 row_count=0", async () => {
-    const overrides = Object.fromEntries(
-      DOMAINS.filter((domain) => domain.source !== "d1").map((domain) => [domain.domain, { rows: [] }]),
-    );
+  it("全部域空时可以正常维护，清单计数为零", async () => {
     const db = fakeD1({}, { localPackageScores: [] });
-    const source = fakeSupabase(overrides);
+    const result = await refreshSnapshots(envWith(db));
 
-    const result = await refreshSnapshots(envWith(db), { fetchImpl: source.impl });
-
-    expect(result.ok, JSON.stringify(result)).toBe(true);
-    expect(result.failed).toBe(0);
+    expect(result.ok).toBe(true);
     for (const domain of DOMAINS) {
-      expect(db.tables.get(domain.table), domain.domain).toHaveLength(0);
-      expect(db.manifest.get(domain.domain).row_count, domain.domain).toBe(0);
+      expect(db.tables.get(domain.table)).toEqual([]);
+      expect(db.manifest.get(domain.domain).row_count).toBe(0);
     }
-    expect(result.loadedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
   });
 
-  it("显式白名单允许该域空源清空", async () => {
-    const posts = domainOf("posts");
-    const existing = posts.map(FIXTURES.posts);
-    const db = fakeD1({ posts: [existing] });
-    const source = fakeSupabase({ posts: { rows: [] } });
-
-    const result = await refreshSnapshots(
-      { ...envWith(db), SNAPSHOT_REFRESH_ALLOW_EMPTY: "posts" },
-      { fetchImpl: source.impl },
-    );
+  it("显式白名单允许合法清空评分域", async () => {
+    const scores = domainOf("package_scores");
+    const db = fakeD1({ package_scores: [scores.map(FIXTURES.package_scores)] }, { localRows: { package_scores: [] } });
+    const result = await refreshSnapshots({ ...envWith(db), SNAPSHOT_REFRESH_ALLOW_EMPTY: "package_scores" });
 
     expect(result.ok, JSON.stringify(result)).toBe(true);
-    const entry = result.domains.find((candidate) => candidate.domain === "posts");
-    expect(entry).toMatchObject({ ok: true, sourceCount: 0, deleted: 1, finalCount: 0 });
-    expect(db.tables.get(posts.table)).toHaveLength(0);
-    expect(db.manifest.get("posts").row_count).toBe(0);
+    expect(entryOf(result, "package_scores")).toMatchObject({ sourceCount: 0, deleted: 1, finalCount: 0 });
+    expect(db.tables.get(scores.table)).toEqual([]);
+    expect(db.manifest.get("package_scores").row_count).toBe(0);
   });
 
-  it("冻结开关：整轮跳过，不读源、不写 D1、清单不动", async () => {
-    const existing = domainOf("posts").map(FIXTURES.posts);
-    const db = fakeD1({ posts: [existing] });
-    const source = fakeSupabase();
+  it("冻结开关跳过所有读取与写入", async () => {
+    const db = fakeD1(seedContent());
+    const result = await refreshSnapshots({ ...envWith(db), SNAPSHOT_REFRESH_FREEZE: "1" });
 
-    const result = await refreshSnapshots(
-      { ...envWith(db), SNAPSHOT_REFRESH_FREEZE: "1" },
-      { fetchImpl: source.impl },
-    );
-
-    expect(result.skipped).toBe(true);
-    expect(result.reason).toBe("frozen");
-    expect(result.ok).toBe(false);
-    expect(source.calls).toEqual([]);
+    expect(result).toMatchObject({ ok: false, skipped: true, reason: "frozen", loadedAt: null });
+    expect(db.reads).toEqual([]);
     expect(db.writes).toEqual([]);
-    expect(db.manifest.size).toBe(0);
-    expect(db.tables.get("posts_snapshot")).toHaveLength(1);
   });
 
-  it("正常更新与幽灵行删除：已有行被更新，源里消失的行被删掉", async () => {
-    const posts = domainOf("posts");
-    const existing = posts.map(FIXTURES.posts);
-    const ghost = { ...existing, id: 999, source_id_order: "9".padStart(128, "0"), title: "ghost" };
-    const db = fakeD1({ posts: [existing, ghost] });
-    const source = fakeSupabase({ posts: { rows: [{ ...FIXTURES.posts, title: "新标题" }] } });
-
-    const result = await refreshSnapshots(envWith(db), { fetchImpl: source.impl });
+  it("评分正常更新并删除聚合里消失的行，已有分页键不变", async () => {
+    const scores = domainOf("package_scores");
+    const existing = { ...scores.map(FIXTURES.package_scores), source_id_order: "7".repeat(128) };
+    const ghost = { ...existing, pkg: "com.ghost", source_id_order: "9".repeat(128) };
+    const db = fakeD1({ package_scores: [existing, ghost] }, {
+      localRows: { package_scores: [{ ...FIXTURES.package_scores, uninstalls: 99 }] },
+    });
+    const result = await refreshSnapshots(envWith(db));
 
     expect(result.ok, JSON.stringify(result)).toBe(true);
-    const entry = result.domains.find((candidate) => candidate.domain === "posts");
-    expect(entry).toMatchObject({ ok: true, sourceCount: 1, inserted: 0, updated: 1, deleted: 1, finalCount: 1 });
-    const rows = db.tables.get(posts.table);
-    expect(rows).toHaveLength(1);
-    expect(rows[0].title).toBe("新标题");
-    expect(db.manifest.get("posts").row_count).toBe(1);
+    expect(entryOf(result, "package_scores")).toMatchObject({ inserted: 0, updated: 1, deleted: 1, finalCount: 1 });
+    expect(db.tables.get(scores.table)).toMatchObject([{ pkg: existing.pkg, uninstalls: 99, source_id_order: existing.source_id_order }]);
   });
 
-  it("显式关闭 fallback（SNAPSHOT_REFRESH_STALE_FALLBACK=0）：源 500 整轮失败，一个字节都不写", async () => {
-    const db = fakeD1();
-    const source = fakeSupabase({ plans: { status: 500 } });
-
-    const result = await refreshSnapshots(
-      { ...envWith(db), SNAPSHOT_REFRESH_STALE_FALLBACK: "0" },
-      { fetchImpl: source.impl },
-    );
+  it("聚合查询失败时继续收集其他域状态，整轮不写", async () => {
+    const db = fakeD1(seedContent(), { localErrors: { package_scores: new Error("aggregation unavailable") } });
+    const result = await refreshSnapshots(envWith(db));
 
     expect(result.ok).toBe(false);
     expect(result.failed).toBe(1);
-    const entry = result.domains.find((candidate) => candidate.domain === "plans");
-    expect(entry.ok).toBe(false);
-    expect(entry.error).toMatch(/HTTP 500/);
-    expect(entry.fallback).toBe(false);
-    expect(db.manifest.size).toBe(0);
+    expect(result.domains.map((entry) => entry.domain)).toEqual(DOMAINS.map((domain) => domain.domain));
+    expect(entryOf(result, "package_scores").error).toBe("aggregation unavailable");
+    expect(entryOf(result, "package_scores_rom").ok).toBe(true);
     expect(db.writes).toEqual([]);
-    expect(result.loadedAt).toBeNull();
-    // 域级失败走 domains，不是兜底异常
     expect(result.error).toBeNull();
   });
 
-  it("18 个域都被尝试，顺序与 DOMAINS 一致", async () => {
-    const db = fakeD1();
-    const source = fakeSupabase();
-    const result = await refreshSnapshots(envWith(db), { fetchImpl: source.impl });
-    const remoteDomains = DOMAINS.filter((domain) => domain.source !== "d1");
-
-    expect(source.calls).toHaveLength(16);
-    expect(source.calls.map((call) => call.domain)).toEqual(remoteDomains.map((domain) => domain.domain));
-    expect(source.calls.some((call) => call.domain === "package_scores")).toBe(false);
-    expect(source.calls.some((call) => call.domain === "package_scores_rom")).toBe(false);
-    expect(result.domains.map((entry) => entry.domain)).toEqual(DOMAINS.map((domain) => domain.domain));
-  });
-
-  it("package_scores / package_scores_rom 只从 D1 本地源读取，不请求 Supabase", async () => {
-    const db = fakeD1();
-    const source = fakeSupabase();
-    const result = await refreshSnapshots(envWith(db), { fetchImpl: source.impl });
-
-    expect(result.ok, JSON.stringify(result)).toBe(true);
-    const entry = result.domains.find((candidate) => candidate.domain === "package_scores");
-    expect(entry).toMatchObject({ ok: true, sourceCount: 1, inserted: 1 });
-    const romEntry = result.domains.find((candidate) => candidate.domain === "package_scores_rom");
-    expect(romEntry).toMatchObject({ ok: true, sourceCount: 1, inserted: 1 });
-    expect(source.calls.map((call) => call.domain)).not.toContain("package_scores");
-    expect(source.calls.map((call) => call.domain)).not.toContain("package_scores_rom");
-    expect(domainOf("package_scores").source).toBe("d1");
-    expect(domainOf("package_scores").sourceSql).toBeUndefined();
-    expect(domainOf("package_scores").localSql).toContain("telemetry_events");
-    expect(domainOf("package_scores_rom").source).toBe("d1");
-    expect(domainOf("package_scores_rom").sourceSql).toBeUndefined();
-    expect(domainOf("package_scores_rom").localSql).toContain("telemetry_events");
-  });
-
-  it("D1 行数与源对不上：失败且不发清单", async () => {
-    const db = fakeD1({}, { dropWrites: new Set(["posts_snapshot"]) });
-    const source = fakeSupabase();
-
-    const result = await refreshSnapshots(envWith(db), { fetchImpl: source.impl });
+  it("写入后计数不匹配时不发布清单", async () => {
+    const db = fakeD1({}, { dropWrites: new Set(["package_scores_snapshot"]) });
+    const result = await refreshSnapshots(envWith(db));
 
     expect(result.ok).toBe(false);
-    const entry = result.domains.find((candidate) => candidate.domain === "posts");
-    expect(entry.ok).toBe(false);
-    expect(entry.error).toMatch(/不自洽/);
+    expect(entryOf(result, "package_scores").error).toMatch(/不自洽/);
     expect(db.manifest.size).toBe(0);
     expect(result.loadedAt).toBeNull();
   });
 
-  it("第二轮同样的源：全部 unchanged，清单时间前移", async () => {
-    const db = fakeD1();
-    const first = await refreshSnapshots(envWith(db), { fetchImpl: fakeSupabase().impl });
-    expect(first.ok).toBe(true);
+  it("D1 写失败时记录域错误并停止发布清单", async () => {
+    const db = fakeD1({}, { failWrites: new Set(["package_scores_snapshot"]) });
+    const result = await refreshSnapshots(envWith(db));
 
-    const second = await refreshSnapshots(envWith(db), { fetchImpl: fakeSupabase().impl });
-    expect(second.ok).toBe(true);
-    for (const entry of second.domains) {
-      expect(entry.inserted, `${entry.domain} 不该再插`).toBe(0);
-      expect(entry.updated, `${entry.domain} 不该判成变更（生成号不参与比较）`).toBe(0);
-      expect(entry.unchanged, `${entry.domain} 应记 unchanged`).toBe(1);
-    }
-    expect(db.manifest.get("plans").loaded_at).toBe(second.loadedAt);
+    expect(result.ok).toBe(false);
+    expect(entryOf(result, "package_scores").error).toMatch(/D1 write rejected/);
+    expect(db.manifest.size).toBe(0);
+    expect(result.loadedAt).toBeNull();
   });
 
-  it("没配 token / 没 D1 就直接说没配，不打网络", async () => {
-    const source = fakeSupabase();
-    const result = await refreshSnapshots({ DB: fakeD1() }, { fetchImpl: source.impl });
-
-    expect(result.skipped).toBe(true);
-    expect(result.reason).toBe("not_configured");
-    expect(source.calls).toEqual([]);
-  });
-
-  it("最短间隔未到就整轮跳过", async () => {
-    const db = fakeD1();
-    const done = await refreshSnapshots(envWith(db), { fetchImpl: fakeSupabase().impl });
-    expect(done.ok).toBe(true);
-
-    const source = fakeSupabase();
-    const again = await refreshSnapshots(envWith(db), { fetchImpl: source.impl, minIntervalSeconds: 900 });
-    expect(again.skipped).toBe(true);
-    expect(again.reason).toBe("interval_guard");
-    expect(source.calls).toEqual([]);
-  });
-
-  it("最短间隔也可以只配 var，不传 options", async () => {
-    const db = fakeD1();
-    const done = await refreshSnapshots(envWith(db), { fetchImpl: fakeSupabase().impl });
-    expect(done.ok).toBe(true);
-
-    const source = fakeSupabase();
-    const again = await refreshSnapshots(
-      { ...envWith(db), SNAPSHOT_REFRESH_MIN_INTERVAL_SECONDS: "900" },
-      { fetchImpl: source.impl },
-    );
-    expect(again.skipped).toBe(true);
-    expect(again.reason).toBe("interval_guard");
-    expect(source.calls).toEqual([]);
-  });
-
-  it("默认失败降级：单域源失败时保留该域 D1 行、推进 manifest，其他域正常更新", async () => {
-    const posts = domainOf("posts");
-    const existing = posts.map(FIXTURES.posts);
-    const db = fakeD1({ posts: [existing] });
-    const source = fakeSupabase({ posts: { status: 503 } });
-
-    const result = await refreshSnapshots(envWith(db), { fetchImpl: source.impl });
-
-    expect(result.ok, JSON.stringify(result)).toBe(true);
-    expect(result.failed).toBe(0);
-    expect(result.staleFallback).toBe("on-failure");
-    const entry = result.domains.find((candidate) => candidate.domain === "posts");
-    expect(entry).toMatchObject({
-      ok: true,
-      fallback: true,
-      source: "d1-frozen",
-      sourceCount: 1,
-      inserted: 0,
-      updated: 0,
-      deleted: 0,
-      unchanged: 1,
-      finalCount: 1,
-    });
-    expect(entry.error).toBeNull();
-    expect(entry.fallbackReason).toMatch(/HTTP 503/);
-    expect(result.fallbackDomains).toEqual([
-      { domain: "posts", reason: expect.stringMatching(/HTTP 503/) },
-    ]);
-
-    // 该域的 D1 行原样保留：没有 upsert / delete，也没有重写生成号。
-    expect(db.tables.get(posts.table)).toEqual([existing]);
-    expect(db.writes.filter((write) => write.table === posts.table)).toEqual([]);
-
-    // 清单仍推进，该域 row_count 与 D1 一致。
-    expect(db.manifest.size).toBe(18);
-    expect(db.manifest.get("posts")).toMatchObject({
-      row_count: 1,
-      loaded_at: result.loadedAt,
-      generation: result.generation,
-    });
-
-    // 其他域照常从源更新。
-    const plansEntry = result.domains.find((candidate) => candidate.domain === "plans");
-    expect(plansEntry).toMatchObject({ ok: true, fallback: false, source: "supabase", sourceCount: 1, inserted: 1 });
-    expect(db.manifest.get("plans").row_count).toBe(1);
-  });
-
-  it("网络错误同样触发单域失败降级", async () => {
-    const recommendations = domainOf("recommendations");
-    const existing = recommendations.map(FIXTURES.recommendations);
-    const db = fakeD1({ recommendations: [existing] });
-    const source = fakeSupabase({ recommendations: { error: new TypeError("network down") } });
-
-    const result = await refreshSnapshots(envWith(db), { fetchImpl: source.impl });
-
-    expect(result.ok, JSON.stringify(result)).toBe(true);
-    const entry = result.domains.find((candidate) => candidate.domain === "recommendations");
-    expect(entry).toMatchObject({ ok: true, fallback: true, sourceCount: 1, unchanged: 1, finalCount: 1 });
-    expect(entry.fallbackReason).toMatch(/network down/);
-    expect(db.tables.get(recommendations.table)).toEqual([existing]);
-    expect(db.manifest.get("recommendations").row_count).toBe(1);
-  });
-
-  it("源恢复后继续正常更新（降级不是粘性状态）", async () => {
-    const posts = domainOf("posts");
-    const existing = posts.map(FIXTURES.posts);
-    const db = fakeD1({ posts: [existing] });
-
-    const first = await refreshSnapshots(envWith(db), {
-      fetchImpl: fakeSupabase({ posts: { status: 500 } }).impl,
-    });
-    expect(first.ok, JSON.stringify(first)).toBe(true);
-    expect(first.domains.find((candidate) => candidate.domain === "posts").fallback).toBe(true);
-
-    const second = await refreshSnapshots(envWith(db), {
-      fetchImpl: fakeSupabase({ posts: { rows: [{ ...FIXTURES.posts, title: "恢复后的标题" }] } }).impl,
-    });
-    expect(second.ok, JSON.stringify(second)).toBe(true);
-    const entry = second.domains.find((candidate) => candidate.domain === "posts");
-    expect(entry).toMatchObject({
-      ok: true,
-      fallback: false,
-      source: "supabase",
-      sourceCount: 1,
-      inserted: 0,
-      updated: 1,
-      finalCount: 1,
-    });
-    expect(entry.fallbackReason).toBeNull();
-    expect(db.tables.get(posts.table)[0].title).toBe("恢复后的标题");
-    expect(db.manifest.get("posts").row_count).toBe(1);
-    expect(db.manifest.get("posts").generation).toBe(second.generation);
-    expect(db.manifest.get("posts").loaded_at).toBe(second.loadedAt);
-    expect(second.fallbackDomains).toEqual([]);
-  });
-
-  it("local 模式：不请求 Supabase（无 token 也可），保留全部 D1 行并推进 manifest", async () => {
-    const db = fakeD1();
-    const seed = await refreshSnapshots(envWith(db), { fetchImpl: fakeSupabase().impl });
-    expect(seed.ok).toBe(true);
-    const before = new Map(DOMAINS.map((domain) => [domain.table, JSON.stringify(db.tables.get(domain.table))]));
+  it("第二轮相同数据全部 unchanged，只写清单", async () => {
+    const db = fakeD1(seedContent());
+    expect((await refreshSnapshots(envWith(db))).ok).toBe(true);
     const writesBefore = db.writes.length;
+    const result = await refreshSnapshots(envWith(db));
 
-    const source = fakeSupabase();
-    const result = await refreshSnapshots(
-      { DB: db, SNAPSHOT_SOURCE_MODE: "local" },
-      { fetchImpl: source.impl },
-    );
-
-    expect(result.ok, JSON.stringify(result)).toBe(true);
-    expect(result.sourceMode).toBe("local");
-    expect(source.calls).toEqual([]);
-    for (const domain of DOMAINS) {
-      const entry = result.domains.find((candidate) => candidate.domain === domain.domain);
-      if (domain.source === "d1") {
-        // package_scores / package_scores_rom 的本地聚合源逻辑保持不变。
-        expect(entry.fallback, domain.domain).toBe(false);
-        expect(entry.source, domain.domain).toBe("d1");
-      } else {
-        expect(entry, domain.domain).toMatchObject({
-          ok: true,
-          fallback: true,
-          source: "d1-frozen",
-          inserted: 0,
-          updated: 0,
-          deleted: 0,
-          unchanged: 1,
-        });
-        expect(entry.fallbackReason, domain.domain).toMatch(/source_mode=local/);
-      }
-      expect(JSON.stringify(db.tables.get(domain.table)), domain.domain).toBe(before.get(domain.table));
-      expect(db.manifest.get(domain.domain).loaded_at, domain.domain).toBe(result.loadedAt);
-      expect(db.manifest.get(domain.domain).generation, domain.domain).toBe(result.generation);
-    }
-    const localWrites = db.writes.slice(writesBefore);
-    expect(localWrites.filter((write) => write.kind === "manifest")).toHaveLength(18);
-    expect(localWrites.filter((write) => write.kind !== "manifest")).toEqual([]);
+    expect(result.ok).toBe(true);
+    for (const entry of result.domains) expect(entry).toMatchObject({ inserted: 0, updated: 0, unchanged: 1, deleted: 0 });
+    expect(db.writes.slice(writesBefore)).toHaveLength(18);
+    expect(db.writes.slice(writesBefore).every((write) => write.kind === "manifest")).toBe(true);
   });
 
-  it("SNAPSHOT_REFRESH_STALE_FALLBACK=1：强制本地冻结，同样不请求 Supabase", async () => {
+  it("缺少 D1 binding 时报告未配置", async () => {
+    const result = await refreshSnapshots({});
+    expect(result).toMatchObject({ skipped: true, reason: "not_configured" });
+  });
+
+  it("最短间隔守卫可通过 options 配置", async () => {
     const db = fakeD1();
-    const seed = await refreshSnapshots(envWith(db), { fetchImpl: fakeSupabase().impl });
-    expect(seed.ok).toBe(true);
+    expect((await refreshSnapshots(envWith(db))).ok).toBe(true);
+    const writesBefore = db.writes.length;
+    const result = await refreshSnapshots(envWith(db), { minIntervalSeconds: 900 });
 
-    const source = fakeSupabase();
-    const result = await refreshSnapshots(
-      { ...envWith(db), SNAPSHOT_REFRESH_STALE_FALLBACK: "1" },
-      { fetchImpl: source.impl },
-    );
+    expect(result).toMatchObject({ skipped: true, reason: "interval_guard" });
+    expect(db.writes).toHaveLength(writesBefore);
+  });
 
-    expect(result.ok, JSON.stringify(result)).toBe(true);
-    expect(result.sourceMode).toBe("local");
-    expect(result.staleFallback).toBe("force");
-    expect(source.calls).toEqual([]);
-    const entry = result.domains.find((candidate) => candidate.domain === "posts");
-    expect(entry).toMatchObject({ ok: true, fallback: true, inserted: 0, updated: 0, deleted: 0 });
-    expect(entry.fallbackReason).toMatch(/stale_fallback=force/);
-    expect(result.fallbackDomains).toHaveLength(16);
+  it("最短间隔守卫可通过环境变量配置", async () => {
+    const db = fakeD1();
+    expect((await refreshSnapshots(envWith(db))).ok).toBe(true);
+    const result = await refreshSnapshots({ ...envWith(db), SNAPSHOT_REFRESH_MIN_INTERVAL_SECONDS: "900" });
+    expect(result).toMatchObject({ skipped: true, reason: "interval_guard" });
+  });
+
+  it("dry run 给出评分变更但不写内容或清单", async () => {
+    const db = fakeD1(seedContent());
+    const result = await refreshSnapshots(envWith(db), { dryRun: true });
+
+    expect(result.ok).toBe(true);
+    expect(result.dryRun).toBe(true);
+    expect(entryOf(result, "package_scores")).toMatchObject({ inserted: 1, finalCount: 1, statements: 0 });
+    expect(db.tables.get("package_scores_snapshot")).toEqual([]);
+    expect(db.writes).toEqual([]);
+    expect(db.manifest.size).toBe(0);
+    expect(result.loadedAt).toBeNull();
+  });
+
+  it("整轮预算耗尽时不进入写入阶段", async () => {
+    vi.spyOn(Date, "now").mockReturnValueOnce(0).mockReturnValue(1000);
+    const db = fakeD1();
+    const result = await refreshSnapshots(envWith(db), { budgetMs: 1 });
+
+    expect(result.ok).toBe(false);
+    expect(result.failed).toBe(18);
+    expect(result.domains.every((entry) => entry.error === "budget_exhausted")).toBe(true);
+    expect(db.writes).toEqual([]);
   });
 });
-

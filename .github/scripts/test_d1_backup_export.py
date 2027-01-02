@@ -629,7 +629,7 @@ class MergeNewPublicTablesTest(unittest.TestCase):
                 [{"id": 9, "title": "keep"}],
             )
 
-    def test_legacy_supabase_delta_without_flags_keeps_files_untouched(self) -> None:
+    def test_legacy_delta_without_flags_keeps_files_untouched(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             out = Path(td)
             self._write(out / "post_likes.json", [{"post_id": 1, "actor": "a"}])

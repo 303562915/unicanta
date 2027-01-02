@@ -4,7 +4,7 @@ import AdminWorkbench from '@/components/admin/AdminWorkbench.vue';
 import type { AdminActionSpec, AdminRowAction, AdminViewSpec } from '@/api/admin';
 const visibility = [{ label: '全部', value: 'all' }, { label: '公开', value: 'visible' }, { label: '仅作者可见', value: 'author_only' }, { label: '已隐藏', value: 'hidden' }];
 const kinds = [{ label: '机场', value: 'airport' }, { label: '自建', value: 'self' }, { label: '住宅', value: 'residential' }];
-const sources = [{ label: 'Edge', value: 'edge' }, { label: 'Supabase 影子', value: 'supabase' }];
+const sources = [{ label: 'Edge', value: 'edge' }, { label: '历史导入', value: 'supabase' }];
 const reviewActions: AdminRowAction[] = [
   { label: '恢复公开', action: 'airport-comment-visibility-v2', dangerous: true, when: (row) => Boolean(row.hidden) || Boolean(row.author_only), payload: (row) => ({ id: row.id, visibility: 'public', reason: '后台恢复公开' }), confirm: '确认把这条评价恢复公开？' },
   { label: '仅作者可见', action: 'airport-comment-visibility-v2', dangerous: true, when: (row) => !row.hidden && !row.author_only, payload: (row) => ({ id: row.id, visibility: 'author_only', reason: '后台设为仅作者可见' }), confirm: '确认设为仅作者可见？' },

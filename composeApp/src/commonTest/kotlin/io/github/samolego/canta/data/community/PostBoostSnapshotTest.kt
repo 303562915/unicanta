@@ -59,7 +59,7 @@ class PostBoostSnapshotTest {
                 else -> error("Unexpected route")
             }
         }
-        val store = PostStore(CommunityRpc(HttpClient(engine)), viewerKey = { "paging" })
+        val store = PostStore(CommunityClient(HttpClient(engine)), viewerKey = { "paging" })
         val first = assertNotNull(store.get(42)).boosts
         assertEquals(listOf(7L, 7L, 8L), first.map { it.id })
         assertEquals(listOf(null, 101L, 102L), first.map { it.commentId })
@@ -115,7 +115,7 @@ class PostBoostSnapshotTest {
                 }
             }
         }
-        val rpc = CommunityRpc(HttpClient(engine), identityToken = { "proof" })
+        val rpc = CommunityClient(HttpClient(engine), identityToken = { "proof" })
         val store = PostStore(rpc, viewerKey = { viewer })
         assertNotNull(store.get(42))
         val readsBeforeWrites = getCount
@@ -153,7 +153,7 @@ class PostBoostSnapshotTest {
                 respond("""{"items":[$main]}""")
             }
         }
-        val rpc = CommunityRpc(HttpClient(engine))
+        val rpc = CommunityClient(HttpClient(engine))
         val other = PostBoost(id = 3, postId = 22, body = "other")
         val otherReply = PostBoost(id = 4, postId = 22, commentId = 101, body = "reply")
         ScreenCache.put(boostCacheKey("legacy", forComments = false), listOf(other))
@@ -180,7 +180,7 @@ class PostBoostSnapshotTest {
                 respondError(HttpStatusCode.ServiceUnavailable)
             }
         }
-        val snapshot = PostBoostSnapshot(CommunityRpc(HttpClient(engine)), forComments = true)
+        val snapshot = PostBoostSnapshot(CommunityClient(HttpClient(engine)), forComments = true)
         val first = async { snapshot.read(42, "queued") }
         withTimeout(5_000L) { started.await() }
         val second = async(start = CoroutineStart.UNDISPATCHED) { snapshot.read(42, "queued") }
@@ -208,7 +208,7 @@ class PostBoostSnapshotTest {
                 respond("""{"items":[$reply]}""")
             }
         }
-        val snapshot = PostBoostSnapshot(CommunityRpc(HttpClient(engine)), forComments = true)
+        val snapshot = PostBoostSnapshot(CommunityClient(HttpClient(engine)), forComments = true)
         val first = async { snapshot.read(42, "queued") }
         withTimeout(5_000L) { started.await() }
         val second = async(start = CoroutineStart.UNDISPATCHED) { snapshot.read(42, "queued") }
@@ -243,7 +243,7 @@ class PostBoostSnapshotTest {
                 else -> error("Unexpected route")
             }
         }
-        val store = PostStore(CommunityRpc(HttpClient(engine)), viewerKey = { "overlap" })
+        val store = PostStore(CommunityClient(HttpClient(engine)), viewerKey = { "overlap" })
         assertEquals(listOf(7L, 7L), assertNotNull(store.get(42)).boosts.map { it.id })
         val pending = async { store.get(42) }
         withTimeout(5_000L) { readingBoosts.await() }
@@ -266,7 +266,7 @@ class PostBoostSnapshotTest {
             release.await()
             respond("""{"items":[]}""")
         }
-        val snapshot = PostBoostSnapshot(CommunityRpc(HttpClient(engine)), forComments = true)
+        val snapshot = PostBoostSnapshot(CommunityClient(HttpClient(engine)), forComments = true)
         ScreenCache.put(boostCacheKey("overlap", forComments = true), emptyList<PostBoost>())
         val pending = async { snapshot.read(42, "overlap") }
         withTimeout(5_000L) { started.await() }
@@ -303,7 +303,7 @@ class PostBoostSnapshotTest {
                 respond("""{"ok":true,"boost":$main}""")
             }
         }
-        val store = PostStore(CommunityRpc(HttpClient(engine)), viewerKey = { viewer })
+        val store = PostStore(CommunityClient(HttpClient(engine)), viewerKey = { viewer })
         ScreenCache.put(
             boostCacheKey(viewer, forComments = false),
             listOf(PostBoost(id = 99, postId = 42, body = "stale")),
@@ -345,7 +345,7 @@ class PostBoostSnapshotTest {
                 respond("""{"ok":true}""")
             }
         }
-        val store = PostStore(CommunityRpc(HttpClient(engine)), viewerKey = { viewer })
+        val store = PostStore(CommunityClient(HttpClient(engine)), viewerKey = { viewer })
         ScreenCache.put(
             boostCacheKey(viewer, forComments = false),
             listOf(PostBoost(id = 7, postId = 42, body = "main")),
@@ -377,7 +377,7 @@ class PostBoostSnapshotTest {
                 }
             }
         }
-        val store = PostStore(CommunityRpc(HttpClient(engine)), viewerKey = { viewer })
+        val store = PostStore(CommunityClient(HttpClient(engine)), viewerKey = { viewer })
         ScreenCache.put(
             boostCacheKey(viewer, forComments = false),
             listOf(PostBoost(id = 99, postId = 42, body = "stale")),
@@ -400,7 +400,7 @@ class PostBoostSnapshotTest {
     @Test
     fun localBoostMutationsDoNotCreateMissingCaches() {
         val snapshot = PostBoostSnapshot(
-            CommunityRpc(HttpClient(MockEngine { error("Unexpected request") })),
+            CommunityClient(HttpClient(MockEngine { error("Unexpected request") })),
             forComments = true,
         )
         val boost = PostBoost(id = 7, postId = 42, commentId = 101, body = "reply")
@@ -424,7 +424,7 @@ class PostBoostSnapshotTest {
             respond("""{"ok":true}""")
         }
         val store = PostStore(
-            CommunityRpc(HttpClient(engine)),
+            CommunityClient(HttpClient(engine)),
             viewerKey = { "delete-a" },
         )
         val mainBoost = PostBoost(id = 7, postId = 42, body = "main")
@@ -451,7 +451,7 @@ class PostBoostSnapshotTest {
             assertEquals(HttpMethod.Post, request.method)
             respond("""{"ok":true}""")
         }
-        val store = PostStore(CommunityRpc(HttpClient(engine)), viewerKey = { viewer })
+        val store = PostStore(CommunityClient(HttpClient(engine)), viewerKey = { viewer })
         val mainBoost = PostBoost(id = 6, postId = 42, body = "main")
         val removed = PostBoost(id = 7, postId = 42, commentId = 101, body = "removed")
         val sibling = PostBoost(id = 8, postId = 42, commentId = 102, body = "sibling")

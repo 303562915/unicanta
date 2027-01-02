@@ -7,8 +7,7 @@
 //
 // 数据在 D1 的 `points_ledger`（0020）：余额是 `sum(delta)`，这一条给的是那些 delta 本身。
 // SQL 与形状都在 `edge/src/points-write.js` 的 `ledgerView`。
-// 这条路由要身份（认不出就 401），客户端 `CdkStore.ledger()` 先打这里，非 2xx 再落回
-// Supabase 那条 `points_ledger` RPC。
+// 这条路由要身份（认不出就 401），客户端 `CdkStore.ledger()` 从这里读取。
 import { pointsWrite } from "../../../../edge/src/points-write.js";
 
 export async function onRequest(context) {

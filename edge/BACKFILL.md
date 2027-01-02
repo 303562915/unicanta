@@ -1,5 +1,7 @@
 # 回灌计划（Cloudflare → Supabase）
 
+> 历史归档：这份早期回灌设计已停用，相关上游同步代码与工作流已经移除。当前数据由 Cloudflare D1 维护，不执行本文的 Supabase 回灌方案；现行入口见 [README.md](README.md)。
+
 > 状态：**设计，未实施**。Supabase 数据面从 2026-12-10 起整体 402（`exceed_egress_quota`），
 > 所以这份东西现在**一行都跑不了**，写下来是为了不把"该想清楚的事"留给将来手忙脚乱的时候。
 
