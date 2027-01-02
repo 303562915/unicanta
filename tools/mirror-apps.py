@@ -45,6 +45,7 @@ BED_FOLDER = "db"  # 拼成 <ROOT>/db/app_mirror.json
 # 所以这里补一条：少了它，那个按钮就是 404。
 REQUIRED = [
     {"name": "Stellar", "url": "https://github.com/roro2239/Stellar"},
+    {"name": "TiebaLite", "url": "https://github.com/qaqmin/TiebaLite"},
 ]
 
 
