@@ -35,7 +35,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -199,6 +198,8 @@ fun FavoritesScreen(
     lookupAirportName: (Long) -> String? = { null },
     /** 读某个机场的评论总数（更新检测用）；null 表示这一趟没读到。 */
     loadAirportCommentCount: (suspend (Long) -> Int?)? = null,
+    /** Only approved accounts may load or display airport links. Opening an item still uses the gated detail route. */
+    canReadAirportMaterials: Boolean = false,
     /** 按收藏编号加载机场详情；实现方先命中本机磁盘缓存，再查询缺失编号。 */
     loadAirportDetails: (suspend (List<Long>) -> Map<Long, CommunityAirport>?)? = null,
 ) {
@@ -222,9 +223,9 @@ fun FavoritesScreen(
     var appsLoading by remember { mutableStateOf(savedApps.savedPackages().isNotEmpty()) }
     var airportIds by remember { mutableStateOf(savedAirports.savedIds()) }
     var loadedAirportIds by remember { mutableStateOf<List<Long>>(emptyList()) }
-    var airportRows by remember { mutableStateOf<List<FavoriteAirportRow>>(emptyList()) }
+    var airportRows by remember(canReadAirportMaterials) { mutableStateOf<List<FavoriteAirportRow>>(emptyList()) }
     var airportsLoading by remember { mutableStateOf(savedAirports.savedIds().isNotEmpty()) }
-    var airportDetails by remember { mutableStateOf<Map<Long, CommunityAirport>>(emptyMap()) }
+    var airportDetails by remember(canReadAirportMaterials) { mutableStateOf<Map<Long, CommunityAirport>>(emptyMap()) }
     var showMailSheet by rememberSaveable { mutableStateOf(false) }
     var sharedPlanIds by remember(savedSharedPlans) { mutableStateOf(savedSharedPlans?.savedIds().orEmpty()) }
     var planRows by remember { mutableStateOf<List<CommunityPlan>>(emptyList()) }
@@ -325,7 +326,7 @@ fun FavoritesScreen(
         }
     }
     // 收藏页从机场列表缓存按收藏 ID 补齐名称和官网链接；本机没有的编号才定向查询。
-    LaunchedEffect(airportIds, tab) {
+    LaunchedEffect(airportIds, tab, canReadAirportMaterials) {
         if (tab != 4 && tab != 5) return@LaunchedEffect
         val ids = if (tab == 5) airportIds else airportIds.take(FavoritesPage)
         if (ids.isEmpty()) {
@@ -336,7 +337,7 @@ fun FavoritesScreen(
         }
         airportsLoading = airportRows.isEmpty() || (tab == 5 && airportRows.size < airportIds.size)
         val missingIds = ids.filterNot { id -> id in airportDetails }
-        if (missingIds.isNotEmpty() && loadAirportDetails != null) {
+        if (canReadAirportMaterials && missingIds.isNotEmpty() && loadAirportDetails != null) {
             val loaded = try {
                 loadAirportDetails.invoke(missingIds).orEmpty()
             } catch (e: CancellationException) {
@@ -351,7 +352,7 @@ fun FavoritesScreen(
             val name = lookupAirportName(id)?.takeIf { it.isNotBlank() }
                 ?: airportDetails[id]?.name?.takeIf { it.isNotBlank() }
                 ?: "#$id"
-            val url = airportDetails[id]?.url?.takeIf { it.isNotBlank() }.orEmpty()
+            val url = if (canReadAirportMaterials) airportDetails[id]?.url.orEmpty() else ""
             val fresh = if (tab == 5) null else loadAirportCommentCount?.let { loader ->
                 try {
                     loader(id)
@@ -1258,7 +1259,6 @@ private fun FavoriteAirportCard(
     onToggleSave: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val uriHandler = LocalUriHandler.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1297,9 +1297,7 @@ private fun FavoriteAirportCard(
                     color = scheme.primary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.clickable {
-                        runCatching { uriHandler.openUri(row.url) }
-                    },
+                    modifier = Modifier.clickable(onClick = onOpen),
                 )
             }
             row.comments?.let { count ->

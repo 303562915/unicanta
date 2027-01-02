@@ -200,8 +200,10 @@ sealed class Screen(val route: String) {
         fun routeFor(airportId: Long, commentId: Long) = "airport/$airportId/comment/$commentId"
     }
 
+    data object ResearchApplication : Screen("research-application")
+
     /**
-     * 「机场」独立页：推荐 / 投票 / 众筹三格（见 [io.github.samolego.canta.ui.screen.AirportHubScreen]）。
+     * 「科研资料」独立页：推荐 / 投票 / 众筹三格（见 [io.github.samolego.canta.ui.screen.AirportHubScreen]）。
      *
      * 从 [Settings] 那一行点进来，**不占底栏**（以前它是底栏槽位里点亮才出现的一格）。以前机场两格
      * 挤在 [Recommendations] 的分段控件上，后来又加了众筹——三格机场加两格应用，一条分段控件上
