@@ -155,7 +155,7 @@ for (const action of [
   "airport-soft-delete", "airport-restore",
 ]) allow(action, ["airport"]);
 
-for (const action of ["sponsor-claim-review", "sponsor-claim-review-v2", "sponsor-entry-update", "sponsor-claim-reopen"]) {
+for (const action of ["sponsor-claim-review", "sponsor-claim-review-v2", "sponsor-entry-update", "sponsor-entry-delete", "sponsor-claim-reopen"]) {
   allow(action, ["sponsor"]);
 }
 

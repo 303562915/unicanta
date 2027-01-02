@@ -165,6 +165,7 @@ export type AdminActionPayloads = {
   "sponsor-entries": PageRequest & { kind?: string; hidden?: boolean; anonymous?: boolean; min_amount?: number; max_amount?: number };
   "sponsor-entry-detail": { id: string | number };
   "sponsor-entry-update": { id: string | number; name?: string; amount_yuan?: number; note?: string; anonymous?: boolean; hidden?: boolean };
+  "sponsor-entry-delete": { id: string | number };
   "points-accounts": PageRequest & { min_balance?: number; max_balance?: number };
   "points-ledger": PageRequest & { user_id?: string; reason?: string };
   "points-checkins": PageRequest & { user_id?: string };
