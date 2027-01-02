@@ -124,11 +124,12 @@ function crowdGroupReferencesSql(conversation) {
 
 function crowdGroupOpenSql(conversation) {
   // The public view exists before and after the archive migration. Keep this check in the
-  // mutation itself so an archive between the initial read and the write cannot admit a member.
+  // mutation itself so an archive or closure between the read and write cannot admit a member.
+  // Shared groups stay open while any visible project accepts participants.
   // A view/database error must fail the operation rather than retry an unguarded write.
   const groupId = `CAST(CAST(${conversation} AS INTEGER) AS TEXT)`;
   return `(NOT EXISTS (${crowdGroupReferencesSql(conversation)})
-    OR EXISTS (SELECT 1 FROM crowd_airports_visible WHERE group_id = ${groupId}))`;
+    OR EXISTS (SELECT 1 FROM crowd_airports_visible WHERE group_id = ${groupId} AND status <> 'closed'))`;
 }
 
 async function allocateId(env, column) {

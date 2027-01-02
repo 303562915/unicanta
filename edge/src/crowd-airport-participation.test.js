@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { splitStatements } from "../scripts/sql-statements.mjs";
 import { airportWrite } from "./airport-write.js";
+import { groupChatPayload } from "./chat-group.js";
 import { hmacFingerprint } from "./identity.js";
 
 const MIGRATIONS = resolve(dirname(fileURLToPath(import.meta.url)), "..", "migrations");
@@ -152,6 +153,11 @@ async function call(env, path, body, account = joiner) {
   return { status: response.status, body: await response.json() };
 }
 
+async function chatCall(env, fn, payload, account = owner) {
+  const response = await groupChatPayload({ fn, ...payload }, env, account.id);
+  return { status: response.status, body: await response.json() };
+}
+
 const pledgeCount = (env) => env.DB.get("SELECT count(*) AS n FROM crowd_airport_pledges WHERE crowd_id = ?", CROWD_ID).n;
 const membership = (env, account = joiner) => env.DB.get("SELECT * FROM conversation_members WHERE conversation_id = 138 AND member = ?", account.id);
 
@@ -162,6 +168,78 @@ describe("crowd airport participation with the complete D1 schema", () => {
     expect(await call(env, PLEDGES, { p_id: CROWD_ID })).toEqual({ status: 200, body: null });
     expect(pledgeCount(env)).toBe(0);
     expect(membership(env)).toBeNull();
+  });
+
+  it.each(["local", "snapshot"])("blocks every group admission route for an administrator-closed %s crowd", async (source) => {
+    const env = fixture({ source });
+    manage(env, { status: "closed" });
+    // Closed projects stay public; group admission must use their effective status as well.
+    expect(env.DB.get("SELECT status, group_id FROM crowd_airports_visible WHERE id = ?", CROWD_ID))
+      .toMatchObject({ status: "closed", group_id: "138" });
+    for (const invite of ["", "abc123"]) {
+      env.DB.run("UPDATE conversations SET invite_code = ? WHERE id = 138", invite);
+      expect(await chatCall(env, "group_invite_create", { conversation: 138 }))
+        .toEqual({ status: 200, body: null });
+      expect(env.DB.get("SELECT invite_code FROM conversations WHERE id = 138").invite_code).toBe(invite);
+    }
+    expect(await chatCall(env, "group_invite_join", { code: "abc123" }, joiner))
+      .toEqual({ status: 200, body: null });
+    expect(await chatCall(env, "group_add_members", { conversation: 138, members: [joiner.id, third.id] }))
+      .toEqual({ status: 200, body: { conversation_id: 138, members: 1 } });
+    expect(membership(env)).toBeNull();
+    expect(membership(env, third)).toBeNull();
+    expect(membership(env, owner)).toMatchObject({ member: owner.id });
+  });
+
+  it.each(["local", "snapshot"])("restores group admission when an administrator reopens a closed %s crowd", async (source) => {
+    const env = fixture({ source, status: "closed" });
+    manage(env, { status: "open" });
+    env.DB.run("UPDATE conversations SET invite_code = '' WHERE id = 138");
+    expect(env.DB.get("SELECT status FROM crowd_airports_visible WHERE id = ?", CROWD_ID).status).toBe("open");
+    const invite = (await chatCall(env, "group_invite_create", { conversation: 138 })).body;
+    expect(invite).toMatch(/^[a-f0-9]{12}$/);
+    expect(await chatCall(env, "group_invite_join", { code: invite }, joiner))
+      .toEqual({ status: 200, body: 138 });
+    expect(await chatCall(env, "group_add_members", { conversation: 138, members: [third.id] }))
+      .toEqual({ status: 200, body: { conversation_id: 138, members: 3 } });
+    expect(membership(env)).toMatchObject({ member: joiner.id });
+    expect(membership(env, third)).toMatchObject({ member: third.id });
+  });
+
+  it.each(["group_invite_create", "group_invite_join", "group_add_members"])("blocks an administrator close immediately before the %s write", async (fn) => {
+    const env = fixture();
+    const invite = fn === "group_invite_create" ? "" : "abc123";
+    env.DB.run("UPDATE conversations SET invite_code = ? WHERE id = 138", invite);
+    const write = fn === "group_invite_create" ? "UPDATE conversations SET invite_code" : "INSERT INTO conversation_members";
+    let injected = false;
+    env.DB.before = (sql, mode) => {
+      if (mode !== "run" || !sql.includes(write)) return;
+      injected = true;
+      env.DB.before = null;
+      manage(env, { status: "closed" });
+    };
+    const payload = fn === "group_invite_join" ? { code: invite } : { conversation: 138, members: [joiner.id] };
+    expect(await chatCall(env, fn, payload, fn === "group_invite_join" ? joiner : owner))
+      .toEqual({ status: 200, body: fn === "group_add_members" ? { conversation_id: 138, members: 1 } : null });
+    expect(injected).toBe(true);
+    expect(membership(env)).toBeNull();
+    expect(env.DB.get("SELECT invite_code FROM conversations WHERE id = 138").invite_code).toBe(invite);
+    expect(env.DB.get("SELECT status FROM crowd_airports_visible WHERE id = ?", CROWD_ID).status).toBe("closed");
+  });
+
+  it("lets an existing pledge holder reenter a closed crowd after leaving its group", async () => {
+    const env = fixture();
+    expect((await call(env, PLEDGES, { p_id: CROWD_ID })).body).toMatchObject({ pledged: true, group_id: 138 });
+    const pledge = env.DB.get("SELECT * FROM crowd_airport_pledges WHERE crowd_id = ? AND owner = ?", CROWD_ID, joiner.id);
+    expect(await chatCall(env, "conversation_leave", { conversation: 138 }, joiner))
+      .toEqual({ status: 200, body: true });
+    expect(membership(env)).toBeNull();
+    manage(env, { status: "closed" });
+    expect(await call(env, CROWDS, { action: "enter", p_id: CROWD_ID }))
+      .toEqual({ status: 200, body: { group_id: 138 } });
+    expect(membership(env)).toMatchObject({ member: joiner.id });
+    expect(env.DB.get("SELECT * FROM crowd_airport_pledges WHERE crowd_id = ? AND owner = ?", CROWD_ID, joiner.id)).toEqual(pledge);
+    expect(env.DB.get("SELECT status FROM crowd_airports_visible WHERE id = ?", CROWD_ID).status).toBe("closed");
   });
 
   it.each(["local", "snapshot"])("reopens a closed %s crowd and follows administrator target changes", async (source) => {
