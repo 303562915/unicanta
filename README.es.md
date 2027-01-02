@@ -18,13 +18,13 @@ nombre de paquete `io.github.a303562915.unicanta`, nombre en clave interno **uni
 El Canta upstream es «elige una app → pulsa la papelera → desinstala». Esta rama añade tres cosas
 **antes y después de desinstalar**: saber qué estás borrando (reglas por dispositivo + planes de la comunidad),
 poder darte cuenta de un error (señales de rescate ante bootloop + protecciones para lotes grandes)
-y **no depender de los servidores upstream** (backend de telemetría propio, autoalojable y totalmente offline).
+y **no depender de los servidores upstream** (servicio Cloudflare propio para la telemetría opcional y las funciones de comunidad).
 
 | Área | Upstream | Este fork |
 |---|---|---|
 | Idioma de la interfaz | Mayoritariamente inglés | Traducción completa al chino; nombres de apps y opciones de ajustes en chino |
 | ID de la app | `io.github.samolego.canta` | `io.github.a303562915.unicanta` |
-| Backend de telemetría | Servidor del upstream | Cloudflare Workers + D1; referencia independiente en `server/node` |
+| Backend de telemetría | Servidor del upstream | Cloudflare Workers + D1 |
 | Recomendaciones de desinstalación | Listas de debloat genéricas | Reglas de seguridad según **marca / modelo / versión de ROM** |
 | Señal de rescate ante bootloop | No existe | Nuevo evento `restored` (el build no cambió pero la app volvió a instalarse = rescate manual), se cuenta aparte en la puntuación |
 | Desinstalación masiva | Se ejecuta directamente | Antes de lotes grandes se muestra una advertencia con la lista de «paquetes instalados después del lote anterior» |
@@ -46,8 +46,6 @@ El cliente (`util/Telemetry.kt`) envía análisis opcionales de paquetes al serv
 | `GET /api/v1/package-scores` | Leer las puntuaciones globales agregadas de paquetes desde D1 |
 
 Las puntuaciones específicas de ROM también usan las instantáneas públicas sin conexión. El cliente ya no tiene un endpoint de base de datos antiguo ni un ajuste de compilación para una clave API. La compilación y la validación se ejecutan en GitHub Actions.
-
-[`server/node/`](server/node/) se conserva como implementación SQLite independiente del protocolo de telemetría original y referencia para despliegues separados; la aplicación actual usa las rutas Cloudflare anteriores.
 
 **La Proof of Work es idéntica a la del cliente en `util/Pow.kt`**, el servidor no necesita confiar en lo que reporta el cliente:
 
@@ -119,7 +117,7 @@ normal. Cloudflare D1 sirve el contenido de la comunidad; el esquema público es
 
 - `applicationId` propio; en release se activa la compresión R8 y se completan las reglas keep que faltaban;
 - Se añade tiempo límite a la descarga del wrapper de Gradle para que el CI no se quede colgado bajando la distribution;
-- `pull_request_build.yml` — comprueba las pruebas compartidas y las compilaciones Android, de escritorio y WASM para los PR.
+- `pull_request_build.yml` — comprueba las pruebas JVM compartidas y la compilación del APK de Android para los PR.
 - `build.yml` — ejecuta las pruebas y genera el Debug APK de los cambios en `master`.
 - `development-release.yml` — publica la versión preliminar `dev` firmada y continua al hacer push a `master`.
 - `release.yml` — publica una versión estable firmada con sumas de verificación y atestación mediante una etiqueta `v*` o ejecución manual.
@@ -145,7 +143,7 @@ Igual que en el upstream: necesitas Shizuku (en Android 16 se recomienda la [ver
 
 **No se compila en local**: toda la compilación y la validación se ejecutan en GitHub Actions. No hace falta preparar JDK ni caché de Gradle en local.
 
-- `pull_request_build.yml` — comprueba las pruebas compartidas y las compilaciones Android, de escritorio y WASM para los PR.
+- `pull_request_build.yml` — comprueba las pruebas JVM compartidas y la compilación del APK de Android para los PR.
 - `build.yml` — ejecuta las pruebas y genera el Debug APK de los cambios en `master`.
 - `development-release.yml` — publica la versión preliminar `dev` firmada y continua al hacer push a `master`.
 - `release.yml` — publica una versión estable firmada con sumas de verificación y atestación mediante una etiqueta `v*` o ejecución manual.
@@ -170,8 +168,8 @@ se encuentran en la implementación actual de [`edge/src/`](edge/src/).
 |---|---|
 | `composeApp/` | UI y lógica de negocio compartidas (Compose Multiplatform) |
 | `androidApp/` | Envoltorio de Android, manifiesto, iconos |
-| `desktopApp/` `webApp/` | Envoltorio de escritorio y web |
-| `server/node/` | Backend autoalojado de un solo archivo + pruebas e2e |
+| `webApp/` | código histórico del navegador (Kotlin/Wasm), actualmente sin mantenimiento ni versiones publicadas |
+| `edge/` `edge-pages/` | Worker de Cloudflare, API de D1 y rutas de Pages |
 | `docs/` | Sitio de documentación VitePress |
 | `packages/` | Paquetes auxiliares específicos de plataforma |
 

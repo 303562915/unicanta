@@ -18,13 +18,13 @@
 上流の Canta は「アプリを選ぶ → ゴミ箱をタップ → アンインストール」だけです。このブランチはその上に、
 **アンインストールの前後**に関する三つを追加しました。何を消すのかが分かる（デバイスルール + コミュニティプラン）、
 消し間違えに気づける（ブリック検知シグナル + 一括操作ガード）、そして**上流サーバーに依存しない**
-（自前のテレメトリバックエンド、完全オフラインのセルフホストも可能）ことです。
+（任意のテレメトリとコミュニティ機能は本プロジェクトの Cloudflare サービスを使用）ことです。
 
 | 項目 | 上流 | 本 fork |
 |---|---|---|
 | UI 言語 | 英語が中心 | 中国語に全面的に翻訳、アプリ名も設定項目も中国語 |
 | アプリ ID | `io.github.samolego.canta` | `io.github.a303562915.unicanta` |
-| テレメトリバックエンド | 上流サーバー | Cloudflare Workers + D1；独立した参考実装は `server/node` |
+| テレメトリバックエンド | 上流サーバー | Cloudflare Workers + D1 |
 | アンインストール推奨 | 汎用の debloat リスト | **ブランド / 機種 / ROM バージョン** で判定する安全ルール |
 | ブリック検知シグナル | なし | `restored` イベントを新設（build 番号が変わっていないのに再インストールされた = 手動復旧）。スコア判定でも独立して集計 |
 | 一括アンインストール | そのまま実行 | 大量操作の前に警告を出し、「前回のバッチ以降に新しく入ったパッケージ」を列挙 |
@@ -46,8 +46,6 @@
 | `GET /api/v1/package-scores` | D1 からパッケージの全体集計スコアを取得 |
 
 ROM 別のスコアには公開のオフラインスナップショットも使用します。クライアントに旧データベースの接続先や API キーのビルド設定はありません。ビルドと検証は GitHub Actions で行います。
-
-[`server/node/`](server/node/) は元のテレメトリプロトコルを実装した独立した SQLite 版として残しており、別の環境へ導入するための参考実装です。現在のアプリは上記の Cloudflare ルートを使用します。
 
 **Proof of Work はクライアントの `util/Pow.kt` と一致**しており、サーバーはクライアントの申告を信頼する必要がありません：
 
@@ -122,7 +120,7 @@ survived >= 50% 且上面 <= 2%                -> SAFE
 
 - 独自の `applicationId`、release では R8 圧縮を有効にし、不足していた keep ルールを補完；
 - Gradle wrapper のダウンロードにタイムアウトを設定し、distribution の取得で CI が固まるのを回避；
-- `pull_request_build.yml` — PR の共通テストと Android・デスクトップ・WASM のビルドを確認します。
+- `pull_request_build.yml` — PR の共通 JVM テストと Android APK のビルドを確認します。
 - `build.yml` — `master` の変更に対してテストと Debug APK の生成を行います。
 - `development-release.yml` — `master` への push で署名済みの継続的な `dev` プレリリースを公開します。
 - `release.yml` — `v*` タグまたは手動実行で、署名済み安定版とチェックサム、アテステーションを公開します。
@@ -148,7 +146,7 @@ survived >= 50% 且上面 <= 2%                -> SAFE
 
 **ローカルではビルドしません**。すべてのビルドと検証は GitHub Actions で行います。ローカルに JDK や Gradle キャッシュを用意する必要はありません。
 
-- `pull_request_build.yml` — PR の共通テストと Android・デスクトップ・WASM のビルドを確認します。
+- `pull_request_build.yml` — PR の共通 JVM テストと Android APK のビルドを確認します。
 - `build.yml` — `master` の変更に対してテストと Debug APK の生成を行います。
 - `development-release.yml` — `master` への push で署名済みの継続的な `dev` プレリリースを公開します。
 - `release.yml` — `v*` タグまたは手動実行で、署名済み安定版とチェックサム、アテステーションを公開します。
@@ -173,8 +171,8 @@ GitHub Actions で、クライアントのテストとビルドは `pull_request
 |---|---|
 | `composeApp/` | 共有 UI とビジネスロジック（Compose Multiplatform） |
 | `androidApp/` | Android シェル、マニフェスト、アイコン |
-| `desktopApp/` `webApp/` | デスクトップと web のシェル |
-| `server/node/` | 単一ファイルのセルフホストバックエンド + e2e テスト |
+| `webApp/` | 過去の Kotlin/Wasm ブラウザー実装のソース（現在は保守・リリースなし） |
+| `edge/` `edge-pages/` | Cloudflare Worker、D1 API、Pages ルート |
 | `docs/` | VitePress ドキュメントサイト |
 | `packages/` | プラットフォーム依存の補助パッケージ |
 

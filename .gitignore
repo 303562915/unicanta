@@ -21,8 +21,6 @@ icon.html
 
 # Legacy app module build artifacts (module is not part of the build anymore)
 app/release/
-server/node/telemetry.db
-server/node/telemetry.db-journal
 
 # Scratch space for translating the bloat list (tools/bloat_descriptions.py)
 /.bloat-work/
@@ -30,22 +28,25 @@ server/node/telemetry.db-journal
 # Retired backend credentials / endpoints remain private (never commit)
 SUPABASE.local.md
 
-# npm deps for the standalone node backend. `server/node/` only ships its test and source;
-# `server/node_modules/` was tracked by mistake because server/.gitignore anchored the path
-# as `server/node_modules/` (which resolves to server/server/node_modules/).
+# Dependencies installed by JavaScript maintenance tools and web applications.
 node_modules/
 
 # Retired database archives stay local; these patterns also protect old credentials and fixtures.
 # The active Cloudflare Worker and D1 migrations are tracked under edge/.
-/server/supabase/
-/server/test/
-/server/README.md
+/server/
 
 # Sticker source files: the copies the app ships live in composeResources/drawable as emo_*.png
 /static/
 
 # Working copies made before a risky edit
 /backups/
+
+# Local AI collaboration material, undeveloped desktop launcher and retired operations.
+/.dsh/
+/DSH_WORKFLOW.md
+/desktopApp/
+/scripts/identity-merge-36822.mjs
+/docs/backend-incident-2026-11.md
 
 # Scratch output from image/OCR probing at the repo root (.tmp-*.png/.jpg/.py): never shipped.
 /.tmp-*

@@ -17,13 +17,13 @@
 
 업스트림 Canta는 「앱 선택 → 휴지통 클릭 → 제거」뿐입니다. 이 브랜치는 그 위에 **제거 전후**의 세 가지를
 채웠습니다. 무엇을 지우는지 알고(기기 규칙 + 커뮤니티 플랜), 잘못 지웠을 때 알아채고(벽돌화 시그널 +
-대량 작업 가드), **업스트림 서버에 의존하지 않습니다**(자체 텔레메트리 백엔드, 완전 오프라인 자체 호스팅 가능).
+대량 작업 가드), **업스트림 서버에 의존하지 않습니다**(선택적 텔레메트리와 커뮤니티 기능에 자체 Cloudflare 서비스 사용).
 
 | 항목 | 업스트림 | 이 fork |
 |---|---|---|
 | UI 언어 | 영어 중심 | 중국어 전체 번역, 앱 이름과 설정 항목까지 중국어 |
 | 앱 ID | `io.github.samolego.canta` | `io.github.a303562915.unicanta` |
-| 텔레메트리 백엔드 | 업스트림 서버 | Cloudflare Workers + D1; 독립 참고 구현은 `server/node` |
+| 텔레메트리 백엔드 | 업스트림 서버 | Cloudflare Workers + D1 |
 | 제거 권장 | 범용 debloat 목록 | **브랜드 / 기기 / ROM 버전**으로 판정하는 안전 규칙 |
 | 벽돌화 시그널 | 없음 | `restored` 이벤트 신설 (build 번호가 그대로인데 다시 설치됨 = 수동 복구), 점수 판정에서 별도로 집계 |
 | 일괄 제거 | 바로 실행 | 대량 작업 전에 경고를 띄우고 「이전 배치 이후 새로 설치된 패키지」를 나열 |
@@ -45,8 +45,6 @@
 | `GET /api/v1/package-scores` | D1에서 패키지의 전체 집계 점수 조회 |
 
 ROM별 점수는 공개 오프라인 스냅샷도 사용합니다. 클라이언트에는 이전 데이터베이스 엔드포인트나 API 키 빌드 설정이 없습니다. 빌드와 검증은 GitHub Actions에서 진행합니다.
-
-[`server/node/`](server/node/)는 원래 텔레메트리 프로토콜을 구현한 독립 SQLite 버전이며, 별도 배포를 위한 참고 자료로 남겨 둡니다. 현재 앱은 위의 Cloudflare 경로를 사용합니다.
 
 **Proof of Work는 클라이언트 `util/Pow.kt` 와 동일**하며, 서버는 클라이언트의 보고를 신뢰할 필요가 없습니다.
 
@@ -118,7 +116,7 @@ survived >= 50% 且上面 <= 2%                -> SAFE
 
 - 자체 `applicationId`, release는 R8 축소를 켜고 빠진 keep 규칙을 보완;
 - Gradle wrapper 다운로드에 타임아웃을 걸어 distribution을 받다 CI가 멈추는 것을 방지;
-- `pull_request_build.yml` — PR의 공통 테스트와 Android, desktop, WASM 빌드를 확인합니다.
+- `pull_request_build.yml` — PR의 공통 JVM 테스트와 Android APK 빌드를 확인합니다.
 - `build.yml` — `master` 변경 사항의 테스트를 실행하고 Debug APK를 생성합니다.
 - `development-release.yml` — `master`에 push하면 서명된 `dev` 프리릴리스를 지속적으로 갱신합니다.
 - `release.yml` — `v*` 태그 또는 수동 실행으로 서명된 안정 버전과 체크섬, 증명을 게시합니다.
@@ -143,7 +141,7 @@ survived >= 50% 且上面 <= 2%                -> SAFE
 
 **로컬 빌드는 하지 않습니다**. 모든 빌드와 검증은 GitHub Actions에서 진행합니다. 로컬에 JDK나 Gradle 캐시를 준비할 필요가 없습니다.
 
-- `pull_request_build.yml` — PR의 공통 테스트와 Android, desktop, WASM 빌드를 확인합니다.
+- `pull_request_build.yml` — PR의 공통 JVM 테스트와 Android APK 빌드를 확인합니다.
 - `build.yml` — `master` 변경 사항의 테스트를 실행하고 Debug APK를 생성합니다.
 - `development-release.yml` — `master`에 push하면 서명된 `dev` 프리릴리스를 지속적으로 갱신합니다.
 - `release.yml` — `v*` 태그 또는 수동 실행으로 서명된 안정 버전과 체크섬, 증명을 게시합니다.
@@ -168,8 +166,8 @@ GitHub Actions에서 클라이언트 테스트와 빌드는 `pull_request_build.
 |---|---|
 | `composeApp/` | 공유 UI와 비즈니스 로직(Compose Multiplatform) |
 | `androidApp/` | Android 셸, 매니페스트, 아이콘 |
-| `desktopApp/` `webApp/` | 데스크톱과 web 셸 |
-| `server/node/` | 단일 파일 자체 호스팅 백엔드 + e2e 테스트 |
+| `webApp/` | 과거 Kotlin/Wasm 브라우저 소스 (현재 유지보수·배포하지 않음) |
+| `edge/` `edge-pages/` | Cloudflare Worker, D1 API 및 Pages 경로 |
 | `docs/` | VitePress 문서 사이트 |
 | `packages/` | 플랫폼 관련 보조 패키지 |
 

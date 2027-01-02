@@ -17,13 +17,13 @@ Paketname `io.github.a303562915.unicanta`, interne Codename **unicanta**.
 
 Upstream Canta ist „App auswählen → Papierkorb antippen → deinstallieren“. Dieser Branch ergänzt darauf die drei Dinge **vor und nach dem Deinstallieren**:
 zu wissen, was man löscht (Geräteregeln + Community-Pläne), Fehlgriffe zu erkennen (Rettungssignale + Batch-Schutz) und
-**nicht vom Upstream-Server abhängig** zu sein (eigenes Telemetrie-Backend, vollständig offline selbst hostbar).
+**nicht vom Upstream-Server abhängig** zu sein (eigener Cloudflare-Dienst für optionale Telemetrie und Community-Funktionen).
 
 | Bereich | Upstream | Dieser Fork |
 |---|---|---|
 | UI-Sprache | überwiegend Englisch | vollständige chinesische Übersetzung, App-Namen und Einstellungen auf Chinesisch |
 | App-ID | `io.github.samolego.canta` | `io.github.a303562915.unicanta` |
-| Telemetrie-Backend | Upstream-Server | Cloudflare Workers + D1; eigenständige Referenz unter `server/node` |
+| Telemetrie-Backend | Upstream-Server | Cloudflare Workers + D1 |
 | Deinstallations-Empfehlungen | allgemeine Debloat-Listen | Sicherheitsregeln nach **Marke / Modell / ROM-Version** |
 | Rettungssignal | keins | neues `restored`-Event (Build unverändert, aber wieder installiert = manuelle Rettung), fließt separat in die Bewertung ein |
 | Massen-Deinstallation | direkt ausgeführt | Warnung vor großen Mengen mit Auflistung der „seit dem letzten Batch neu installierten Pakete“ |
@@ -45,8 +45,6 @@ Der Client (`util/Telemetry.kt`) sendet optionale Paketanalysen an den Cloudflar
 | `GET /api/v1/package-scores` | Globale aggregierte Paketbewertungen aus D1 lesen |
 
 ROM-spezifische Bewertungen verwenden außerdem die öffentlichen Offline-Snapshots. Der Client hat keinen alten Datenbank-Endpunkt und keine Build-Einstellung für einen API-Key mehr. Builds und Validierung laufen in GitHub Actions.
-
-[`server/node/`](server/node/) bleibt eine eigenständige SQLite-Implementierung des ursprünglichen Telemetrieprotokolls als Referenz für separate Deployments. Die aktuelle App nutzt die oben genannten Cloudflare-Routen.
 
 **Proof of Work stimmt mit dem Client `util/Pow.kt` überein**, der Server muss den Angaben des Clients nicht vertrauen:
 
@@ -121,7 +119,7 @@ normale Ranking ein. Die Community-Inhalte werden von Cloudflare D1 bereitgestel
 
 - eigene `applicationId`, Release mit R8-Kompression und ergänzten fehlenden Keep-Regeln;
 - Timeout beim Download des Gradle wrapper, damit CI nicht beim Laden der Distribution hängen bleibt;
-- `pull_request_build.yml` — prüft für PRs die gemeinsamen Tests sowie Android-, Desktop- und WASM-Builds.
+- `pull_request_build.yml` — prüft für PRs die gemeinsamen JVM-Tests und den Android-APK-Build.
 - `build.yml` — führt für Änderungen auf `master` die Tests aus und erzeugt das Debug-APK.
 - `development-release.yml` — veröffentlicht bei einem Push auf `master` die fortlaufende signierte `dev`-Vorabversion.
 - `release.yml` — veröffentlicht per `v*`-Tag oder manuellem Start einen signierten stabilen Release mit Prüfsummen und Attestierung.
@@ -147,7 +145,7 @@ Wie Upstream: Shizuku erforderlich (für Android 16 wird der [Fork](https://gith
 
 **Keine lokalen Builds**: Alle Builds und Prüfungen laufen in GitHub Actions. Lokal müssen weder JDK noch Gradle-Cache eingerichtet werden.
 
-- `pull_request_build.yml` — prüft für PRs die gemeinsamen Tests sowie Android-, Desktop- und WASM-Builds.
+- `pull_request_build.yml` — prüft für PRs die gemeinsamen JVM-Tests und den Android-APK-Build.
 - `build.yml` — führt für Änderungen auf `master` die Tests aus und erzeugt das Debug-APK.
 - `development-release.yml` — veröffentlicht bei einem Push auf `master` die fortlaufende signierte `dev`-Vorabversion.
 - `release.yml` — veröffentlicht per `v*`-Tag oder manuellem Start einen signierten stabilen Release mit Prüfsummen und Attestierung.
@@ -172,8 +170,8 @@ aktuellen Implementierung unter [`edge/src/`](edge/src/).
 |---|---|
 | `composeApp/` | gemeinsame UI und Geschäftslogik (Compose Multiplatform) |
 | `androidApp/` | Android-Hülle, Manifest, Icon |
-| `desktopApp/` `webApp/` | Desktop- und Web-Hülle |
-| `server/node/` | selbst gehostetes Einzeldatei-Backend + e2e-Test |
+| `webApp/` | historischer Browser-Quellcode (Kotlin/Wasm), derzeit ohne Pflege oder Release |
+| `edge/` `edge-pages/` | Cloudflare Worker, D1-API und Pages-Routen |
 | `docs/` | VitePress-Dokumentationsseite |
 | `packages/` | plattformspezifische Hilfspakete |
 
