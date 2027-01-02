@@ -77,6 +77,8 @@ sealed class Screen(val route: String) {
     data object Rules : Screen("rules")
 
     data object Tweaks : Screen("tweaks")
+    /** Root-only management of launcher entries, linked from the ROM tools page. */
+    data object LauncherApps : Screen("launcher-apps")
     /** 调试开关：直切 USB / 无线调试，按应用自动关（照 debugger-kit 搬过来）。由工具页入口打开。 */
     data object DebugSwitch : Screen("debug-switch")
     /** SIM 国家码与运营商覆盖页，由工具页入口打开。 */

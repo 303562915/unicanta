@@ -167,6 +167,8 @@ class DhizukuCantaHandler(
 
     override suspend fun launcherIconHidden(packageName: String): Boolean? = null
 
+    override suspend fun launcherEntries(): List<LauncherEntry> = emptyList()
+
     override suspend fun setLauncherIconHidden(packageName: String, hidden: Boolean): TweakRun =
         TweakRun(ok = false, failure = TweakFailure.Unsupported)
 

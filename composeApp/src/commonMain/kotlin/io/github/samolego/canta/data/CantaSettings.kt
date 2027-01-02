@@ -252,6 +252,7 @@ class CantaSettings(
     val showStoreTabFlow = field { it.showStoreTab }
     /** 底栏要不要给机场页（推荐 / 投票 / 众筹）留一格。 */
     val showAirportTabFlow = field { it.showAirportTab }
+    val filterTweaksToDeviceFlow = field { it.filterTweaksToDevice }
     val bottomBarOrderFlow = field { it.bottomBarOrder }
     /** Physics-driven ball motion in the settings Dock; defaults off. */
     val dockBallMotionEnabledFlow = field { it.dockBallMotionEnabled }
@@ -584,6 +585,7 @@ class CantaSettings(
     suspend fun setShowPostsTab(show: Boolean) = update { it.copy(showPostsTab = show) }
     suspend fun setShowStoreTab(show: Boolean) = update { it.copy(showStoreTab = show) }
     suspend fun setShowAirportTab(show: Boolean) = update { it.copy(showAirportTab = show) }
+    suspend fun setFilterTweaksToDevice(enabled: Boolean) = update { it.copy(filterTweaksToDevice = enabled) }
     suspend fun setBottomBarOrder(order: String) = update { it.copy(bottomBarOrder = order) }
     suspend fun setDockBallMotionEnabled(enabled: Boolean) = update { it.copy(dockBallMotionEnabled = enabled) }
     suspend fun setRecommendationsListMode(list: Boolean) = update { it.copy(recommendationsListMode = list) }

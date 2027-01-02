@@ -622,6 +622,8 @@ data class AppSettingsProto(
     @ProtoNumber(111) val discoverySurveyPendingLink: String = "",
     /** 匿名问卷提交的固定随机幂等 ID，避免离线重试重复计数。 */
     @ProtoNumber(112) val discoverySurveyPendingId: String = "",
+    /** Show only tools belonging to this phone's vendor; off by default. */
+    @ProtoNumber(113) val filterTweaksToDevice: Boolean = false,
 )
 
 /**

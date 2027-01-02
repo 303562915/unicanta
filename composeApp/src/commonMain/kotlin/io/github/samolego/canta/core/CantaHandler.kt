@@ -300,8 +300,14 @@ interface CantaHandler {
     /** Whether launcher component visibility can be changed through this handler. */
     val supportsLauncherIconControl: Boolean get() = false
 
+    /** Whether this user can request a local root route for launcher management. */
+    val canRequestLauncherIconControl: Boolean get() = false
+
     /** Current launcher-icon state; null when this package has no visible launcher component. */
     suspend fun launcherIconHidden(packageName: String): Boolean? = null
+
+    /** Entries with a launchable activity on the selected user. Empty where the platform cannot list local launchers. */
+    suspend fun launcherEntries(): List<LauncherEntry> = emptyList()
 
     /** Hides or restores launcher components without freezing or disabling the package itself. */
     suspend fun setLauncherIconHidden(packageName: String, hidden: Boolean): TweakRun =
