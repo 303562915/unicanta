@@ -72,14 +72,16 @@ jobs:
           keep_release_ids = set()
           stable = [release for release in published if not release["prerelease"]]
           development = [release for release in published if release["prerelease"] and release["tag_name"] == "dev"]
-          if stable:
-              latest = max(stable, key=timestamp)
-              keep_release_ids.add(latest["id"])
-              print(f"Keeping latest stable release {latest['tag_name']}")
-          if development:
-              latest = max(development, key=timestamp)
-              keep_release_ids.add(latest["id"])
-              print(f"Keeping development release {latest['tag_name']}")
+          if not stable or not development:
+              raise RuntimeError(
+                  "Expected both a published stable release and the dev prerelease; "
+                  "refusing to delete any releases."
+              )
+          latest_stable = max(stable, key=timestamp)
+          latest_development = max(development, key=timestamp)
+          keep_release_ids.update({latest_stable["id"], latest_development["id"]})
+          print(f"Keeping latest stable release {latest_stable['tag_name']}")
+          print(f"Keeping development release {latest_development['tag_name']}")
 
           old_releases = [release for release in published if release["id"] not in keep_release_ids]
           deleted_releases = []
