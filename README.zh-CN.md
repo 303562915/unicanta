@@ -23,7 +23,7 @@
 |---|---|---|
 | 界面语言 | 英文为主 | 中文全量翻译，应用名与设置项都是中文 |
 | 应用 ID | `io.github.samolego.canta` | `io.github.a303562915.unicanta` |
-| 遥测后端 | 上游服务器 | 自建 Supabase 项目，或 `server/node` 单文件自托管 |
+| 遥测后端 | 上游服务器 | Cloudflare Workers + D1；`server/node` 保留为独立参考实现 |
 | 卸载建议 | 通用 debloat 列表 | 按 **品牌 / 机型 / ROM 版本** 判定的安全规则 |
 | 救砖信号 | 无 | 新增 `restored` 事件（build 未变却被装回 = 人工救砖），单独计入判分 |
 | 批量卸载 | 直接执行 | 大批量前弹告警，列出「上一批之后新装的包」 |
@@ -34,27 +34,19 @@
 
 ## 主要改动
 
-### 1. 自建遥测后端
+### 1. Cloudflare 遥测
 
-客户端 `util/Telemetry.kt` 只认四个 RPC，所以换后端只是换两个常量：
+客户端（`util/Telemetry.kt`）把可选的应用包分析发送到本项目的 Cloudflare 服务。Worker 源码和 D1 迁移公开在 [`edge/`](edge/)。
 
-| RPC | 请求 | 返回 |
-|---|---|---|
-| `challenge` | `{}` | `{challenge, sig}`，一次性、10 分钟有效 |
-| `record` | `{payload, challenge, sig, x}` | `{ok, accepted}` |
-| `package_scores` | `{}` | 每个包的全局聚合 |
-| `package_scores_for` | `{p_rom, p_rom_version}` | 指定 ROM（`-1` = 家族级）的聚合 |
+| 接口 | 用途 |
+|---|---|
+| `POST /api/v1/telemetry-challenges` | 签发一次性的工作量证明挑战 |
+| `POST /api/v1/telemetry-events` | 校验并接收匿名应用包事件 |
+| `GET /api/v1/package-scores` | 从 D1 读取全局聚合的应用包评分 |
 
-服务端两种实现，协议完全一致。公开仓库里只发布自托管版本；**托管数据库那一侧（schema、迁移、
-判分 fixture 与部署说明）不随仓库发布**，只保留在作者本地。
+按 ROM 区分的评分也会使用公开的离线快照。客户端不再提供旧数据库端点或 API key 构建参数；构建与验证统一在 GitHub Actions 运行。
 
-- **单文件自托管**：`server/node/server.mjs`，内置 SQLite（`node:sqlite`，不编译原生模块），
-  `node server.mjs` 就能起，环境变量 `PORT` / `DB_PATH` / `RETENTION_DAYS` / `POW_K`。
-
-客户端默认指向自建项目。构建只在 **GitHub Actions** 里进行，每次 push 自动触发
-（测试 → Debug APK → Release APK，见 `.github/workflows/build.yml`）；**本地不编译**，
-需要切换遥测后端时在 Actions 里通过 `-Pcanta.telemetry.baseUrl` /
-`-Pcanta.telemetry.apiKey` 传入即可。
+[`server/node/`](server/node/) 保留为原遥测协议的独立 SQLite 实现，供单独部署时参考；当前应用使用上面的 Cloudflare 接口。
 
 **Proof of Work 与客户端 `util/Pow.kt` 一致**，服务端不需要信任客户端上报：
 
@@ -90,8 +82,7 @@ survived >= 50% 且上面 <= 2%                -> SAFE
 
 `util/SafetyRules.kt` 把「这个包能不能删」从包名判断升级为**设备判断**：
 规则来自 `files/safety_rules.json`，按 `brand / model / rom / romVersion` 匹配，
-产出 `SAFE` / `RISKY` / `CRITICAL` 三档。设备画像（含 fingerprint）只在本机使用，
-**不上传**——这正是遥测承诺不发的东西。
+产出 `SAFE` / `RISKY` / `CRITICAL` 三档。规则匹配在本机完成。
 
 `SafetyRulesScreen` 两个页签：本机规则的命中情况 + 社区方案入口。
 
@@ -99,7 +90,7 @@ survived >= 50% 且上面 <= 2%                -> SAFE
 
 `data/community/PlanRepository.kt`：方案 = 一台手机删掉的一批包，且已被一次重启验证。
 支持上传、完整阅读、点赞、评论；每次安装有独立身份，只有上传者本人能删自己的方案；
-测试性上传会被标记，不进正常排名。这些对象由服务端数据库提供，其 schema 不随公开仓库发布。
+测试性上传会被标记，不进正常排名。社区内容由 Cloudflare D1 提供，公开 schema 见 [`edge/migrations/`](edge/migrations/)，访问规则见 [`edge/src/`](edge/src/)。
 
 ### 5. 界面重构
 
@@ -123,10 +114,10 @@ survived >= 50% 且上面 <= 2%                -> SAFE
 
 - 自有 `applicationId`，release 开 R8 压缩并补齐缺失的 keep 规则；
 - Gradle wrapper 下载加超时，避免 CI 卡死在拉 distribution；
-- **不在本地编译**：`build.yml` 在**每次 push** 时自动构建——测试 → Debug APK →
-  Release APK（配置了签名密钥才跑），产物与测试报告以 artifact 保留；
-- `fork-ci.yml` 在**每个分支**上跑通用测试并产出 debug APK，支持 `workflow_dispatch`
-  时覆盖遥测端点与 key（`telemetry_base_url` / `telemetry_api_key`）。
+- `pull_request_build.yml` — 为 PR 检查共享测试以及 Android、桌面和 WASM 构建。
+- `build.yml` — 为 `master` 上的改动运行测试并生成 Debug APK。
+- `development-release.yml` — push 到 `master` 后发布持续更新的签名 `dev` 开发版。
+- `release.yml` — 通过 `v*` tag 或手动触发发布签名稳定版、校验和与来源证明。
 
 ---
 
@@ -145,41 +136,23 @@ survived >= 50% 且上面 <= 2%                -> SAFE
 
 ## 构建
 
-**不在本地编译**：所有编译都发生在 GitHub Actions 里，**每次 push 自动触发**
-（`push` 到任何分支，含 `workflow_dispatch` 手动触发）。
+**不在本地构建**：所有构建与验证都在 GitHub Actions 运行，无需在本地准备 JDK 或 Gradle 缓存。
 
-见 [`.github/workflows/build.yml`](.github/workflows/build.yml)，一次完整构建包含：
+- `pull_request_build.yml` — 为 PR 检查共享测试以及 Android、桌面和 WASM 构建。
+- `build.yml` — 为 `master` 上的改动运行测试并生成 Debug APK。
+- `development-release.yml` — push 到 `master` 后发布持续更新的签名 `dev` 开发版。
+- `release.yml` — 通过 `v*` tag 或手动触发发布签名稳定版、校验和与来源证明。
 
-1. **测试**：`:composeApp:desktopTest`，失败即阻断后面的构建；
-2. **Debug APK**：`:androidApp:assembleDebug`，产物与 SHA-256 上传为 artifact；
-3. **Release APK**：`:androidApp:assembleRelease`（R8 压缩），仅当仓库配置了签名密钥
-   `CANTA_KEYSTORE_BASE64`（另需 `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD`）时执行，
-   未配置则该任务自动跳过，测试与 Debug APK 照常产出。**master 推送时这个 job 不跑**：
-   同一次 push 里 `development-release.yml` 已经产出签名 APK，再编一遍只是白烧 runner；
-   手动 `workflow_dispatch` 时仍然会跑。
+## 验证
 
-要临时指向别的遥测后端，用 `fork-ci.yml` 的 `telemetry_base_url` / `telemetry_api_key`
-两个 dispatch 输入（`build.yml` 没有这组输入）。本地不需要准备 JDK 或 Gradle 缓存。
-
-## 本地回归
-
-```bash
-# 自托管单文件后端
-cd server/node && node test/e2e.test.mjs
-```
-
-覆盖：正常写入、challenge 重放被拒、篡改 payload → PoW 失败、非法事件类型、
-五种 verdict、ROM 版本级与家族级查询、`purge_raw_events`。
-
-托管数据库那一侧的迁移测试（PGlite + 迁移 + 方案/评论断言）在本地进行，不随仓库发布。
+GitHub Actions 通过 `pull_request_build.yml` 执行客户端测试与构建，通过 `edge-d1-test.yml` 执行
+Cloudflare 后端测试。当前后端结构与运维说明见 [`edge/README.md`](edge/README.md)。
 
 ## 隐私
 
-- 只存 `brand` / ROM 家族 / ROM 主版本 / SDK，以及事件类型与批次桶；
-- 机型、build 号、指纹、安装 ID **一律不上传**；
-- 原始事件 35 天后由 `purge_raw_events()` 丢弃，只留聚合；
-- 原始表开了 RLS 且**没有任何 policy**：anon 只能调 RPC，直读表拿不到数据；
-  内部函数不从 `anon` / `authenticated` 开放。
+当前服务使用 Cloudflare Workers 与 D1。可选包分析涉及的数据见[隐私政策](privacy_policy.md)。
+
+社区、身份与更新报告功能的数据字段及访问规则，见 [`edge/src/`](edge/src/) 中的当前实现。
 
 ## 目录
 

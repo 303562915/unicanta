@@ -109,7 +109,7 @@ import io.github.samolego.canta.data.community.ChatLiveSource
 import io.github.samolego.canta.data.community.ChatMessage
 import io.github.samolego.canta.data.community.ChatEdgeLiveSource
 import io.github.samolego.canta.data.community.ChatUnread
-import io.github.samolego.canta.data.community.CommunityRpc
+import io.github.samolego.canta.data.community.CommunityClient
 import io.github.samolego.canta.data.community.DiscoverySurveyStore
 import io.github.samolego.canta.data.community.FAVORITE_UPDATE_CHECK_INTERVAL_MS
 import io.github.samolego.canta.data.community.HyperOSCatalogStore
@@ -516,28 +516,28 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
     // 客户端是**全进程共用的一份**（`deps.httpClient`）：以前每个仓储各一个 `HttpClient()`，
     // 同一台手机对同一个后端开着好几条连接（2026-12-10 审计）。
     val cdkStore = remember {
-        CdkStore(CommunityRpc(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) }))
+        CdkStore(CommunityClient(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) }))
     }
     val postStore = remember {
-        PostStore(CommunityRpc(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) }))
+        PostStore(CommunityClient(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) }))
     }
     // 赞助榜（贡献值那一栏）：只读一张榜 + 记一笔，自己一套 RPC，凭据与上面几个仓储同一个 token。
     val sponsorStore = remember {
-        SponsorStore(CommunityRpc(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) }))
+        SponsorStore(CommunityClient(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) }))
     }
     // Anonymous one-time source survey. Its request does not use the identity token.
     val discoverySurveyStore = remember { DiscoverySurveyStore(deps.httpClient) }
     // 称号：目录与判定都在后端 `titles_for`，这里只管取。与上面几个仓储同一种构造。
     val titleStore = remember {
-        TitleStore(CommunityRpc(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) }))
+        TitleStore(CommunityClient(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) }))
     }
     val promotionAmbassadorStore = remember {
-        PromotionAmbassadorStore(CommunityRpc(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) }))
+        PromotionAmbassadorStore(CommunityClient(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) }))
     }
     // 分享方案：把自己留下的一套软件晒出去。同样是自己的文件、自己的 RPC（`shared_plans` 那三个
     // 函数），不往 PlanRepository 里挤。
     val sharedPlanStore = remember {
-        SharedPlanStore(CommunityRpc(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) }))
+        SharedPlanStore(CommunityClient(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) }))
     }
     val hyperOSCatalogStore = remember {
         HyperOSCatalogStore(deps.httpClient, identityToken = { DeviceIdentity.ensure(deps.settings) })
@@ -852,7 +852,7 @@ private fun CantaNavigation(
     /**
      * CDK 兑换中心与帖子页的两个仓储。
      *
-     * 它们在 [CantaApp] 那一层 `remember` 出来（各自一个 `CommunityRpc` + `HttpClient`），
+     * 它们在 [CantaApp] 那一层 `remember` 出来（各自一个 `CommunityClient` + `HttpClient`），
      * 这里必须当参数接进来：`CantaNavigation` 是另一个函数，看不到外层的局部变量——上一版直接
      * 在这里写 `cdkStore` 就是"跨作用域引用"，编不过。
      */

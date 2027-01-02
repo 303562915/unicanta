@@ -28,7 +28,7 @@ class OfferSalesTest {
         })
         return try {
             withContext(Dispatchers.Default) {
-                CdkStore(CommunityRpc(client, identityToken = { "fixture" })).loadSales(7, before)
+                CdkStore(CommunityClient(client, identityToken = { "fixture" })).loadSales(7, before)
             }
         } finally {
             client.close()

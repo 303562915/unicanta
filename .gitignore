@@ -27,7 +27,7 @@ server/node/telemetry.db-journal
 # Scratch space for translating the bloat list (tools/bloat_descriptions.py)
 /.bloat-work/
 
-# Local-only Supabase credentials / endpoints (never commit)
+# Retired backend credentials / endpoints remain private (never commit)
 SUPABASE.local.md
 
 # npm deps for the standalone node backend. `server/node/` only ships its test and source;
@@ -35,10 +35,8 @@ SUPABASE.local.md
 # as `server/node_modules/` (which resolves to server/server/node_modules/).
 node_modules/
 
-# Database project stays local: schema, migrations, fixtures and the deployment notes for it.
-# The published repository ships the client and the standalone node backend only.
-# Migrations are applied by hand over the Management API -- there is no CI workflow for them
-# (see AGENTS.md section 10); the old supabase_migrations.yml no longer exists.
+# Retired database archives stay local; these patterns also protect old credentials and fixtures.
+# The active Cloudflare Worker and D1 migrations are tracked under edge/.
 /server/supabase/
 /server/test/
 /server/README.md

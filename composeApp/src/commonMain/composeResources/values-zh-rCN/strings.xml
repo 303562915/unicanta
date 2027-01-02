@@ -563,8 +563,8 @@
     <string name="onboarding_origin_chip_server">服务端</string>
     <string name="onboarding_origin_code_body">客户端、服务端、迁移脚本、构建流水线都在仓库里，一条一条都能自己跑。</string>
     <string name="onboarding_origin_code_title">全部开源，可以自己验</string>
-    <string name="onboarding_origin_selfhost_body">遥测走自建 Supabase，或单文件 server/node，断网也能跑。</string>
-    <string name="onboarding_origin_selfhost_title">不依赖上游服务器</string>
+    <string name="onboarding_origin_selfhost_body">可选遥测通过 Cloudflare 发送，应用核心功能支持离线使用。</string>
+    <string name="onboarding_origin_selfhost_title">支持离线使用</string>
     <string name="onboarding_origin_step1_body">用 Shizuku 免 root 卸系统应用。它的流程到「选应用 → 点垃圾桶」就结束了。</string>
     <string name="onboarding_origin_step1_title">上游 Canta</string>
     <string name="onboarding_origin_step2_body">删之前没人说这台机器删了会不会开不了机；删之后删错了，也不知道怎么退回去。</string>

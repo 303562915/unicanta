@@ -2,7 +2,7 @@
 """把 Cloudflare D1 的公开快照 / 本机权威投影导出成 db-backup 的 delta。
 
 只读：所有 SQL 都是 SELECT。输出与 .github/workflows/db-backup.yml 里
-「Dump the community tables」原先由 Supabase 产生的 /tmp/delta.json 同形状，
+「Dump the community tables」约定的 /tmp/delta.json 同形状，
 后续 Merge / Write meta / client snapshot 步骤直接消费。
 
 隐私白名单（与 workflow 头部一致）：
@@ -12,7 +12,7 @@
   * plans_visible 的 owner_name 不进输出；
   * package_scores_snapshot 只读公开聚合列 pkg / uninstalls / small_batch / verdict /
     updated_at / main_rom；source_id_order / snapshot_generation 只在内部排序、不进输出；
-  * D1 不保存 Supabase 时代的逐人 plan_votes：归档沿用上一版归档里的历史行
+  * D1 不保存迁移前的逐人 plan_votes：归档沿用上一版归档里的历史行
     （created_at 不是 D1 本机 UTC 格式 Z 的行）作为基线，再叠加本机 plan_votes 表
     的真实增量；不伪造逐人票。
   * 新公开内容（审计 P1-7）：shared_plans / shared_plan_comments / shared_plan_votes 只导出
@@ -40,7 +40,7 @@ package_scores 的形状约定（旧客户端 / site/db/package_scores.json）�
 D1 的 package_scores_snapshot 是全局聚合（每包一行，带 main_rom），没有按 ROM / 版本
 拆分过的计数。这里用 main_rom 作为分组 rom、rom_version 固定为 -1（整个家族约定），
 并把 main_rom 从行里去掉，只保留旧快照的 5 个行字段；main_rom 为空时归到 "unknown"
-（与 telemetry record() 对空 rom 的兜底一致）。它不能还原旧 Supabase 按 (rom,
+（与 telemetry record() 对空 rom 的兜底一致）。它不能还原历史快照按 (rom,
 rom_version) 算出的逐版本分组与精确计数，这是 D1 投影本身的口径限制。
 """
 
@@ -61,7 +61,7 @@ ACCOUNT_ID = os.environ.get("CLOUDFLARE_ACCOUNT_ID") or "b26f72da84a182f2702ae1e
 DATABASE_ID = os.environ.get("CLOUDFLARE_D1_DATABASE_ID") or "3fd49186-eaa0-4316-8cc8-a2dbfc2cf71b"
 MAX_SAFE_INT = 2**53 - 1
 # D1 本机表写入的 created_at 一律是 27 位 UTC（vote-write.js / 0010 的 CHECK）；
-# Supabase 时代的旧归档行是 `+00:00` 这种带偏移量的格式。用它区分「历史基线」和
+# 迁移前的旧归档行是 `+00:00` 这种带偏移量的格式。用它区分「历史基线」和
 # 「D1 本机增量」，这样本机取消的票下一轮会从归档里消失，历史行则原样保留。
 D1_LOCAL_UTC = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$")
 
@@ -1171,13 +1171,13 @@ def main() -> None:
             | {str(row.get("id")) for row in crowd_airports}
         ),
         # D1 每轮都是完整可见状态：package_scores 整份替换（旧形状的 ROM 分组），
-        # 不沿用上一版 Supabase 文件；package_score_keys 保留空数组只是兼容旧 Merge 的读取。
+        # 不沿用上一版历史分组；package_score_keys 保留空数组只是兼容旧 Merge 的读取。
         "package_score_keys": [],
         "package_scores_full": True,
     }
     # 新公开内容表同样是「一轮完整可见状态」，每张表整份替换；workflow 合并时做空表保护。
     # 只给本轮实际导出的表打标记：schema 缺对象时被跳过的表保持仓库旧归档不动。
-    # 旧 9 表与 Supabase 对照路径的 changes 键保持不变，互不影响。
+    # 旧 9 表的 changes 键保持不变，继续兼容已有归档合并。
     for _name in new_public_tables:
         changes[f"{_name}_full"] = True
 

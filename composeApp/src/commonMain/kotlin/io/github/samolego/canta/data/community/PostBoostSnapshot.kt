@@ -5,7 +5,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 
 /** 主帖沿用旧缓存键。楼层独立一份，两个表的 id 即使相同也不会相互覆盖。 */
-internal class PostBoostSnapshot(private val rpc: CommunityRpc, private val forComments: Boolean) {
+internal class PostBoostSnapshot(private val rpc: CommunityClient, private val forComments: Boolean) {
     val route = if (forComments) "/api/v1/post-comment-boosts" else "/api/v1/post-boosts"
     val deleteRoute = if (forComments) "/api/v1/post-comment-boost-deletes" else "/api/v1/post-boost-deletes"
     private val baseKey = if (forComments) {

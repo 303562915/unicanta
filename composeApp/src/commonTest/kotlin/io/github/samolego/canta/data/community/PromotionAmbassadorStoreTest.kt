@@ -28,7 +28,7 @@ class PromotionAmbassadorStoreTest {
     private val evidenceUrl = "https://example.com/evidence.png"
 
     private fun store(client: HttpClient) =
-        PromotionAmbassadorStore(CommunityRpc(client, identityToken = { "proof" }))
+        PromotionAmbassadorStore(CommunityClient(client, identityToken = { "proof" }))
 
     private fun uploadedEvidenceId(content: OutgoingContent): String {
         val multipart = (content as OutgoingContent.ByteArrayContent).bytes().decodeToString()
@@ -80,11 +80,11 @@ class PromotionAmbassadorStoreTest {
     @Test
     fun malformedSuccessfulOverviewIsNotAnEmptyBoard() = runBlocking {
         val client = HttpClient(MockEngine { respond("{}") })
-        val rpc = CommunityRpc(client)
+        val rpc = CommunityClient(client)
         val store = PromotionAmbassadorStore(rpc)
         assertNull(store.overview())
         assertEquals("invalid_response", store.lastError)
-        assertFalse(rpc.lastFailureWasNetwork)
+        assertFalse(store.lastFailureWasNetwork)
         client.close()
     }
 
@@ -101,7 +101,7 @@ class PromotionAmbassadorStoreTest {
         assertEquals("invalid_evidence", store.lastError)
         assertFalse(store.submit("other", postUrl, image, 10001, 0, 0, "x".repeat(501)))
         assertEquals("invalid_note", store.lastError)
-        val anonymous = PromotionAmbassadorStore(CommunityRpc(client))
+        val anonymous = PromotionAmbassadorStore(CommunityClient(client))
         assertFalse(anonymous.submit("other", postUrl, image, 10001, 0, 0, ""))
         assertEquals("identity_required", anonymous.lastError)
         assertEquals(0, calls)
@@ -180,13 +180,12 @@ class PromotionAmbassadorStoreTest {
                 }
             }
         })
-        val rpc = CommunityRpc(client, identityToken = { "proof" })
+        val rpc = CommunityClient(client, identityToken = { "proof" })
         val store = PromotionAmbassadorStore(rpc)
         assertFalse(store.submit("other", postUrl, image, 10001, 0, 0, ""))
         assertEquals(listOf("upload", "claim", "delete"), calls)
         assertEquals("already_pending", store.lastError)
-        assertEquals("already_pending", rpc.lastError)
-        assertFalse(rpc.lastFailureWasNetwork)
+        assertFalse(store.lastFailureWasNetwork)
         client.close()
     }
 
@@ -232,13 +231,12 @@ class PromotionAmbassadorStoreTest {
                 if (request.url.toString() == ImageBed.UPLOAD_URL) respond("""{"code":0,"url":"$evidenceUrl"}""")
                 else respond(body, HttpStatusCode.fromValue(status))
             })
-            val rpc = CommunityRpc(client, identityToken = { "proof" })
+            val rpc = CommunityClient(client, identityToken = { "proof" })
             val store = PromotionAmbassadorStore(rpc)
             assertFalse(store.submit("other", postUrl, image, 10001, 0, 0, ""))
             assertEquals(2, calls, "HTTP $status: $body")
             assertEquals(reason, store.lastError)
-            assertEquals(reason, rpc.lastError)
-            assertFalse(rpc.lastFailureWasNetwork)
+            assertFalse(store.lastFailureWasNetwork)
             client.close()
         }
     }
@@ -252,13 +250,12 @@ class PromotionAmbassadorStoreTest {
             if (request.url.toString() == ImageBed.UPLOAD_URL) respond("""{"code":0,"url":"$evidenceUrl"}""")
             else error("connection lost after submission")
         })
-        val rpc = CommunityRpc(client, identityToken = { "proof" })
+        val rpc = CommunityClient(client, identityToken = { "proof" })
         val store = PromotionAmbassadorStore(rpc)
         assertFalse(store.submit("other", postUrl, image, 10001, 0, 0, ""))
         assertEquals(2, calls)
         assertEquals("network_error", store.lastError)
-        assertNull(rpc.lastError)
-        assertTrue(rpc.lastFailureWasNetwork)
+        assertTrue(store.lastFailureWasNetwork)
         client.close()
     }
 
@@ -303,13 +300,12 @@ class PromotionAmbassadorStoreTest {
                     else -> respond("""{"error":"already_pending"}""", HttpStatusCode.Conflict)
                 }
             })
-            val rpc = CommunityRpc(client, identityToken = { "proof" })
+            val rpc = CommunityClient(client, identityToken = { "proof" })
             val store = PromotionAmbassadorStore(rpc)
             assertFalse(store.submit("other", postUrl, image, 10001, 0, 0, ""))
             assertEquals(1, deletes, failure)
             assertEquals("already_pending", store.lastError, failure)
-            assertEquals("already_pending", rpc.lastError, failure)
-            assertFalse(rpc.lastFailureWasNetwork, failure)
+            assertFalse(store.lastFailureWasNetwork, failure)
             client.close()
         }
     }
@@ -320,31 +316,31 @@ class PromotionAmbassadorStoreTest {
         val client = HttpClient(MockEngine {
             if (missing) respond("not found", HttpStatusCode.NotFound) else error("offline")
         })
-        val rpc = CommunityRpc(client)
+        val rpc = CommunityClient(client)
         val store = PromotionAmbassadorStore(rpc)
         assertNull(store.overview())
         assertTrue(store.functionMissing)
-        assertFalse(rpc.lastFailureWasNetwork)
+        assertFalse(store.lastFailureWasNetwork)
         missing = false
         assertNull(store.overview())
         assertFalse(store.functionMissing)
         assertEquals("network_error", store.lastError)
-        assertTrue(rpc.lastFailureWasNetwork)
+        assertTrue(store.lastFailureWasNetwork)
         client.close()
     }
 
     @Test
     fun cancellationIsNotTurnedIntoANetworkFailure() = runBlocking {
         val client = HttpClient(MockEngine { throw CancellationException("cancelled") })
-        val rpc = CommunityRpc(client)
+        val store = PromotionAmbassadorStore(CommunityClient(client))
         var cancelled = false
         try {
-            PromotionAmbassadorStore(rpc).overview()
+            store.overview()
         } catch (_: CancellationException) {
             cancelled = true
         }
         assertTrue(cancelled)
-        assertFalse(rpc.lastFailureWasNetwork)
+        assertFalse(store.lastFailureWasNetwork)
         client.close()
     }
 
@@ -352,7 +348,7 @@ class PromotionAmbassadorStoreTest {
     fun cancelledIdentityLookupStopsBeforeEvidenceUpload() = runBlocking {
         var calls = 0
         val client = HttpClient(MockEngine { calls += 1; error("Unexpected upload") })
-        val store = PromotionAmbassadorStore(CommunityRpc(client, identityToken = { throw CancellationException("cancelled") }))
+        val store = PromotionAmbassadorStore(CommunityClient(client, identityToken = { throw CancellationException("cancelled") }))
         var cancelled = false
         try {
             store.submit("other", postUrl, image, 10001, 0, 0, "")

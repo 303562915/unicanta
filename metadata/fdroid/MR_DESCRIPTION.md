@@ -12,7 +12,7 @@ the index and install side by side.
 
 - Package name `io.github.a303562915.unicanta` (upstream: `io.github.samolego.canta`).
 - A community layer: shared presets ("方案") with votes, per-package description corrections,
-  comments, and a recommendations tab. Backed by our own Supabase project.
+  comments, and a recommendations tab. Backed by our Cloudflare Workers and D1 service.
 - Update/distribution channel is GitHub Releases plus the download page below; the app
   detects an F-Droid install (see `CantaPlatform.isInstalledFromFdroid()`) and then leaves
   updates to the store instead of downloading our APK, because our signature can never replace

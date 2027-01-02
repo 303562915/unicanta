@@ -2,7 +2,7 @@
 """db-backup.yml 合并新公开内容表：整份替换 + 空表保护。
 
 只对 delta.changes 里带 `<表名>_full: true` 的表生效。D1 默认路径每轮都是完整可见状态，
-所以新表整份替换旧文件；Supabase 旧对照路径没有这些标记，原有归档文件保持不动。
+所以新表整份替换旧文件；不带完整标记的旧版增量保留原有归档文件。
 传入空数组而磁盘上已有非空归档时拒绝覆盖（与 package_scores_full 的保护一致）。
 """
 
@@ -83,7 +83,7 @@ def merge_new_public_tables(
 ) -> dict:
     """把 incoming 中带 `<table>_full` 的新表整份写进 out_dir。
 
-    返回本轮实际替换的表 -> 行数；未带标记的表（Supabase 旧路径 / 未导出的表）完全不动。
+    返回本轮实际替换的表 -> 行数；未带标记的表（旧版增量 / 未导出的表）完全不动。
     """
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)

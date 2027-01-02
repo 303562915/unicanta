@@ -84,7 +84,6 @@ import io.github.samolego.canta.data.community.consumeNewTitleUnlocks
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.pi_close
 import io.github.samolego.canta.generated.resources.ts_auto_note
-import io.github.samolego.canta.generated.resources.ts_backend_none
 import io.github.samolego.canta.generated.resources.ts_coverage
 import io.github.samolego.canta.generated.resources.ts_earned_n
 import io.github.samolego.canta.generated.resources.ts_have
@@ -297,7 +296,6 @@ fun TitlesScreen(
             ) { tab ->
                 when (tab) {
                     TitlesTab.Collection -> TitlesCollectionTab(
-                        store = store,
                         sheet = sheet,
                         loading = loading,
                         failed = failed,
@@ -375,7 +373,6 @@ fun TitlesScreen(
 
 @Composable
 private fun TitlesCollectionTab(
-    store: TitleStore?,
     sheet: TitleSheet?,
     loading: Boolean,
     failed: Boolean,
@@ -396,12 +393,7 @@ private fun TitlesCollectionTab(
             item(key = "loading") { StateCard(stringResource(Res.string.ts_loading), isError = false) }
         } else if (failed && sheet == null) {
             item(key = "failed") {
-                val text = if (store?.functionMissing == true) {
-                    stringResource(Res.string.ts_backend_none)
-                } else {
-                    stringResource(Res.string.ts_load_failed)
-                }
-                StateCard(text, isError = true)
+                StateCard(stringResource(Res.string.ts_load_failed), isError = true)
             }
         }
 

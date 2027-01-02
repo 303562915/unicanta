@@ -1,8 +1,7 @@
 // 帖子域写侧：D1 是权威写入点。
 //
-// 背景与 comment-write.js / vote-write.js 完全一样：Supabase 数据面整体 402（`exceed_egress_quota`），
-// `post_add` / `post_comment_add` / `post_boost_add` / `sponsor_add` 一起写不进去。所以照那两份的骨架
-// 来：按 `method + pathname` 分发，身份只认请求头里的 token（`Authorization: Bearer` /
+// 与 comment-write.js / vote-write.js 使用同一套骨架：按 `method + pathname` 分发，
+// 身份只认请求头里的 token（`Authorization: Bearer` /
 // `X-Canta-Token`），`identity_ban` 命中就 403，限速走 0007 的 `write_throttle`（principal + IP 双 key）。
 //
 // 路由（GET/HEAD 一律返回 null，好让 index.js 把读请求继续交给快照读侧）：
@@ -22,13 +21,11 @@
 //   POST   /api/v1/sponsor-entries/hide ← `sponsor_hide`
 //
 // 为什么 `post_delete` 不落在 `DELETE /api/v1/posts`：那条动词在既有套件里被钉成 405
-// （`answers 405 on a method it does not serve` 断言 `Allow: GET, POST`），本轮不许改既有断言；
-// 而客户端这一侧只有 `CommunityRpc.post` / `EdgeWrite.postJson`，本来也只会 POST。
-// 于是删除单独给一条路径（与 `plan-submits` 同一手法），两种动词都收。
+// （`answers 405 on a method it does not serve` 断言 `Allow: GET, POST`）。
+// Cloudflare 客户端通过 `EdgeWrite.postJson` 调用独立的删除路径；该路径兼容 POST 与 DELETE。
 //
-// 回包照 Supabase 原函数：**业务拒绝不是 HTTP 错误**，是 200 + `{ok:false,error}` / `{ok:false,reason}`
-// —— 客户端 `CommunityRpc.post` 只在 2xx 时读正文，把它做成 4xx 会掉进"网络没通"那一支，用户就看不到
-// 「正文太短」这种该显示给他的理由。只有请求本身畸形（字段类型不对）才 400。
+// 回包沿用既有约定：业务拒绝是 200 + `{ok:false,error}` / `{ok:false,reason}`，
+// 由 Cloudflare 客户端解析并显示「正文太短」等原因。请求本身畸形（字段类型不对）才 400。
 //
 // 票数/条数这类聚合沿用 vote-write 的口径：**快照基线 + 本机新行**。历史行拆不回逐个人，所以
 // `posts_snapshot.comments` 是基线，加上本机 `post_comments` 里这条帖子的行数就是回帖总数。
@@ -377,8 +374,7 @@ function refusal(body) {
 
 /**
  * 越权：403，不是 404（藏不藏都藏不住 —— 帖子自己在列表里，作者是谁一眼就看到）。
- * 身上也带上 `{ok:false,error}`：客户端这一轮只会把非 2xx 当「边缘没答」回落 Supabase，
- * 但日志与将来直接读正文的调用方还能看到那句话。
+ * 身上也带上 `{ok:false,error}`，供读取错误正文的调用方识别拒绝原因。
  */
 function forbidden(message) {
   return reply({ ok: false, error: message }, 403);

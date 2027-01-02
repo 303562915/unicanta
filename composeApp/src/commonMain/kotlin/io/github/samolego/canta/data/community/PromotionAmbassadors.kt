@@ -96,12 +96,14 @@ data class AmbassadorOverview(
     val rules: Map<String, List<AmbassadorRule>> = emptyMap(),
 )
 
-class PromotionAmbassadorStore(private val rpc: CommunityRpc) {
+class PromotionAmbassadorStore(private val client: CommunityClient) {
     private val json = Json { ignoreUnknownKeys = true }
     private data class Response(val text: String?, val status: Int?)
     private data class UploadedEvidence(val id: String, val url: String)
 
     var lastError: String? = null
+        private set
+    var lastFailureWasNetwork: Boolean = false
         private set
     var functionMissing: Boolean = false
         private set
@@ -113,21 +115,21 @@ class PromotionAmbassadorStore(private val rpc: CommunityRpc) {
 
     private suspend fun request(method: String, body: String? = null, identityProof: String? = null): Response {
         lastError = null
+        lastFailureWasNetwork = false
         functionMissing = false
-        rpc.clearFailure()
         var status: Int? = null
         val answer = try {
             withTimeoutOrNull(AMBASSADOR_TIMEOUT_MS) {
-                val proof = identityProof ?: rpc.token()
+                val proof = identityProof ?: client.token()
                 val response = if (method == "GET") {
-                    rpc.httpClient.get(EDGE_API_BASE_URL + "/api/v1/promotion-ambassadors") {
+                    client.httpClient.get(EDGE_API_BASE_URL + "/api/v1/promotion-ambassadors") {
                         if (proof.isNotEmpty()) {
                             header(HttpHeaders.Authorization, "Bearer $proof")
                             header("X-Canta-Token", proof)
                         }
                     }
                 } else {
-                    rpc.httpClient.post(EDGE_API_BASE_URL + "/api/v1/promotion-ambassadors") {
+                    client.httpClient.post(EDGE_API_BASE_URL + "/api/v1/promotion-ambassadors") {
                         header(HttpHeaders.ContentType, ContentType.Application.Json.toString())
                         if (proof.isNotEmpty()) {
                             header(HttpHeaders.Authorization, "Bearer $proof")
@@ -139,7 +141,7 @@ class PromotionAmbassadorStore(private val rpc: CommunityRpc) {
                 status = response.status.value
                 val text = response.bodyAsText()
                 if (response.status.isSuccess()) {
-                    rpc.markAnswered()
+                    BackendHealth.reportReachable()
                     text
                 } else {
                     val reason = runCatching {
@@ -147,16 +149,17 @@ class PromotionAmbassadorStore(private val rpc: CommunityRpc) {
                     }.getOrNull()?.takeIf { it.isNotBlank() } ?: "request_refused"
                     lastError = reason
                     functionMissing = response.status.value == 404
-                    rpc.markRefused(reason)
+                    BackendHealth.reportRefusal()
                     null
                 }
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) { null }
-        if (answer == null && rpc.lastError == null) {
+        if (answer == null && lastError == null) {
             lastError = "network_error"
-            rpc.markUnreachable()
+            lastFailureWasNetwork = true
+            BackendHealth.reportUnreachable()
         }
         return Response(answer, status)
     }
@@ -169,19 +172,20 @@ class PromotionAmbassadorStore(private val rpc: CommunityRpc) {
         }.getOrNull()
         if (result == null) {
             lastError = "invalid_response"
-            rpc.markRefused("invalid_response")
+            BackendHealth.reportRefusal()
         }
         result
     }
 
     suspend fun submit(platform: String, postUrl: String, image: ByteArray, views: Int, favorites: Int, likes: Int, note: String): Boolean {
         lastError = null
+        lastFailureWasNetwork = false
         functionMissing = false
         if (platform !in AMBASSADOR_PLATFORMS || !validAmbassadorPostUrl(postUrl)) return fail("invalid_material")
         if (listOf(views, favorites, likes).any { it !in 0..AMBASSADOR_MAX_COUNT }) return fail("invalid_counts")
         if (note.trim().length > 500) return fail("invalid_note")
         if (image.isEmpty() || image.size > ImageBed.MAX_BYTES || !ImageBed.isWebReadable(image)) return fail("invalid_evidence")
-        val proof = rpc.token()
+        val proof = client.token()
         if (proof.isBlank()) return fail("identity_required")
         val evidence = uploadEvidence(image, proof) ?: return fail("evidence_upload_failed")
         val body = json.encodeToString(
@@ -210,7 +214,7 @@ class PromotionAmbassadorStore(private val rpc: CommunityRpc) {
             ok != null && !ok.isString && ok.booleanOrNull == true
         }.getOrDefault(false)
         if (!accepted) {
-            rpc.markRefused("invalid_response")
+            BackendHealth.reportRefusal()
             return fail("invalid_response")
         }
         return true
@@ -240,7 +244,7 @@ class PromotionAmbassadorStore(private val rpc: CommunityRpc) {
         )
         return try {
             withTimeoutOrNull(AMBASSADOR_UPLOAD_TIMEOUT_MS) {
-                val response = rpc.httpClient.post(ImageBed.UPLOAD_URL) {
+                val response = client.httpClient.post(ImageBed.UPLOAD_URL) {
                     header(HttpHeaders.ContentType, "multipart/form-data; boundary=$boundary")
                     setBody(body)
                 }
@@ -258,7 +262,7 @@ class PromotionAmbassadorStore(private val rpc: CommunityRpc) {
     private suspend fun deleteEvidence(id: String): Boolean = withContext(NonCancellable) {
         try {
             withTimeoutOrNull(AMBASSADOR_CLEANUP_TIMEOUT_MS) {
-                val response = rpc.httpClient.delete(ImageBed.BASE_URL + "/api/delete") {
+                val response = client.httpClient.delete(ImageBed.BASE_URL + "/api/delete") {
                     url { parameters.append("id", id) }
                     header(HttpHeaders.Authorization, "Bearer ${ImageBed.TOKEN}")
                 }

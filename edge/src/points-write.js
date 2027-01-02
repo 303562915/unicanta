@@ -1,8 +1,6 @@
 // 兑换中心：余额 / 货架 / 贴码上架 / 兑换 / 我的码。D1 是权威写入点。
 //
-// 背景与 comment-write.js / post-write.js / airport-write.js 完全一样：Supabase 数据面整体 402
-// （`exceed_egress_quota`），`points_account` / `point_offers` / `point_offer_publish_codes` /
-// `point_offer_redeem` / `point_my_codes` 一起写不进去，兑换中心整块空白。骨架照那几份：按
+// 与 comment-write.js / post-write.js / airport-write.js 使用同一套骨架：按
 // `method + pathname` 分发，身份只认凭据（请求头优先，见下面 `credentialRequest` 的注释），
 // `identity_ban` 命中就 403，限速走 0007 的 `write_throttle`（principal + IP 双 key 各记一次）。
 // identity.js 只 import，不改。
@@ -28,8 +26,8 @@
 //
 // 签到是唯一的「从无到有」入口：没有它，新用户余额永远是 0，兑换这条路搬过来也是死的。
 //
-// 回包照原函数：**业务拒绝是 200 + `{ok:false,error}`**（客户端 `CommunityRpc.post` 只在 2xx 时
-// 读正文，把它做成 4xx 会让「积分不够」掉进"网络没通"那一支）。只有三种情况用非 2xx：
+// 回包沿用既有约定：业务拒绝是 200 + `{ok:false,error}`，由 Cloudflare 客户端显示「积分不够」
+// 等业务原因。只有三种情况用非 2xx：
 //   * 请求本身畸形（字段类型不对）→ 400 `{error:"invalid_body",field}`；
 //   * 一条有效码都没解析出来 → 400 `{error:"no_codes",message}`：原函数是 `raise exception`，
 //     PostgREST 答 400 + `{"message":…}`，客户端正是靠这个 `message` 把理由说给用户听；
@@ -37,8 +35,8 @@
 //     原文 publish 答 JSON `null`、redeem 答 `{ok:false,error}`、check_in 答 `null`，都是 200。
 //     改成 401 是为了跟 comment/post/vote 那几份骨架一致（缺凭据是传输层的事），客户端看到的一句话
 //     一样是「没认出身份，登录一下再来」。
-// 所有非 2xx 的正文都多带一个 `message`：`CommunityRpc` 拿它当 `lastError`，页面直接把这句话
-// 显示给用户，没有它就只能显示一段 JSON。
+// 所有非 2xx 的正文都多带一个 `message`：Cloudflare 请求封装解析提示，`CdkStore` 通过
+// `lastError` 交给页面显示，避免只展示原始 JSON。
 //
 // 积分是账本不是余额列（0020）：余额 = `sum(delta)`，所以「扣分」本身就是一次带条件的 INSERT，
 // 见 `redeemOffer` 里的注释。
@@ -432,8 +430,8 @@ function refusal(body) {
 /**
  * 非 2xx 的回包：多带一个 `message`。
  *
- * `CommunityRpc.post` 在非 2xx 时只认正文里的 `message`（PostgREST 的拒绝就长这样），把它当
- * `lastError` 显示给用户；只给 `error` 的话页面会显示一段原始 JSON。
+ * Cloudflare 请求封装从正文读取 `message`，`CdkStore` 通过 `lastError` 显示给用户；
+ * 只给错误码时就缺少可直接显示的业务提示。
  */
 function failure(status, code, message, body = {}, headers = {}) {
   return reply({ error: code, message, ...body }, status, headers);
@@ -564,10 +562,9 @@ function normalizePayload(payload) {
 /**
  * 凭据：请求头优先（`Authorization: Bearer` / `X-Canta-Token`），其次请求体里的 `p_token`。
  *
- * 为什么要兜底：`CdkStore` 现在把 token 放在 body 的 `p_token` 里（`CommunityRpc.post` 只发
- * apikey 与 Content-Type），接线时如果只改 URL，身份就整条丢了 —— 余额恒为 0、兑换恒被拒。
- * 兜底把 token 塞进一个临时请求的 `X-Canta-Token` 头交给 `resolveIdentity`，明文只活在这一行的
- * 内存里：不落 D1、不进日志、不进回包（`identity.js` 只把它 HMAC 成指纹）。
+ * 当前 Cloudflare 客户端使用请求头；为兼容只在 body 携带 `p_token` 的旧请求，仅在凭据头为空时
+ * 才补一个临时的 `X-Canta-Token` 头交给 `resolveIdentity`。明文只用于本次身份解析，
+ * 不落 D1、不进日志、不进回包（`identity.js` 只把它 HMAC 成指纹）。
  */
 function credentialRequest(request, payload) {
   const headers = new Headers(request.headers);
@@ -962,8 +959,7 @@ async function ledgerView(env, userId) {
  *     条数，`deliverable` 留空，交付内容在池子里。
  *   * **没码但有交付内容**（`p_codes` 空、`p_deliverable` 非空）→ `point_offer_publish`：
  *     `stock` 用 `p_stock`（夹在 0–999），交付内容写进 `deliverable`，一份库存换一份那段话。
- *     这条是本轮补的兼容：以前这里硬要 codes，非码池商品（客户端 `OfferComposerDialog` 那一支）
- *     只能落回 Supabase 那条 402 的 RPC。
+ *     这条兼容非码池商品（客户端 `OfferComposerDialog` 那一支），不再要求必须提供 codes。
  *   * **两样都没有** → 400（原函数是 `raise exception`，PostgREST 答 400 + `message`，客户端
  *     靠那句 message 说话）。
  *

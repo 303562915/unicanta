@@ -560,16 +560,11 @@ sealed interface UserProfileResult {
  */
 class SocialRepository(
     private val client: HttpClient,
-    // 旧调用点仍可能传这两个参数；聊天图片兼容路径不再访问 Supabase。
-    baseUrl: String = "",
-    apiKey: String = "",
     /**
      * 这台手机的身份凭据。写调用会把它一起交给后端，后端据此认出是谁在写，而不是采信
      * 每个方法第一个参数里那个谁都能填的号码。
      *
-     * 默认值拿不到凭据（空串），那时一个 `p_token` 也不发，后端照旧按自报的号码处理——灰度
-     * 期间新旧服务端、新旧客户端四种组合都能跑，撑住这件事的就是这个默认值。构造函数不提它
-     * 也不会编译失败，接上凭据是上层一行的事。
+     * 默认值拿不到凭据（空串），需要身份的请求由后端拒绝。
      */
     private val identityToken: suspend () -> String = { "" },
 ) {
@@ -578,8 +573,7 @@ class SocialRepository(
     /**
      * 这一次写调用要带上的凭据；取不到就是空串。
      *
-     * 凭据出错不该让一次发消息整个失败，所以 [identityToken] 抛什么都吞掉：少了凭据最坏只是
-     * 回到"信自报号码"的老样子，和今天完全一样。
+     * 凭据读取失败时仍交给后端处理，由页面显示该次调用的结果。
      */
     private suspend fun callerToken(): String =
         runCatching { identityToken() }.getOrDefault("").trim()
