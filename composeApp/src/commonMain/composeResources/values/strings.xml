@@ -2357,6 +2357,8 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="rd_apk_offline">Community backend unreachable — this repo's APK can't be checked.</string>
     <string name="rd_apk_no_version">No version in this channel — switch the tab above.</string>
     <string name="rd_apk_no_package">This release has no installable package — pick another version.</string>
+    <string name="rd_switch_route">Switch source</string>
+    <string name="rd_testing_routes">Testing sources…</string>
     <string name="rd_mirror">Mirror · %1$s</string>
     <string name="rd_image_failed">Image failed to load</string>
     <string name="rd_loading_short">Loading…</string>

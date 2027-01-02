@@ -241,6 +241,8 @@ import io.github.samolego.canta.generated.resources.rd_send_failed_hint
 import io.github.samolego.canta.generated.resources.rd_share
 import io.github.samolego.canta.generated.resources.rd_share_link
 import io.github.samolego.canta.generated.resources.rd_shared
+import io.github.samolego.canta.generated.resources.rd_switch_route
+import io.github.samolego.canta.generated.resources.rd_testing_routes
 import io.github.samolego.canta.generated.resources.rd_text_only
 import io.github.samolego.canta.generated.resources.rd_time_days
 import io.github.samolego.canta.generated.resources.rd_time_hours
@@ -275,8 +277,10 @@ import io.github.samolego.canta.util.PackageTelemetry
 import io.github.samolego.canta.util.UpdateReport
 import kotlin.time.ExperimentalTime
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import io.github.samolego.canta.data.preset.generateUuid
 import org.jetbrains.compose.resources.stringResource
@@ -1042,27 +1046,17 @@ fun RecommendDetailScreen(
                         AppMirror.load()
                         mirror = AppMirror.find(mirrorRepo)
                     }
-                    /**
-                     * 这一份资产该从哪几个地址下，按优先级排好：清单里同 repo、**同 tag** 的镜像在最前
-                     * （图床国内快得多），GitHub 原址永远垫在最后当兜底。
-                     *
-                     * 为什么返回一串而不是一个地址：图床这条链路在个别运营商 / 边缘节点上会慢到几十
-                     * KB/s，或者传到一半被掐掉。只给一个地址时，用户能做的只有干等或反复点重试；
-                     * 多带一条 GitHub，下载器就能在第一个源失败之后自动换源。
-                     *
-                     * 只看 tag 不看资产名——镜像固定传 `latest.apk`，两边名字本来就不一样。
-                     */
-                    fun downloadUrlsFor(tag: String, githubUrl: String): List<String> {
-                        val routes = mutableListOf<String>()
+                    /** 镜像必须指向同一 APK 资产；同 tag 的不同架构文件不能参与换源。 */
+                    fun downloadUrlsFor(tag: String, githubUrl: String): List<String> = buildList {
                         val hit = mirror
-                        if (hit != null && hit.tag == tag && hit.url.isNotBlank() && hit.url != githubUrl) {
-                            routes.add(hit.url)
+                        if (hit != null && hit.tag == tag && hit.url.isNotBlank() &&
+                            hit.source.substringBefore('?') == githubUrl.substringBefore('?')
+                        ) {
+                            add(hit.url)
                         }
-                        // gh-proxy 排在自建图床之后、GitHub 原址之前：图床没有或 tag 对不上时也有加速源。
-                        githubProxyUrl(githubUrl)?.let(routes::add)
-                        routes.add(githubUrl)
-                        return routes.distinct()
-                    }
+                        githubProxyUrl(githubUrl)?.let(::add)
+                        add(githubUrl)
+                    }.distinct()
                     /** 下载 / 安装的文案：协程 / suspend 函数里读不了 `stringResource`，先在组合里取好。 */
                     val stageLabels = mapOf(
                         InstallStage.PREPARING to stringResource(Res.string.recommend_apk_stage_preparing),
@@ -1130,64 +1124,79 @@ fun RecommendDetailScreen(
                             // 已经下好了：跳过整段下载，直接把它当成"下载完成返回的那个路径"。
                             cachedPath
                         } else {
-                            // 一条一条试：镜像（图床）在最前，GitHub 垫底。前一条失败就换下一条，
-                            // 全部失败才把最后那个原因摆出来——只给一个地址时，图床抽风就等于这个包下不了。
+                            val routes = when (val plan = prepareApkRoutes(platform.supportsApkDownload, downloadUrls)) {
+                                ApkRoutePlan.Unsupported -> {
+                                    apk.flow = ApkFlow.Failed(downloadFailures[UpdateDownloadFailure.UNSUPPORTED] ?: otherDownloadLabel)
+                                    return
+                                }
+                                is ApkRoutePlan.Ready -> ApkRouteQueue(plan.urls, manualOrder = downloadUrls)
+                            }
                             var landed: String? = null
                             var lastFailure: UpdateDownloadFailure? = null
-                            for ((index, url) in downloadUrls.withIndex()) {
-                                // 测速：相邻两次回调的「字节差 / 时间差」是瞬时速度，再按 α 做指数平滑（EMA），
-                                // 免得数字在 2 MB/s 和 9 MB/s 之间乱跳。间隔太短的采样直接跳过——除出来的全是噪声。
-                                // 每换一个源都要重置，否则速度会接着上一个源的采样往下滑。
+                            while (true) {
+                                val route = routes.next() ?: break
+                                val url = route.url
+                                val source = url.substringAfter("://").substringBefore('/').substringBefore('?').substringAfterLast('@')
+                                val progress = MutableStateFlow(0L to 0L)
+                                val switch = if (downloadUrls.size > 1) CompletableDeferred<ApkRouteSwitch>() else null
+                                val next: (() -> Unit)? = switch?.let { signal ->
+                                    {
+                                        signal.complete(ApkRouteSwitch.MANUAL)
+                                        Unit
+                                    }
+                                }
+                                LogUtils.i(LogUtils.ROUTE_TAG, "推荐下载：$source")
+                                apk.flow = ApkFlow.Downloading(null, 0L, 0L, source = source, switchRoute = next)
+                                // 每条源独立用指数平均平滑显示速度。
                                 var lastAt = 0L
                                 var lastBytes = -1L
                                 var speed = 0.0
-                                if (index > 0) {
-                                    LogUtils.w(LogUtils.ROUTE_TAG, "推荐下载换源：$url")
-                                    // 换源时进度条回到 0：新源从字节 0 开始，停在上一源的百分比上看起来像卡住。
-                                    apk.flow = ApkFlow.Downloading(
-                                        percent = null,
-                                        received = 0L,
-                                        total = 0L,
-                                        speedBytesPerSecond = 0.0,
+                                val result = runApkRoute(switch, progress, autoSwitch = route.autoSwitch) {
+                                    val transfer = kotlin.coroutines.coroutineContext[Job]
+                                    platform.downloadApk(
+                                        url = url,
+                                        fileName = fileName,
+                                        // 临时文件按源使用固定后缀，不受竞速排序影响；正式缓存名保持不变。
+                                        partSuffix = when (url) {
+                                            githubUrl -> "s10"
+                                            githubProxyUrl(githubUrl) -> "s11"
+                                            else -> "s12"
+                                        },
+                                        onProgress = progressCallback@{ received, total ->
+                                            if (transfer?.isActive == false) return@progressCallback
+                                            progress.value = received to total
+                                            val now = currentTimeMillis()
+                                            if (lastBytes < 0L) {
+                                                lastAt = now
+                                                lastBytes = received
+                                            } else if (now - lastAt >= SPEED_SAMPLE_MS) {
+                                                val delta = received - lastBytes
+                                                if (delta >= 0L) {
+                                                    val instant = delta * 1000.0 / (now - lastAt)
+                                                    speed = if (speed <= 0.0) instant else speed * (1 - SPEED_ALPHA) + instant * SPEED_ALPHA
+                                                }
+                                                lastAt = now
+                                                lastBytes = received
+                                            }
+                                            apk.flow = ApkFlow.Downloading(
+                                                percent = if (total > 0) ((received * 100) / total).toInt().coerceIn(0, 100) else null,
+                                                received = received,
+                                                total = total,
+                                                speedBytesPerSecond = speed,
+                                                source = source,
+                                                switchRoute = next,
+                                            )
+                                        },
                                     )
                                 }
-                                // 走 `downloadApk` 而不是 `downloadUpdate`：推荐榜里几十上百兆的包允许
-                                // 实现方分段并发（Android 上是 4 段 Range），自更新那条路保持单流不变。
-                                val download = platform.downloadApk(
-                                    url = url,
-                                    fileName = fileName,
-                                    // 一个源一套临时文件名（.part / .seg*）：换源时不接着上一个源
-                                    // 留下的半截文件续传，最终落地名仍是 fileName。
-                                    partSuffix = if (index == 0) "" else "s$index",
-                                    onProgress = { received, total ->
-                                        val now = currentTimeMillis()
-                                        if (lastBytes < 0L) {
-                                            // 第一次回调只记起点：这一下没有"上一次"，算不出速度。
-                                            lastAt = now
-                                            lastBytes = received
-                                        } else if (now - lastAt >= SPEED_SAMPLE_MS) {
-                                            val delta = received - lastBytes
-                                            if (delta >= 0L) {
-                                                val instant = delta * 1000.0 / (now - lastAt)
-                                                // 第一份有效采样直接当真值，后面的往它上面滑。
-                                                speed = if (speed <= 0.0) {
-                                                    instant
-                                                } else {
-                                                    speed * (1 - SPEED_ALPHA) + instant * SPEED_ALPHA
-                                                }
-                                            }
-                                            lastAt = now
-                                            lastBytes = received
-                                        }
-                                        // 总长 <= 0 就是服务器没报长度：这时百分比是 null，画不确定进度条 + 已收字节数。
-                                        apk.flow = ApkFlow.Downloading(
-                                            percent = if (total > 0) ((received * 100) / total).toInt().coerceIn(0, 100) else null,
-                                            received = received,
-                                            total = total,
-                                            speedBytesPerSecond = speed,
-                                        )
-                                    },
-                                )
+                                val download = when (result) {
+                                    is ApkRouteResult.Finished -> result.download
+                                    is ApkRouteResult.Switched -> {
+                                        routes.switched(route, result.cause)
+                                        lastFailure = UpdateDownloadFailure.TIMEOUT
+                                        continue
+                                    }
+                                }
                                 when (download) {
                                     is UpdateDownload.Done -> {
                                         landed = download.path
@@ -1198,7 +1207,12 @@ fun RecommendDetailScreen(
                                         }
                                         break
                                     }
-                                    is UpdateDownload.Failed -> lastFailure = download.failure
+                                    is UpdateDownload.Failed -> {
+                                        lastFailure = download.failure
+                                        if (download.failure == UpdateDownloadFailure.STORAGE ||
+                                            download.failure == UpdateDownloadFailure.UNSUPPORTED
+                                        ) break
+                                    }
                                 }
                             }
                             val done = landed
@@ -1456,18 +1470,18 @@ fun RecommendDetailScreen(
                      */
                     val cancelDownload: () -> Unit = cancel@{
                         if (apk.flow !is ApkFlow.Downloading) return@cancel
-                        val job = apk.job
+                        val job = apk.job ?: return@cancel
+                        if (job.isCancelled) return@cancel
                         val fileName = apk.fileName
-                        apk.job = null
-                        apk.fileName = null
-                        apk.flow = ApkFlow.Idle
-                        job?.cancel()
-                        if (fileName != null) {
-                            // 等协程真的停下再删：不然它可能还在往同一个文件里写最后一个缓冲区。
-                            apk.scope.launch {
-                                job?.join()
-                                platform.discardApkPartial(fileName)
-                            }
+                        job.cancel()
+                        // 原任务停止写入并完成清理后，才开放同名任务重新下载。
+                        apk.scope.launch {
+                            job.join()
+                            if (apk.job !== job) return@launch
+                            if (fileName != null) platform.discardApkPartial(fileName)
+                            apk.job = null
+                            apk.fileName = null
+                            apk.flow = ApkFlow.Idle
                         }
                         platform.showMessage("已取消下载")
                     }
@@ -2348,6 +2362,8 @@ private sealed interface ApkFlow {
         val received: Long,
         val total: Long,
         val speedBytesPerSecond: Double = 0.0,
+        val source: String = "",
+        val switchRoute: (() -> Unit)? = null,
     ) : ApkFlow
 
     /**
@@ -3857,6 +3873,7 @@ private fun ApkFlowStatus(flow: ApkFlow, onOpen: (String) -> Unit = {}, onCancel
             // 每段都只在自己说得清的时候出现：不知道总长就不写百分比、不写剩余时间，
             // 速度还测不出来就只写已收字节——数字越少越可信。
             val parts = mutableListOf<String>()
+            parts += flow.source.ifBlank { stringResource(Res.string.rd_testing_routes) }
             if (flow.percent != null && flow.total > 0) parts += "${flow.percent}%"
             parts += if (flow.total > 0) {
                 "${formatFileSize(flow.received)} / ${formatFileSize(flow.total)}"
@@ -3941,6 +3958,11 @@ private fun ApkFlowStatus(flow: ApkFlow, onOpen: (String) -> Unit = {}, onCancel
                 color = color,
                 modifier = Modifier.weight(1f),
             )
+            if (flow is ApkFlow.Downloading && flow.switchRoute != null) {
+                TextButton(onClick = flow.switchRoute, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                    Text(stringResource(Res.string.rd_switch_route), fontSize = 12.sp)
+                }
+            }
             if (flow is ApkFlow.Downloading && onCancel != null) {
                 TextButton(
                     onClick = onCancel,
