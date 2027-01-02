@@ -3,7 +3,7 @@
 """爬取酷安机型图片 → 上传自有图床 → 生成 model→图片URL 的 JSON。
 
 三阶段，用 --stage 控制：
-  fetch   从 Supabase 拉 plans 表去重机型 → models.json
+  fetch   从 Cloudflare 公开方案 API 分页拉取去重机型 → models.json
   search  逐机型搜索酷安 + 匹配 → mapping.json
   upload  下载 logo → 上图床 → device_images.json（并镜像到图床 unicanta/db/）
 
@@ -28,7 +28,7 @@ BED_JSON_NAME = "device_images.json"
 
 RENDER_BASE = "https://coolapk-desktop-latest.onrender.com"
 
-SUPABASE_MD = os.path.join(os.path.dirname(__file__), "..", "..", "SUPABASE.local.md")
+COMMUNITY_API_BASE = os.environ.get("UNICANTA_API_BASE_URL", "https://unicanta-edge.pages.dev").rstrip("/")
 OUT_DIR = os.path.dirname(os.path.abspath(__file__))
 MODELS_JSON = os.path.join(OUT_DIR, "models.json")
 MAPPING_JSON = os.path.join(OUT_DIR, "mapping.json")
@@ -96,17 +96,29 @@ def match_score(query, alias):
 # ---------------- fetch ----------------
 
 def fetch_models():
-    txt = open(SUPABASE_MD, encoding="utf-8").read()
-    pat = re.search(r"sbp_[0-9a-f]+", txt).group(0)
-    ref = re.search(r"Project Ref\s*\|\s*`([a-z0-9]+)`", txt).group(1)
-    url = f"https://api.supabase.com/v1/projects/{ref}/database/query"
-    sql = ("select brand, model, coalesce(market_name,'') as market_name "
-           "from public.plans group by brand, model, coalesce(market_name,'') "
-           "order by brand, model")
-    r = requests.post(url, headers={"Authorization": f"Bearer {pat}", "Content-Type": "application/json"},
-                      json={"query": sql}, proxies=PROXY, timeout=60)
-    r.raise_for_status()
-    rows = r.json()
+    rows, seen_cursors = [], set()
+    before = None
+    while True:
+        params = {"limit": 100}
+        if before is not None:
+            params["before"] = before
+        response = requests.get(f"{COMMUNITY_API_BASE}/api/v1/plans", params=params,
+                                proxies=PROXY, timeout=60)
+        response.raise_for_status()
+        page = response.json()
+        if not isinstance(page, dict) or not isinstance(page.get("items"), list):
+            raise ValueError("Cloudflare plans API returned an invalid page")
+        items = page["items"]
+        if any(not isinstance(row, dict) for row in items):
+            raise ValueError("Cloudflare plans API returned an invalid plan")
+        rows.extend(items)
+        before = page.get("nextBefore")
+        if before is None:
+            break
+        if not isinstance(before, str) or not before or before in seen_cursors or not items:
+            raise ValueError("Cloudflare plans API returned an invalid pagination cursor")
+        seen_cursors.add(before)
+    rows.sort(key=lambda row: (row.get("brand") or "", row.get("model") or ""))
     # 归一：按 model 去重，非空 market_name / brand 优先
     by_model, order = {}, []
     for row in rows:

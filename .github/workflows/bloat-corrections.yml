@@ -126,7 +126,7 @@ jobs:
           ROWS=$(printf '%s' "$RESP" | jq -c '[.result[0].results[]? | {id: .id, pkg: .pkg, name: .name, removal: .removal, notes: .notes, author: .author, device: .device, snapshot_generation: .snapshot_generation, published: .published}]')
           printf '%s' "$ROWS" > "$RUNNER_TEMP/addition-rows.json"
 
-      # 不再回源 Supabase 取快照行缺失的 device 标签；D1 有就用 D1，没有就留空。
+      # device 标签从 D1 读取，快照行缺失时留空。
       # ---------------------------------------------------------------- issue 那条腿
       - name: 📥 Read the issue (if any)
         id: read

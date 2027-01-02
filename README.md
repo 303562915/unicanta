@@ -25,7 +25,7 @@ and run **without upstream's servers** (self-hosted telemetry, fully offline cap
 |---|---|---|
 | UI language | mostly English | full Chinese translation, Chinese app name and settings |
 | Application id | `io.github.samolego.canta` | `io.github.a303562915.unicanta` |
-| Telemetry backend | upstream server | own Supabase project, or single-file `server/node` |
+| Telemetry backend | upstream server | Cloudflare Workers + D1; standalone `server/node` reference |
 | Uninstall advice | generic debloat list | safety rules keyed by **brand / model / ROM version** |
 | Rescue signal | none | new `restored` event (same build, reinstalled = manual rescue), scored separately |
 | Batch uninstall | runs directly | warning before large batches, names packages added since the last batch |
@@ -36,31 +36,23 @@ and run **without upstream's servers** (self-hosted telemetry, fully offline cap
 
 ## The changes in detail
 
-### 1. Self-hosted telemetry
+### 1. Cloudflare telemetry
 
-The client (`util/Telemetry.kt`) speaks exactly four RPCs, so switching backends is two constants:
+The client (`util/Telemetry.kt`) sends optional package analytics to this project's Cloudflare
+service. The Worker source and D1 migrations are published under [`edge/`](edge/).
 
-| RPC | Request | Response |
-|---|---|---|
-| `challenge` | `{}` | `{challenge, sig}`, single-use, valid for 10 minutes |
-| `record` | `{payload, challenge, sig, x}` | `{ok, accepted}` |
-| `package_scores` | `{}` | global aggregate per package |
-| `package_scores_for` | `{p_rom, p_rom_version}` | aggregate for one ROM (`-1` = family-wide) |
+| Route | Purpose |
+|---|---|
+| `POST /api/v1/telemetry-challenges` | Issue a single-use proof-of-work challenge |
+| `POST /api/v1/telemetry-events` | Validate and accept anonymous package events |
+| `GET /api/v1/package-scores` | Read global aggregate package scores from D1 |
 
-Two server implementations behind the same contract. The published repository only ships the
-self-hosted one; **the hosted-database side (schema, migrations, scoring fixture and its deployment
-notes) is kept local and is not published here.**
+ROM-specific scores also use the public offline snapshots. The client has no legacy database
+endpoint or API-key build setting. Builds and validation run in GitHub Actions.
 
-- **Single file self-hosting**: `server/node/server.mjs` with embedded SQLite (`node:sqlite`,
-  no native modules). Run `node server.mjs`; env: `PORT`, `DB_PATH`, `RETENTION_DAYS`, `POW_K`.
-
-The app points at the self-hosted project by default; override at build time:
-
-```bash
-./gradlew :androidApp:assembleDebug \
-  -Pcanta.telemetry.baseUrl=https://PROJECT.supabase.co/rest/v1/rpc/ \
-  -Pcanta.telemetry.apiKey=PUBLISHABLE_KEY
-```
+[`server/node/`](server/node/) remains a standalone SQLite implementation of the original
+telemetry protocol. It is a reference for separate deployments; the current app uses the
+Cloudflare routes above.
 
 **Proof of work matches the client's `util/Pow.kt`**, so the server never has to trust a client:
 
@@ -98,8 +90,9 @@ otherwise                                    -> UNCLEAR
 
 `util/SafetyRules.kt` turns "may I remove this?" from a package-name lookup into a **device**
 decision: rules ship in `files/safety_rules.json`, matched on `brand / model / rom / romVersion`,
-yielding `SAFE` / `RISKY` / `CRITICAL`. The device profile (including the fingerprint) never
-leaves the phone — it is precisely what the telemetry opt-in promises not to send.
+yielding `SAFE` / `RISKY` / `CRITICAL`. Rule matching runs locally. Optional package analytics
+uses a coarse device context; community, identity and diagnostic features have separate data
+flows described in the [privacy policy](privacy_policy.md).
 
 `SafetyRulesScreen` has two tabs: which rules hit on this device, and the community plan entry point.
 
@@ -107,8 +100,8 @@ leaves the phone — it is precisely what the telemetry opt-in promises not to s
 
 `data/community/PlanRepository.kt`: a plan is the set of packages one phone removed, confirmed by
 a reboot. Upload, read in full, like, comment. Each install has its own identity; only the uploader
-may delete a plan; test uploads are flagged and kept out of the ranking. Backend objects live in the
-`plans` migrations (`plan_test_and_owner`, `user_numbers`).
+may delete a plan; test uploads are flagged and kept out of the ranking. The current APIs and D1
+migrations are maintained under [`edge/`](edge/).
 
 ### 5. UI rework
 
@@ -134,9 +127,9 @@ may delete a plan; test uploads are flagged and kept out of the ranking. Backend
 
 - own `applicationId`, R8 enabled for release with the missing keep rules added;
 - a timeout on the Gradle wrapper download so CI cannot hang on the distribution fetch;
-- `fork-ci.yml` runs the common tests on **every branch** and produces a debug APK, with
-  `workflow_dispatch` inputs to override the telemetry endpoint and key
-  (`telemetry_base_url` / `telemetry_api_key`).
+- `pull_request_build.yml` checks the shared tests, Android APK, desktop and WASM builds for PRs;
+- `build.yml` checks merged changes on `master`, and `development-release.yml` publishes the
+  rolling development APK. The workflow inventory is documented in [`AGENTS.md`](AGENTS.md#2-工作流清单唯一的构建入口).
 
 ---
 
@@ -169,26 +162,17 @@ executable on purpose — every build runs in GitHub Actions:
 Modules: `composeApp` / `androidApp` / `desktopApp` / `webApp` / `packages` / `helper` /
 `hiddenApiStubs` (see `settings.gradle.kts`).
 
-## Local regression
+## Verification
 
-```bash
-# single-file self-hosted backend
-cd server/node && node test/e2e.test.mjs
-```
-
-Covers: normal ingestion, challenge replay rejected, tampered payload fails PoW, invalid event kind,
-all five verdicts, ROM-version and family-wide queries, `purge_raw_events`.
-
-The hosted-database migration tests (PGlite plus migrations, plan/comment assertions) run locally
-only; they are not part of this repository.
+GitHub Actions runs the client tests and builds through `pull_request_build.yml`, and the
+Cloudflare backend tests through `edge-d1-test.yml`. See [`edge/README.md`](edge/README.md) for
+the current backend layout and operations.
 
 ## Privacy
 
-- stores only `brand` / ROM family / ROM major version / SDK, plus event kind and batch bucket;
-- model, build number, fingerprint and install id are **never** uploaded;
-- raw events are dropped after 35 days by `purge_raw_events()`, only aggregates remain;
-- the raw tables have RLS enabled with **no policy at all**: anon can only call the RPCs, direct
-  table reads return nothing. Internal functions are not exposed to `anon` / `authenticated`.
+The current service uses Cloudflare Workers and D1. Its API handlers and data-access rules are
+published under [`edge/`](edge/). See the [privacy policy](privacy_policy.md) for the data used by
+telemetry and community features.
 
 ## Layout
 

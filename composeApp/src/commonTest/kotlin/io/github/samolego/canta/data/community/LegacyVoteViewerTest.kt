@@ -179,7 +179,7 @@ class LegacyVoteViewerTest {
             )
         }
         val store = PostStore(
-            rpc = CommunityRpc(HttpClient(engine), baseUrl = "https://rpc.test/", identityToken = { token }),
+            rpc = CommunityClient(HttpClient(engine), identityToken = { token }),
             viewerKey = { viewer },
         )
 
@@ -211,7 +211,7 @@ class LegacyVoteViewerTest {
             )
         }
         val oldStore = PostStore(
-            rpc = CommunityRpc(HttpClient(oldEngine), baseUrl = "https://rpc.test/"),
+            rpc = CommunityClient(HttpClient(oldEngine)),
             viewerKey = { "post-viewer-old" },
         )
         val old = assertNotNull(oldStore.list())

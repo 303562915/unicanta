@@ -1,9 +1,7 @@
 // 机场域写侧：D1 是权威写入点。
 //
-// 背景与前几份完全一样：Supabase 数据面整体 402（`exceed_egress_quota`），`airport_add` /
-// `airport_vote` / `airport_rate` / `airport_subscription` / `crowd_airport_add` /
-// `crowd_airport_pledge` / `airport_comment_add` 一起写不进去。所以照 `post-write.js` 的骨架来：
-// 按 `method + pathname` 分发，身份只认请求头里的 token（`Authorization: Bearer` /
+// 按 `method + pathname` 分发机场、投票、评分、订阅与众筹操作。
+// 身份只认请求头里的 token（`Authorization: Bearer` /
 // `X-Canta-Token`），`identity_ban` 命中就 403，限速走 0007 的 `write_throttle`（principal + IP 双 key）。
 //
 // 七条路由（都是 POST；GET/HEAD 一律返回 null，好让 index.js 把读请求继续交给快照读侧）：
@@ -15,11 +13,11 @@
 //   POST /api/v1/crowd-airport-pledges  ← `crowd_airport_pledge`
 //   POST /api/v1/airport-comments       ← `airport_comment_add`
 //
-// 回包照 Supabase 原函数逐字对齐：找不到条目 / 名字空 / 订阅没解锁这些**业务拒绝**是 200 + JSON
+// 回包沿用既有约定：找不到条目 / 名字空 / 订阅没解锁这些**业务拒绝**是 200 + JSON
 // `null`（或 `{unlocked:false,...}`），不是 HTTP 错误——客户端读的是 `jsonPrimitive.longOrNull` /
 // `jsonObject["id"]`，做成 4xx 它会当成「这次没通」。只有请求本身畸形（字段类型不对、id 不是数字）
 // 才 400；原函数用 `raise exception` 的那两处（官网 / 订阅链接协议、父评论不存在）同样是 400，
-// 并带上 `message` —— 客户端 `CommunityRpc.post` 就是从 4xx 正文的 `message` 里取理由给表单看的。
+// 并带上 `message` —— Cloudflare 客户端从错误正文的 `message` 里取理由给表单看。
 //
 // 票数 / 星数 / 认筹数与 0044 的读回视图同一口径：**快照基线 + 当前 local 聚合 − 基线 local 行**。
 // 快照基线已经包含 Supabase 时代的旧逐人票/星/认筹；这些旧行导入本机表时只打 baseline 标记
@@ -29,8 +27,7 @@
 // 老用户本机有行，自然解锁；标记不影响「看没看过」。
 //
 // 机场评论不建新表：写进 0007 的 `comments`（它的 kind 白名单本来就含 'airport'），与评论域共用
-// 一条读链路和一份审计；`comment_local_writes` 同时记一行，免得 `comment-sync.js` 下次把它当成
-// 上游没有的行。
+// 一条读链路和一份审计；`comment_local_writes` 同时保留当前写入的权威标记。
 
 import { identityConfigured, resolveIdentity } from "./identity.js";
 import { notifyFavoriteAirportComment } from "./favorite-airports.js";
@@ -830,9 +827,8 @@ async function writeRating(env, identity, parsed, now) {
 /**
  * 订阅链接：`{unlocked, subscribe_url}`。门槛照原函数——投过票或打过分才解锁。
  *
- * 订阅原文只在本机表里：0004 明确 `subscribe_url` 不进投影，Supabase 又整体 402，所以**投影里
- * 那些历史条目解锁了也拿不到链接**（回空串，客户端说「暂时取不到」）。这一格要等回灌才补得上，
- * 写在 0016 与 session-tasks/edge-airport-write.md 里。
+ * 订阅原文只在 D1 私有表里：0004 明确 `subscribe_url` 不进公开快照。历史快照条目若没有对应的
+ * 私有链接，解锁后仍回空串，客户端提示「暂时取不到」；链接只能由获授权的数据补录补齐。
  */
 async function readSubscription(env, identity, parsed) {
   const target = await findEntry(env, parsed.id);

@@ -1,9 +1,9 @@
 // Private, bounded read APIs for the public community snapshots in D1.
 //
-// These snapshots are read projections only. There is no write method here; the source of truth
-// remains Supabase. The data contains no identities or vote-owner lists, only public aggregates.
+// These endpoints read the retained D1 snapshots and current-write views. D1 owns the data;
+// this module exposes no write methods. Public rows may include their public owner identifiers.
 //
-// 唯一的例外是 `packageVotes` 那个**可选**的 `my_choice` 分支（见 `viewerOf` / `MY_CHOICE_SQL`）：
+// `packageVotes` 另有一个**可选**的 `my_choice` 分支（见 `viewerOf` / `MY_CHOICE_SQL`）：
 // 它只回答「发起这个请求的身份投了哪一档」，且只在请求头里带了 token 时才出现，也不进任何缓存。
 
 import { resolveIdentity } from "./identity.js";
@@ -43,10 +43,9 @@ function json(value, status = 200) {
 /**
  * How old this copy is, carried in headers rather than in the body.
  *
- * The client refuses a snapshot older than its own freshness budget and falls back to the source, so
- * an un-refreshed projection degrades into "read the real thing" instead of "read stale content
- * forever". The age in seconds is computed here, against the edge's own clock, so the client never has
- * to parse a timestamp. Keeping both out of the JSON body also keeps body-shape assertions honest.
+ * The age headers let the client apply its freshness budget to a retained snapshot. The age in
+ * seconds is computed here, against the edge's own clock, so the client never has to parse a
+ * timestamp. Keeping both out of the JSON body also keeps body-shape assertions honest.
  */
 function generatedHeaders(manifest) {
   const at = typeof manifest.loaded_at === "string" ? manifest.loaded_at : "";
@@ -65,9 +64,8 @@ function missing() {
 /**
  * 「这次读不出来」时先试着退回上一次读到的那份。
  *
- * 为什么需要这层：2026-12-15 把 D1 免费额度的「每日读取行数」烧穿之后，14 个端点在几十分钟里全部
- * 503 —— 客户端于是回落 Supabase（那边 402），社区从「内容有点旧」直接变成「什么都没有」。
- * 而边缘缓存里明明还躺着几分钟前那份完整响应，没有任何理由不用。
+ * D1 临时不可用时，先尝试边缘缓存里最后一份完整响应；没有可用缓存才返回 503。
+ * 这样短暂的读取故障仍能展示已有内容，不会直接把社区列表变成空白。
  *
  * 只做降级，不做加速：命中就带上 `X-Snapshot-Stale: 1` 与原来那份的年龄头，客户端的 12 小时预算
  * 照旧生效（太旧它自己会拒绝）；没有命中才回到 503。缓存读写全程吞异常 —— 缓存是加分项，
@@ -223,10 +221,10 @@ function parseLimit(url) {
 // allow-list: a page that only understands `package` must not silently accept `?brand=` and answer
 // unfiltered rows. The first four are the 0002 shapes and keep the exact set they shipped with.
 const SNAPSHOT_PARAMS = ["limit", "before", "category", "brand", "model", "rom", "romVersion", "package"];
-// 方案列表也答「某个 owner 上传了哪些」（`?owner=<十进制 id>`），给「我的方案」一条不经过 Supabase 的读：
-// Supabase 402 的时候 `plans_by_owner` 整条不通，而这份投影里 `owner` 一直是公开列（页面本来就在显示它）。
+// 方案列表也答「某个 owner 上传了哪些」（`?owner=<十进制 id>`），供「我的方案」直接过滤 D1 数据。
+// `owner` 是公开列，页面本来就在显示它。
 //
-// 再加上 `?id=<十进制 id>`：单条方案读（Supabase 的 `plan_get`）。从评论 / 通知点进方案详情时，那条方案
+// 再加上 `?id=<十进制 id>`：单条方案读。从评论 / 通知点进方案详情时，那条方案
 // 可能不在本机这份列表里（别的机型、列表没带、ROM 版本变了），以前只能靠 12 小时前那份离线快照，
 // 快照没有就是「找不到这个方案」。`plans_visible.id` 就是 `plan_get(p_id)` 的那个 id，同一行同一份行形状。
 //
@@ -273,7 +271,7 @@ const ROUTES = {
     domain: "recommendations",
     table: "recommendations_snapshot",
     // 0023 之后推荐条目也能**提交**（`submit-write.js`），所以数据查询走并集视图；
-    // 清单校验仍然只核投影表（`row_count` 是「这一代从 Supabase 灌进来多少行」）。
+    // 清单校验仍然只核投影表（`row_count` 是当前 D1 快照表的行数）。
     view: "recommendations_visible",
     select: `id,name,url,category,summary,license,author,author_id,icon,applied,created_at,updated_at,agrees,disagrees`,
     orderBy: "source_id_order DESC",
@@ -286,7 +284,7 @@ const ROUTES = {
     domain: "airport_entries",
     table: "airport_entries_snapshot",
     // 0016 之后机场也能**写**（加条目 / 投票 / 评分 / 订阅），所以数据查询走并集视图；
-    // 清单校验仍然只核投影表（`row_count` 是「这一代从 Supabase 灌进来多少行」）。
+    // 清单校验仍然只核投影表（`row_count` 是当前 D1 快照表的行数）。
     view: "airport_entries_visible",
     select: `id,name,url,summary,kind,author,author_id,created_at,approved,has_subscription,agrees,disagrees,stars,rating_count,detail_json`,
     // 后台机场管理可以手动调整顺序；没有排过的行沿用原来的 id 倒序排在后面。
@@ -313,7 +311,7 @@ const ROUTES = {
     domain: "package_votes",
     table: "package_votes_snapshot",
     // 0010 起这个包级投票也能**写**（`vote-write.js` 写 `package_votes`），0033 补了并集视图：
-    // 不换视图，本机刚投的那一票在计数里就永远看不见（投影是上游快照，整表覆盖）。
+    // 不换视图，本机刚投的那一票在计数里就永远看不见（快照只保留历史基线）。
     // 视图里仍然是「一个包一行」（基线 + 本机票），所以这段 `SELECT` 与 `?package=` 一字不用改。
     view: "package_votes_visible",
     select: `pkg,yes_votes,no_votes,unknown_votes,total_votes`,
@@ -430,11 +428,11 @@ const ROUTES = {
 };
 
 /**
- * 全局包分数（`package_scores()`）：返回扁平行数组，形状与 Supabase RPC 逐列一致。
+ * 全局包分数（`package_scores()`）：返回客户端 `Telemetry` 使用的扁平行数组。
  *
  * 与 `readSnapshot` 不同，这条一次返回整张表（~1500 行、几百 KB），客户端 `Telemetry` 的
  * `cachedOverallScores()` 直接按 JSON 数组解析；分页反而会让「读到了没有」变得模糊。
- * 仍然走同一套 manifest 校验 / 边缘缓存 / stale 兜底，失败一律 503 让客户端回落 Supabase。
+ * 仍然走同一套 manifest 校验 / 边缘缓存 / stale 兜底；读取失败且没有可用缓存时返回 503。
  */
 export async function readPackageScores(request, env) {
   if (request.method !== "GET" && request.method !== "HEAD") {
@@ -876,8 +874,7 @@ export async function readSnapshot(request, env, kind) {
       }
       const pkg = url.searchParams.get("package");
       if (pkg) { filters.push("instr(packages_json, ?) > 0"); binds.push(pkg); }
-      // `?owner=` 是「这个人上传的方案」，给「我的方案」用的直读：Supabase 402 时
-      // `plans_by_owner` 整条不通，而这里 `owner` 一直是公开列。
+      // `?owner=` 是「这个人上传的方案」，供「我的方案」直接过滤 D1 的公开 owner 列。
       //
       // 只认十进制 id（与 `plans_by_owner(p_owner text)`、客户端自报的 owner 同一个形状）。
       // 别的写法一律 400 而不是「照原样不过滤」：不过滤会让调用方把整张表读成「他的方案」。

@@ -2048,8 +2048,7 @@ describe("0025 路由边界", () => {
 });
 
 // ---------------------------------------------------------------- 赞助墙：我的赞助 / 摘掉自己那一笔
-// 原文口径：`server/supabase/migrations/20261128100000_sponsor_amount_decimal.sql`（金额改小数那一版），
-// 建档原文在 `.github/sql/sponsor_wall.sql`（`sponsor_mine` / `sponsor_hide` 两个函数体都在里面）。
+// 验证当前 D1 赞助接口：金额保留小数，只允许本人读取或隐藏自己的记录。
 describe("我的赞助（sponsor_mine）", () => {
   it("refuses an unauthenticated read before touching D1", async () => {
     const db = new FakeD1();

@@ -137,21 +137,17 @@ data class PostThread(
 )
 
 /**
- * 「社区帖子」的数据层：六个 RPC（`posts_list` / `post_get` / `post_add` / `post_comment_add` /
- * `post_like` / `post_delete`）各一个方法。
+ * 「社区帖子」的数据层：帖子、评论与互动只访问 Cloudflare。
+ * [CommunityClient] 复用连接池和身份凭据，写入失败的说明由本仓储保存。
  *
- * 为什么单独成文件、不复用 `PlanRepository`：那个类已经一千八百多行，帖子这一块与方案/评论没有
- * 共享状态，挤进去只会让两个功能同时改同一个文件。网络那一层也不重复实现：[CommunityRpc] 已经
- * 处理好了 apikey、超时、`PGRST202`（老后端还没有这个函数）与失败原因。
- *
- * 身份：所有写方法都不发"我是谁"的号码，只带 [CommunityRpc.token]；认不出来时后端拒绝，
+ * 身份：所有写方法都不发"我是谁"的号码，只带 [CommunityClient.token]；认不出来时后端拒绝，
  * [lastError] 里就是后端那句话。这与 `PlanRepository` 里 `p_token` 的做法一致。
  *
  * 解析风格照 `PlanRepository.parseAirport`：`json.parseToJsonElement(text)` + `jsonObject` /
  * `jsonArray`，字段缺了退回默认值，`runCatching` 兜住形状不对的回答（返回 null 而不是抛）。
  */
 class PostStore(
-    private val rpc: CommunityRpc,
+    private val rpc: CommunityClient,
     /** 当前查看者的快照缓存键；默认取进程记住的身份（有号用号，否则 token）。 */
     private val viewerKey: () -> String = { rememberedViewerKey() },
 ) {
@@ -160,22 +156,21 @@ class PostStore(
     /**
      * 上一次调用被后端明确拒绝的理由（`{ok:false,error:"…"}`），或者 null。
      *
-     * 与 [CommunityRpc.lastError] 分开：那个是"这一趟 HTTP 就失败了"，这个是"HTTP 通了但后端说不行"
-     * ——比如"刚发过一帖，等一分钟再发"、"只有作者本人能删"。网络没通时用 [reason] 统一取一句。
+     * 比如「刚发过一帖，等一分钟再发」「只有作者本人能删」。页面通过 [reason] 读取。
      */
     var lastError: String? = null
         private set
 
-    /** 上一次失败的说明，页面直接显示：后端的一句话优先，没有就用传输层的。 */
+    /** 上一次失败的说明，页面直接显示。 */
     val reason: String?
-        get() = lastError ?: rpc.lastError
+        get() = lastError
 
     // -------------------------------------------------- 写路径走 Cloudflare 边缘
 
     /**
      * 写路径的边缘通道（见 [EdgeWrite] / [EDGE_WRITE_ENABLED]）。
      *
-     * 复用 [CommunityRpc.httpClient]：帖子域这四条（赞 / 改 / 删 / 删回帖）以前全走 Supabase，
+     * 复用 [CommunityClient.httpClient]：帖子域这四条（赞 / 改 / 删 / 删回帖）以前全走 Supabase，
      * 而那边整体 402。`lazy` 是为了让只读列表的页面不构造它。
      */
     private val edgeWrite: EdgeWrite by lazy {
@@ -233,7 +228,7 @@ class PostStore(
     /**
      * 帖子列表的公开快照快源：Pages 上的 D1 投影（`GET /api/v1/posts`）。
      *
-     * 惰性构造、复用 [CommunityRpc.httpClient]，开关 [POSTS_SNAPSHOT_READ_ENABLED] 关着时一次请求
+     * 惰性构造、复用 [CommunityClient.httpClient]，开关 [POSTS_SNAPSHOT_READ_ENABLED] 关着时一次请求
      * 都不发，[list] 的行为与没有这段代码完全一致。
      */
     private val edgePostSnapshot: PublicSnapshotAdapter<CommunityPost> by lazy {
@@ -556,9 +551,7 @@ class PostStore(
             postSnapshotRowsUpTo(offset + size)
         } ?: return null
         val page = rows.map(::withMyVotes).sortedWith(postPageOrder).drop(offset).take(size)
-        // 快照路径不发 rpc：不主动清掉上一次的失败痕迹，页面会拿旧理由把这份列表判成
-        // 「没读到」（与 `PlanRepository.markAnswered()` 同一个理由）。
-        rpc.clearFailure()
+        // 读取成功后清掉仓储自己的旧错误，页面据此显示这次拿到的列表。
         lastError = null
         return page
     }
@@ -791,7 +784,7 @@ class PostStore(
      * 所以再没有「历史投影，撤不了」这一支；只有后端还是老版本时才会落到 `not_found`。
      *
      * 重试撤回已不存在的气泡也算成功。不是自己发的、认不出身份则返回 false，理由写进 [lastError]。
-     * 与 [boost] 同一套口径：只带 [CommunityRpc.token]，不发"我是谁"。
+     * 与 [boost] 同一套口径：只带 [CommunityClient.token]，不发"我是谁"。
      */
     suspend fun deleteBoost(boost: PostBoost): Boolean = deleteBoost(boost.id, boost.postId, boost.commentId)
 

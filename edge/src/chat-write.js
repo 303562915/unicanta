@@ -21,7 +21,7 @@
 //   2. 群 AI 在 Worker 侧入队并由会话 Durable Object 执行；当前实现把 D1 中提问者本人及群内已分享的
 //      deletion_records 注入模型上下文（见 `chat-ai.js`），而不是由 Supabase pg_cron / pg_net 处理。
 //
-// 返回的错误形状照 `CommunityRpc` 的约定：4xx 正文带 `message`，客户端直接把那句话显示出来。
+// 返回的错误形状照 Cloudflare 客户端的约定：4xx 正文带 `message`，页面直接显示这句提示。
 
 import { notifyChatRoom } from "./chat-room.js";
 import { aiPoll, mentionsAi, queueAiJob } from "./chat-ai.js";

@@ -23,7 +23,7 @@
 |---|---|---|
 | UI 언어 | 영어 중심 | 중국어 전체 번역, 앱 이름과 설정 항목까지 중국어 |
 | 앱 ID | `io.github.samolego.canta` | `io.github.a303562915.unicanta` |
-| 텔레메트리 백엔드 | 업스트림 서버 | 자체 Supabase 프로젝트 또는 `server/node` 단일 파일 자체 호스팅 |
+| 텔레메트리 백엔드 | 업스트림 서버 | Cloudflare Workers + D1; 독립 참고 구현은 `server/node` |
 | 제거 권장 | 범용 debloat 목록 | **브랜드 / 기기 / ROM 버전**으로 판정하는 안전 규칙 |
 | 벽돌화 시그널 | 없음 | `restored` 이벤트 신설 (build 번호가 그대로인데 다시 설치됨 = 수동 복구), 점수 판정에서 별도로 집계 |
 | 일괄 제거 | 바로 실행 | 대량 작업 전에 경고를 띄우고 「이전 배치 이후 새로 설치된 패키지」를 나열 |
@@ -34,28 +34,19 @@
 
 ## 주요 변경
 
-### 1. 자체 텔레메트리 백엔드
+### 1. Cloudflare 텔레메트리
 
-클라이언트 `util/Telemetry.kt`는 RPC 4개만 사용하므로, 백엔드 교체는 상수 2개 교체로 끝납니다.
+클라이언트(`util/Telemetry.kt`)는 선택적으로 활성화하는 패키지 분석을 이 프로젝트의 Cloudflare 서비스로 전송합니다. Worker 소스와 D1 마이그레이션은 [`edge/`](edge/)에 공개되어 있습니다.
 
-| RPC | 요청 | 응답 |
-|---|---|---|
-| `challenge` | `{}` | `{challenge, sig}`, 1회용, 10분 유효 |
-| `record` | `{payload, challenge, sig, x}` | `{ok, accepted}` |
-| `package_scores` | `{}` | 패키지별 전역 집계 |
-| `package_scores_for` | `{p_rom, p_rom_version}` | 지정 ROM(`-1` = 패밀리 단위) 집계 |
+| 경로 | 용도 |
+|---|---|
+| `POST /api/v1/telemetry-challenges` | 한 번만 사용할 수 있는 Proof of Work 챌린지 발급 |
+| `POST /api/v1/telemetry-events` | 익명 패키지 이벤트 검증 및 수신 |
+| `GET /api/v1/package-scores` | D1에서 패키지의 전체 집계 점수 조회 |
 
-서버 구현은 두 가지이며 프로토콜은 완전히 같습니다. 공개 저장소에는 자체 호스팅 버전만 배포합니다.
-**호스팅 데이터베이스 쪽(schema, 마이그레이션, 채점 fixture, 배포 설명)은 저장소에 포함하지 않고**
-작성자 로컬에만 둡니다.
+ROM별 점수는 공개 오프라인 스냅샷도 사용합니다. 클라이언트에는 이전 데이터베이스 엔드포인트나 API 키 빌드 설정이 없습니다. 빌드와 검증은 GitHub Actions에서 진행합니다.
 
-- **단일 파일 자체 호스팅**: `server/node/server.mjs`, SQLite 내장(`node:sqlite`, 네이티브 모듈 빌드 불필요),
-  `node server.mjs` 로 바로 실행되며 환경 변수는 `PORT` / `DB_PATH` / `RETENTION_DAYS` / `POW_K` 입니다.
-
-클라이언트 기본값은 자체 프로젝트를 가리킵니다. 빌드는 **GitHub Actions** 에서만 수행하고 push마다
-자동으로 트리거됩니다(테스트 → Debug APK → Release APK, `.github/workflows/build.yml` 참고).
-**로컬에서는 컴파일하지 않습니다.** 텔레메트리 백엔드를 바꾸려면 Actions에서
-`-Pcanta.telemetry.baseUrl` / `-Pcanta.telemetry.apiKey` 로 넘기면 됩니다.
+[`server/node/`](server/node/)는 원래 텔레메트리 프로토콜을 구현한 독립 SQLite 버전이며, 별도 배포를 위한 참고 자료로 남겨 둡니다. 현재 앱은 위의 Cloudflare 경로를 사용합니다.
 
 **Proof of Work는 클라이언트 `util/Pow.kt` 와 동일**하며, 서버는 클라이언트의 보고를 신뢰할 필요가 없습니다.
 
@@ -92,8 +83,7 @@ survived >= 50% 且上面 <= 2%                -> SAFE
 
 `util/SafetyRules.kt` 는 「이 패키지를 지워도 되는가」를 패키지 이름 판정에서 **기기 판정**으로 끌어올립니다.
 규칙은 `files/safety_rules.json` 에 있고 `brand / model / rom / romVersion` 으로 매칭해
-`SAFE` / `RISKY` / `CRITICAL` 세 단계를 냅니다. 기기 프로필(fingerprint 포함)은 기기 안에서만 쓰고
-**업로드하지 않습니다**. 이것이 바로 텔레메트리가 보내지 않겠다고 약속한 것입니다.
+`SAFE` / `RISKY` / `CRITICAL` 세 단계를 냅니다. 규칙 매칭은 기기 안에서 이루어집니다.
 
 `SafetyRulesScreen` 은 두 개의 탭: 이 기기 규칙의 적중 상황 + 커뮤니티 플랜 진입점.
 
@@ -101,8 +91,7 @@ survived >= 50% 且上面 <= 2%                -> SAFE
 
 `data/community/PlanRepository.kt`: 플랜 = 한 기기에서 지운 패키지 묶음이면서 재부팅 한 번으로 검증된 것.
 업로드, 전체 열람, 좋아요, 댓글을 지원합니다. 설치마다 독립된 아이덴티티를 가지며 자기 플랜은 올린 사람만
-지울 수 있습니다. 테스트성 업로드는 표시가 붙고 정상 순위에 들지 않습니다. 이 객체들은 서버 데이터베이스가
-제공하며 그 schema는 공개 저장소에 포함되지 않습니다.
+지울 수 있습니다. 테스트성 업로드는 표시가 붙고 정상 순위에 들지 않습니다. 커뮤니티 콘텐츠는 Cloudflare D1에서 제공하며, 공개 스키마는 [`edge/migrations/`](edge/migrations/)에, 접근 규칙은 [`edge/src/`](edge/src/)에 있습니다.
 
 ### 5. UI 개편
 
@@ -129,10 +118,10 @@ survived >= 50% 且上面 <= 2%                -> SAFE
 
 - 자체 `applicationId`, release는 R8 축소를 켜고 빠진 keep 규칙을 보완;
 - Gradle wrapper 다운로드에 타임아웃을 걸어 distribution을 받다 CI가 멈추는 것을 방지;
-- **로컬에서 컴파일하지 않음**: `build.yml` 이 **push마다** 자동 빌드합니다. 테스트 → Debug APK →
-  Release APK(서명 키가 설정된 경우에만 실행), 산출물과 테스트 보고서는 artifact로 보관;
-- `fork-ci.yml` 은 **모든 브랜치**에서 공통 테스트를 돌리고 debug APK를 만들며, `workflow_dispatch` 시
-  텔레메트리 엔드포인트와 key를 덮어쓸 수 있습니다(`telemetry_base_url` / `telemetry_api_key`).
+- `pull_request_build.yml` — PR의 공통 테스트와 Android, desktop, WASM 빌드를 확인합니다.
+- `build.yml` — `master` 변경 사항의 테스트를 실행하고 Debug APK를 생성합니다.
+- `development-release.yml` — `master`에 push하면 서명된 `dev` 프리릴리스를 지속적으로 갱신합니다.
+- `release.yml` — `v*` 태그 또는 수동 실행으로 서명된 안정 버전과 체크섬, 증명을 게시합니다.
 
 ---
 
@@ -152,43 +141,26 @@ survived >= 50% 且上面 <= 2%                -> SAFE
 
 ## 빌드
 
-**로컬에서 컴파일하지 않습니다.** 모든 컴파일은 GitHub Actions에서 일어나며 **push마다 자동 트리거**됩니다
-(모든 브랜치로의 `push`, `workflow_dispatch` 수동 실행 포함).
+**로컬 빌드는 하지 않습니다**. 모든 빌드와 검증은 GitHub Actions에서 진행합니다. 로컬에 JDK나 Gradle 캐시를 준비할 필요가 없습니다.
 
-[`.github/workflows/build.yml`](.github/workflows/build.yml) 참고. 한 번의 전체 빌드는 다음을 포함합니다.
+- `pull_request_build.yml` — PR의 공통 테스트와 Android, desktop, WASM 빌드를 확인합니다.
+- `build.yml` — `master` 변경 사항의 테스트를 실행하고 Debug APK를 생성합니다.
+- `development-release.yml` — `master`에 push하면 서명된 `dev` 프리릴리스를 지속적으로 갱신합니다.
+- `release.yml` — `v*` 태그 또는 수동 실행으로 서명된 안정 버전과 체크섬, 증명을 게시합니다.
 
-1. **테스트**: `:composeApp:desktopTest`, 실패하면 뒤의 빌드는 중단됩니다;
-2. **Debug APK**: `:androidApp:assembleDebug`, 산출물과 SHA-256을 artifact로 업로드;
-3. **Release APK**: `:androidApp:assembleRelease`(R8 축소), 저장소에 서명 키
-   `CANTA_KEYSTORE_BASE64`(추가로 `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD`)가 설정된 경우에만
-   실행되고, 없으면 이 작업은 자동으로 건너뛰며 테스트와 Debug APK는 정상 산출됩니다.
-   **master push에서는 이 job이 돌지 않습니다**: 같은 push에서 `development-release.yml` 이 이미 서명 APK를
-   만들기 때문에 한 번 더 빌드하면 runner만 낭비입니다. 수동 `workflow_dispatch` 때는 여전히 실행됩니다.
+## 검증
 
-다른 텔레메트리 백엔드를 임시로 가리키려면 `fork-ci.yml` 의 `telemetry_base_url` /
-`telemetry_api_key` 두 dispatch 입력을 쓰면 됩니다(`build.yml` 에는 이 입력이 없습니다).
-로컬에 JDK나 Gradle 캐시를 준비할 필요는 없습니다.
-
-## 로컬 회귀
-
-```bash
-# 自托管单文件后端
-cd server/node && node test/e2e.test.mjs
-```
-
-커버 범위: 정상 쓰기, challenge 재사용 거부, payload 변조 → PoW 실패, 잘못된 이벤트 유형,
-다섯 가지 verdict, ROM 버전 단위와 패밀리 단위 조회, `purge_raw_events`.
-
-호스팅 데이터베이스 쪽 마이그레이션 테스트(PGlite + 마이그레이션 + 플랜/댓글 단정)는 로컬에서 진행하며
-저장소에 포함되지 않습니다.
+GitHub Actions에서 클라이언트 테스트와 빌드는 `pull_request_build.yml`, Cloudflare 백엔드 테스트는
+`edge-d1-test.yml`로 실행합니다. 현재 백엔드 구조와 운영 방법은
+[`edge/README.md`](edge/README.md)를 참고하세요.
 
 ## 개인정보
 
-- `brand` / ROM 패밀리 / ROM 메이저 버전 / SDK, 그리고 이벤트 유형과 배치 버킷만 저장합니다;
-- 기기 모델, build 번호, fingerprint, 설치 ID는 **일절 업로드하지 않습니다**;
-- 원본 이벤트는 35일 뒤 `purge_raw_events()` 로 폐기하고 집계만 남깁니다;
-- 원본 테이블은 RLS가 켜져 있고 **policy가 하나도 없습니다**: anon은 RPC만 호출할 수 있고 테이블을 직접
-  읽어도 데이터를 얻을 수 없습니다. 내부 함수는 `anon` / `authenticated` 에 열려 있지 않습니다.
+현재 서비스는 Cloudflare Workers와 D1을 사용합니다. 선택적 패키지 분석에서 사용하는 데이터는
+[개인정보 처리방침](privacy_policy.md)을 참고하세요.
+
+커뮤니티, 신원 확인, 업데이트 보고 기능의 데이터 항목과 접근 규칙은
+[`edge/src/`](edge/src/)의 현재 구현을 참고하세요.
 
 ## 디렉터리
 
