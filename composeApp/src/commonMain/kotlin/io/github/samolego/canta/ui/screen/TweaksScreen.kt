@@ -308,7 +308,7 @@ fun TweaksScreen(
                     ToolRow(Icons.Default.Extension, stringResource(Res.string.violet_tools_entry), onOpenVioletTools, compact = true)
                     ToolRow(Icons.Default.Storage, stringResource(Res.string.partition_backup_entry), onOpenPartitionBackup, compact = true)
                     ToolRow(Icons.Default.SimCard, stringResource(Res.string.sim_entry), onOpenSimCountry, compact = true)
-                    if (handler.supportsLauncherIconControl || handler.canRequestLauncherIconControl) {
+                    if ((handler.supportsLauncherIconControl && handler.isAuthorized) || handler.canRequestLauncherIconControl) {
                         ToolRow(Icons.Default.Info, stringResource(Res.string.launcher_apps_entry), onOpenLauncherApps, compact = true)
                     }
                 }

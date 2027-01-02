@@ -3,6 +3,7 @@ import android.content.pm.PackageManager
 import androidx.compose.ui.graphics.ImageBitmap
 import io.github.samolego.canta.core.root.ROOT_MANAGER_PACKAGES
 import io.github.samolego.canta.core.root.RootCantaHandler
+import io.github.samolego.canta.core.root.rootMayBeAvailable
 import io.github.samolego.canta.core.root.suBinaryPath
 import io.github.samolego.canta.core.shizuku.ShizukuServices
 import io.github.samolego.canta.core.dhizuku.DhizukuServices
@@ -310,7 +311,8 @@ class PrivilegeChain(
         get() = active.supportsLauncherIconControl
 
     override val canRequestLauncherIconControl: Boolean
-        get() = selectedUserId == 0 && root?.supportsLauncherIconControl == true
+        get() = selectedUserId == 0 && root?.supportsLauncherIconControl == true &&
+            (root?.isAuthorized == true || rootMayBeAvailable(packageManager))
 
     override suspend fun launcherIconHidden(packageName: String): Boolean? =
         active.launcherIconHidden(packageName)
