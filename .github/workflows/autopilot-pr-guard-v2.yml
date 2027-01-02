@@ -1,0 +1,60 @@
+name: Autopilot PR Guard
+
+# Read-only. After recording an independent verdict, rerun this PR's Guard
+# (not an issue_comment workflow, which would check the default branch).
+on:
+  pull_request:
+    branches: [master]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+
+permissions:
+  pull-requests: read
+  issues: read
+  actions: read
+
+concurrency:
+  group: autopilot-pr-guard-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
+  cancel-in-progress: true
+
+jobs:
+  autopilot-pr-gate:
+    name: Autopilot PR Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify controller receipt and linked PR build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CONTROLLER: ${{ github.repository_owner }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+          EXPECTED_BASE: ${{ github.event.pull_request.base.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          api="repos/$GH_REPO"
+          gh api "$api/pulls/$PR_NUMBER" | jq -e --arg head "$EXPECTED_HEAD" --arg base "$EXPECTED_BASE" '
+            .state == "open" and .draft == false and .base.ref == "master"
+            and .head.sha == $head and .base.sha == $base
+          ' >/dev/null || { echo 'PR not ready, stale head or changed base'; exit 1; }
+
+          # The owner attests to the DSH review. This is not a second GitHub account approval.
+          gh api --paginate "$api/issues/$PR_NUMBER/comments?per_page=100" > "$RUNNER_TEMP/receipts.json" || {
+            echo 'Unable to read review records'; exit 1;
+          }
+          run_id=$(jq -ser --arg owner "$CONTROLLER" --arg sha "$EXPECTED_HEAD" '
+              [ .[][] | select(.user.login == $owner)
+                | select((.body // "") | startswith("DSH-REVIEW ")) ]
+              | max_by(.id) | (.body // "") | gsub("\r"; "") | split("\n")
+              | select(.[0] == ("DSH-REVIEW PASS " + $sha))
+              | select((.[1] // "") | test("^Reviewer: [a-zA-Z0-9_./-]+$"))
+              | (.[2] // "") | capture("^Run: (?<id>[0-9]+)$").id
+            ' "$RUNNER_TEMP/receipts.json") || { echo "Awaiting controller receipt for $EXPECTED_HEAD"; exit 1; }
+          [[ "$run_id" =~ ^[0-9]+$ ]]
+          gh api "$api/actions/runs/$run_id" | jq -e --arg sha "$EXPECTED_HEAD" --argjson pr "$PR_NUMBER" '
+            .path == ".github/workflows/pull_request_build.yml" and .event == "pull_request"
+            and .head_sha == $sha and .conclusion == "success"
+            and any(.pull_requests[]; .number == $pr)
+          ' >/dev/null || { echo 'Receipt does not reference a successful PR build for this head'; exit 1; }
+          echo "Verified receipt and build $run_id for PR #$PR_NUMBER at $EXPECTED_HEAD"
