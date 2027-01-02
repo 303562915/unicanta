@@ -1868,7 +1868,7 @@
     <string name="rec_suggest_sub">只收 GitHub 上的开源项目，提交后由大家投票。</string>
     <string name="rec_submitting">正在提交…</string>
     <string name="rec_submit">提交</string>
-    <string name="rec_suggest_rule">只收 GitHub 上的开源项目。提交后大家投票：满 %1$d 个赞、且认同率达到 %2$s 才进「精选」；票数掉下去也会自动退出。</string>
+    <string name="rec_suggest_rule">只收 GitHub 上的开源项目。提交后大家投票：满 %1$d 张「好软」票、且好评率达到 %2$s 才进「精选」；票数掉下去也会自动退出。</string>
     <string name="rec_repo_label">GitHub 项目地址</string>
     <string name="rec_repo_invalid">这不像一个 GitHub 项目地址；只有 owner/repo 也行。</string>
     <string name="rec_repo_hint">粘贴项目主页或 owner/repo；仓库下的子页面会收成项目根。</string>

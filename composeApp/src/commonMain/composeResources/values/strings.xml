@@ -1933,7 +1933,7 @@
     <string name="rec_suggest_sub">GitHub open-source projects only; everyone votes after submission.</string>
     <string name="rec_submitting">Submitting…</string>
     <string name="rec_submit">Submit</string>
-    <string name="rec_suggest_rule">GitHub open-source projects only. After submission everyone votes: %1$d upvotes and a %2$s agree rate get it into Picks; falling below that removes it again.</string>
+    <string name="rec_suggest_rule">GitHub open-source projects only. After submission everyone votes: %1$d “Great app” votes and a %2$s positive rate get it into Picks; falling below that removes it again.</string>
     <string name="rec_repo_label">GitHub project URL</string>
     <string name="rec_repo_invalid">That doesn't look like a GitHub project URL; owner/repo alone works too.</string>
     <string name="rec_repo_hint">Paste the project page or owner/repo; subpages collapse to the repo root.</string>
