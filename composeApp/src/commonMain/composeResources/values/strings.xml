@@ -1914,14 +1914,14 @@
     <string name="rec_section_community">Community picks</string>
     <string name="rec_all_listed">All listed — see the picks above</string>
     <string name="rec_load_error">Couldn't load community picks: %1$s</string>
-    <string name="rec_rule">At least %1$d upvotes and a %2$s agree rate are needed to get listed.</string>
+    <string name="rec_rule">At least %1$d “Great app” votes and a %2$s positive rate are needed to get listed.</string>
     <string name="rec_listed">Listed</string>
-    <string name="rec_agree">Agree</string>
-    <string name="rec_disagree">Disagree</string>
-    <string name="rec_listed_share">Listed · %1$s agree</string>
-    <string name="rec_missing_votes">%1$d upvotes to go</string>
-    <string name="rec_share_part"> · %1$s agree</string>
-    <string name="rec_enough_share">Enough upvotes · %1$s agree</string>
+    <string name="rec_agree">Great app</string>
+    <string name="rec_disagree">Trash</string>
+    <string name="rec_listed_share">Listed · %1$s positive</string>
+    <string name="rec_missing_votes">%1$d “Great app” votes to go</string>
+    <string name="rec_share_part"> · %1$s positive</string>
+    <string name="rec_enough_share">Enough votes · %1$s positive</string>
     <string name="rec_settled_wait">Criteria met — waiting to settle</string>
     <string name="rec_vote_ended">Voting closed</string>
     <string name="rec_upvote">Upvote</string>
@@ -2346,10 +2346,10 @@
     <string name="rd_shared">Shared</string>
     <string name="rd_share_link">Share link</string>
     <string name="rd_listed">Listed</string>
-    <string name="rd_agree_ratio"> · %1$d agree / %2$d disagree</string>
+    <string name="rd_agree_ratio"> · %1$d Great app / %2$d Trash</string>
     <string name="rd_vote_closed">Enough votes — voting closed</string>
-    <string name="rd_agree">Agree</string>
-    <string name="rd_disagree">Disagree</string>
+    <string name="rd_agree">Great app</string>
+    <string name="rd_disagree">Trash</string>
     <string name="rd_installed_named">Installed %1$s</string>
     <string name="rd_handed_off">
 Handed to the system installer — allow it on the screen that pops up.</string>
