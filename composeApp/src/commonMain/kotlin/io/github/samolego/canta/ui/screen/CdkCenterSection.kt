@@ -13,12 +13,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,9 +30,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,7 +43,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -47,6 +53,7 @@ import io.github.samolego.canta.data.community.CdkLedgerEntry
 import io.github.samolego.canta.data.community.CdkRedeemResult
 import io.github.samolego.canta.data.community.CdkStore
 import io.github.samolego.canta.data.recommend.PointOffer
+import io.github.samolego.canta.data.recommend.PointShelf
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.PersonAvatar
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
@@ -55,7 +62,14 @@ import io.github.samolego.canta.ui.fl.FlSegmentedControl
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.util.IdentitySetup
+import io.github.samolego.canta.ui.component.relativeStampText
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.cdk_check_network
 import io.github.samolego.canta.generated.resources.cdk_checkin_awarded
@@ -105,13 +119,26 @@ import io.github.samolego.canta.generated.resources.cdk_publish_hint
 import io.github.samolego.canta.generated.resources.cdk_publish_offline
 import io.github.samolego.canta.generated.resources.cdk_publish_title
 import io.github.samolego.canta.generated.resources.cdk_redeem
-import io.github.samolego.canta.generated.resources.cdk_redeem_failed
+import io.github.samolego.canta.generated.resources.cdk_sold_out
+import io.github.samolego.canta.generated.resources.cdk_shop_available
+import io.github.samolego.canta.generated.resources.cdk_shop_all
+import io.github.samolego.canta.generated.resources.cdk_shop_sold
+import io.github.samolego.canta.generated.resources.cdk_shop_empty
+import io.github.samolego.canta.generated.resources.cdk_shop_published
+import io.github.samolego.canta.generated.resources.cdk_shop_details
+import io.github.samolego.canta.generated.resources.cdk_shop_description
+import io.github.samolego.canta.generated.resources.cdk_shop_missing
+import io.github.samolego.canta.generated.resources.cdk_shop_short
+import io.github.samolego.canta.generated.resources.cdk_shop_confirm
 import io.github.samolego.canta.generated.resources.cdk_redeem_failed_short
+import io.github.samolego.canta.generated.resources.cdk_redeem_unconfirmed
+import io.github.samolego.canta.generated.resources.cdk_redeem_refresh_required
+import io.github.samolego.canta.generated.resources.cdk_redeem_refresh
+import io.github.samolego.canta.generated.resources.cdk_redeem_reviewed_refresh
 import io.github.samolego.canta.generated.resources.cdk_redeem_success
 import io.github.samolego.canta.generated.resources.cdk_section_mine_codes
 import io.github.samolego.canta.generated.resources.cdk_section_mine_offers
 import io.github.samolego.canta.generated.resources.cdk_section_offers
-import io.github.samolego.canta.generated.resources.cdk_sold_out
 import io.github.samolego.canta.generated.resources.cdk_success_body
 import io.github.samolego.canta.generated.resources.cdk_success_note
 import io.github.samolego.canta.generated.resources.cdk_uploading
@@ -121,6 +148,79 @@ import io.github.samolego.canta.generated.resources.store_seller_fallback
 import io.github.samolego.canta.generated.resources.chat_got_it
 import org.jetbrains.compose.resources.stringResource
 import io.github.samolego.canta.generated.resources.Res
+
+/** 共享兑换动作的最小本地保护；UNCONFIRMED 只能由用户核对交易后手动恢复。 */
+internal enum class RedeemGate { IDLE, RUNNING, REFRESHING, UNCONFIRMED }
+internal enum class RedeemOutcome { ACCEPTED, REJECTED, UNCERTAIN }
+
+internal fun canRedeem(gate: RedeemGate, hasStore: Boolean, hasIdentity: Boolean): Boolean =
+    gate == RedeemGate.IDLE && hasStore && hasIdentity
+
+internal fun gateAfterResult(outcome: RedeemOutcome): RedeemGate = when (outcome) {
+    RedeemOutcome.ACCEPTED, RedeemOutcome.REJECTED -> RedeemGate.REFRESHING
+    RedeemOutcome.UNCERTAIN -> RedeemGate.UNCONFIRMED
+}
+
+internal fun gateAfterCancellation(): RedeemGate = RedeemGate.UNCONFIRMED
+
+internal fun gateAfterRefresh(
+    gate: RedeemGate,
+    succeeded: Boolean,
+    userReviewedUnconfirmedOrder: Boolean = false,
+): RedeemGate = when {
+    !succeeded -> gate
+    gate == RedeemGate.REFRESHING -> RedeemGate.IDLE
+    gate == RedeemGate.UNCONFIRMED && userReviewedUnconfirmedOrder -> RedeemGate.IDLE
+    else -> gate
+}
+
+internal data class RedeemSnapshotFence(
+    val walletRevision: Int,
+    val shelfRevision: Int,
+    val waitForWallet: Boolean,
+    val waitForShelf: Boolean,
+)
+
+internal fun hostRedeemFence(
+    walletTargetRevision: Int?,
+    shelfTargetRevision: Int?,
+    walletRevision: Int,
+    shelfRevision: Int,
+): RedeemSnapshotFence = RedeemSnapshotFence(
+    walletRevision = walletTargetRevision ?: walletRevision,
+    shelfRevision = shelfTargetRevision ?: shelfRevision,
+    waitForWallet = walletTargetRevision != null,
+    waitForShelf = shelfTargetRevision != null,
+)
+
+internal fun redeemSnapshotApplied(
+    fresh: PointShelf,
+    currentBalance: Long?,
+    currentOffers: List<PointOffer>,
+    requireHostRefresh: Boolean,
+    fence: RedeemSnapshotFence?,
+    walletAppliedRevision: Int,
+    shelfAppliedRevision: Int,
+): Boolean = if (requireHostRefresh) {
+    fence != null && currentBalance != null &&
+        (!fence.waitForWallet || walletAppliedRevision >= fence.walletRevision) &&
+        (!fence.waitForShelf || shelfAppliedRevision >= fence.shelfRevision) &&
+        (fence.waitForWallet || currentBalance == fresh.balance) &&
+        (fence.waitForShelf || currentOffers == fresh.offers)
+} else {
+    currentBalance == fresh.balance && currentOffers == fresh.offers
+}
+
+// 按账号在当前进程保留待确认状态：关闭底表、切换标签或重建该列表项都不会清除锁。
+private class RedeemAttempt(val gate: RedeemGate)
+private data class VerifiedRedeemSnapshot(
+    val attempt: RedeemAttempt,
+    val shelf: PointShelf,
+    val requireHostRefresh: Boolean,
+    val fence: RedeemSnapshotFence?,
+)
+private val pendingRedemptions = mutableStateMapOf<String, RedeemAttempt>()
+private val verifiedRedemptions = mutableStateMapOf<String, VerifiedRedeemSnapshot>()
 
 /** 这一块自己左右留 16dp：父级的 LazyColumn 不管别人的边距，子项各自留才对齐。 */
 private val CdkInset = 16.dp
@@ -193,6 +293,7 @@ internal enum class CdkPane {
  *   `SHOP` 兑换侧。参数**追加在末尾**（`setupGate` 之后），调用点一律用命名参数，所以位置不影响
  *   已有的调用。
  */
+@OptIn(ExperimentalTime::class)
 @Composable
 internal fun CdkCenterSection(
     store: CdkStore?,
@@ -209,30 +310,40 @@ internal fun CdkCenterSection(
      * `points_account`，也不画签到键（整页只留宿主那一枚）。
      */
     wallet: CdkAccount? = null,
+    /** 宿主当前钱包请求编号与最近一次成功应用编号分开，避免旧在途请求误解锁。 */
+    walletRequestedRevision: Int = 0,
+    walletAppliedRevision: Int = 0,
     /** 兑换成功之后让宿主把同一份钱包刷一次：余额是同一个数，不能一边扣了另一边还停在旧值。 */
-    onWalletChanged: (() -> Unit)? = null,
+    onWalletChanged: (() -> Int)? = null,
     /**
      * 宿主已经有一份货架（商城页的 `StoreSnapshot`）：给了就不再自己请求 `/point-offers`，
      * 避免同一屏发两条一样的请求，也保证货架与商城首页始终是同一份数据。
      */
     shelfOffers: List<PointOffer>? = null,
+    /** 宿主货架请求与成功应用编号分开，避免旧请求回包满足本次核验围栏。 */
+    shelfRequestedRevision: Int = 0,
+    shelfAppliedRevision: Int = 0,
     /** 宿主货架是否正在加载（仅传了 [shelfOffers] 时生效）。 */
     shelfLoading: Boolean = false,
     /** 宿主货架读不到时的理由（仅传了 [shelfOffers] 时生效）。 */
     shelfError: String? = null,
     /** 上架 / 兑换成功后通知宿主重新拉一次货架。 */
-    onShelfChanged: (() -> Unit)? = null,
+    onShelfChanged: (() -> Int)? = null,
     /** 宿主下拉刷新时递增；变化后重拉我的码与积分明细。 */
     refreshKey: Int = 0,
     sellerCard: (@Composable (PointOffer) -> Unit)? = null,
     sellerOffers: List<PointOffer>? = null,
 ) {
     val txtOfflineNote = stringResource(Res.string.cdk_offline_note)
+    val who = remember(authorId, author) { authorId.ifEmpty { author } }
     val scope = rememberCoroutineScope()
     // 下面这些提示在回调 / 协程里赋值，那里读不了 stringResource，先在这里取好。
     val txtErrShelf = stringResource(Res.string.cdk_err_shelf)
     val txtOfflineRedeem = stringResource(Res.string.cdk_offline_redeem)
-    val txtRedeemFailed = stringResource(Res.string.cdk_redeem_failed)
+    val txtRedeemUnconfirmed = stringResource(Res.string.cdk_redeem_unconfirmed)
+    val txtRedeemRefreshRequired = stringResource(Res.string.cdk_redeem_refresh_required)
+    val txtRedeemRefresh = stringResource(Res.string.cdk_redeem_refresh)
+    val txtRedeemReviewedRefresh = stringResource(Res.string.cdk_redeem_reviewed_refresh)
     val txtCheckNetwork = stringResource(Res.string.cdk_check_network)
     val txtRedeemFailedShort = stringResource(Res.string.cdk_redeem_failed_short)
     val txtCodeCopied = stringResource(Res.string.cdk_code_copied)
@@ -242,7 +353,6 @@ internal fun CdkCenterSection(
     val txtCheckInFailed = stringResource(Res.string.cdk_checkin_failed)
     val txtCheckInAwarded = stringResource(Res.string.cdk_checkin_awarded)
 
-    val who = remember(authorId, author) { authorId.ifEmpty { author } }
     /** 宿主领着钱包（商城页顶上的 `WalletCard`）：这一块只借余额，不读、不画签到。 */
     val hosted = onWalletChanged != null
 
@@ -258,6 +368,8 @@ internal fun CdkCenterSection(
     var ledgerEntries by remember(store) { mutableStateOf<List<CdkLedgerEntry>>(emptyList()) }
     var loading by remember(store) { mutableStateOf(true) }
     var error by remember(store) { mutableStateOf<String?>(null) }
+    var verificationBusy by remember(who, store) { mutableStateOf(false) }
+    var redeemRevision by remember(who) { mutableIntStateOf(0) }
     /** 换一次、贴一批之后 +1：只有它变了才重新拉。 */
     var reloadKey by remember(store) { mutableIntStateOf(0) }
     /** 正在进行的那一件事：`publish` / `redeem:<id>`。商品和各种 id 各从 1 起，不能共用一个数字。 */
@@ -273,8 +385,34 @@ internal fun CdkCenterSection(
     val displayOffers = shelfOffers ?: offers
     val offersLoading = if (externalShelf) shelfLoading else loading
     val offersError = if (externalShelf) shelfError else error
+    val pending = pendingRedemptions[who]
+    val gate = pending?.gate ?: RedeemGate.IDLE
+    val verifiedSnapshot = verifiedRedemptions[who]
+    // 宿主的回调只通知刷新，加载结束也可能是失败。只有按钮实际读到核验数据，才结束门闩。
+    LaunchedEffect(who, verifiedSnapshot, shownBalance, displayOffers, walletAppliedRevision, shelfAppliedRevision) {
+        val verified = verifiedSnapshot ?: return@LaunchedEffect
+        if (pendingRedemptions[who] === verified.attempt && verifiedRedemptions[who] === verified &&
+            redeemSnapshotApplied(
+                verified.shelf,
+                shownBalance,
+                displayOffers,
+                verified.requireHostRefresh,
+                verified.fence,
+                walletAppliedRevision,
+                shelfAppliedRevision,
+            )
+        ) {
+            verifiedRedemptions.remove(who)
+            pendingRedemptions.remove(who)
+        }
+    }
+
+    val latestOffers by rememberUpdatedState(displayOffers)
+    val latestBalance by rememberUpdatedState(shownBalance)
+    val redeemEnabled = busyKey == null && canRedeem(gate, store != null, who.isNotEmpty())
 
     LaunchedEffect(store, who, reloadKey, refreshKey) {
+        val revision = redeemRevision
         try {
             val s = store
             if (s == null) {
@@ -286,18 +424,20 @@ internal fun CdkCenterSection(
             // 宿主已经有这份钱包时不再发这一趟：同一页发两遍同样的请求，只换来两个可能不同步的数字。
             if (!hosted) {
                 s.account()?.let { account ->
-                    balance = account.balance
+                    if (revision == redeemRevision && pendingRedemptions[who] == null) balance = account.balance
                     checkedIn = account.checkedInToday
                     if (account.reward > 0) reward = account.reward
                 }
             }
-            if (!externalShelf) {
+            if (!externalShelf && pendingRedemptions[who] == null) {
                 val shelf = s.offers()
-                if (shelf != null) {
-                    offers = shelf
-                    error = null
-                } else {
-                    error = s.lastError ?: txtErrShelf
+                if (revision == redeemRevision && pendingRedemptions[who] == null) {
+                    if (shelf != null) {
+                        offers = shelf
+                        error = null
+                    } else {
+                        error = s.lastError ?: txtErrShelf
+                    }
                 }
             }
             // 码只增不减（后端不会把取走的码收回去），所以这一趟没拉到东西时不要把已经画出来的擦掉。
@@ -311,27 +451,135 @@ internal fun CdkCenterSection(
         }
     }
 
+    fun refreshRedeemViews() {
+        reloadKey++
+        onWalletChanged?.invoke()
+        onShelfChanged?.invoke()
+    }
+
+    suspend fun verifyRedeemSnapshot(s: CdkStore, attempt: RedeemAttempt, reviewed: Boolean = false) {
+        if (verificationBusy || pendingRedemptions[who] !== attempt) return
+        // A fresh verification supersedes any earlier snapshot immediately; cancellation or a
+        // failed second read must never leave the earlier one eligible to unlock this gate.
+        verifiedRedemptions.remove(who)
+        verificationBusy = true
+        var refreshStarted = false
+        try {
+            val fresh = try {
+                s.shelf()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            if (pendingRedemptions[who] !== attempt) return
+            val next = gateAfterRefresh(attempt.gate, succeeded = fresh != null, userReviewedUnconfirmedOrder = reviewed)
+            if (fresh == null || next != RedeemGate.IDLE) {
+                verifiedRedemptions.remove(who)
+                platform.showMessage(if (attempt.gate == RedeemGate.UNCONFIRMED) txtRedeemUnconfirmed else txtRedeemRefreshRequired)
+                return
+            }
+            val requireHostRefresh = externalShelf
+            val fence = if (requireHostRefresh) {
+                refreshStarted = true
+                reloadKey++
+                val walletTarget = onWalletChanged?.invoke()
+                val shelfTarget = onShelfChanged?.invoke()
+                hostRedeemFence(walletTarget, shelfTarget, walletAppliedRevision, shelfAppliedRevision)
+            } else null
+            verifiedRedemptions[who] = VerifiedRedeemSnapshot(attempt, fresh, requireHostRefresh, fence)
+            if (!hosted) balance = fresh.balance
+            if (!externalShelf) {
+                offers = fresh.offers
+                error = null
+            }
+        } finally {
+            verificationBusy = false
+            if (!refreshStarted) refreshRedeemViews()
+        }
+    }
+
+    val refreshRedeem: () -> Unit = refresh@{
+        val s = store ?: return@refresh
+        val attempt = pending ?: return@refresh
+        if (pendingRedemptions[who] !== attempt) return@refresh
+        if (attempt.gate != RedeemGate.REFRESHING && attempt.gate != RedeemGate.UNCONFIRMED) return@refresh
+        scope.launch {
+            verifyRedeemSnapshot(
+                s,
+                attempt,
+                reviewed = attempt.gate == RedeemGate.UNCONFIRMED,
+            )
+        }
+    }
+    val recoveryMessage = when (gate) {
+        RedeemGate.REFRESHING -> txtRedeemRefreshRequired
+        RedeemGate.UNCONFIRMED -> txtRedeemUnconfirmed
+        else -> null
+    }
+    val recoveryLabel = if (gate == RedeemGate.UNCONFIRMED) {
+        txtRedeemReviewedRefresh
+    } else {
+        txtRedeemRefresh
+    }
+
+    var detailId by remember(who, pane) { mutableStateOf<Long?>(null) }
     val redeem: (PointOffer) -> Unit = redeem@{ offer ->
         val s = store
         if (s == null) {
             platform.showMessage(txtOfflineRedeem)
             return@redeem
         }
-        if (busyKey != null) return@redeem
+        val currentGate = pendingRedemptions[who]?.gate ?: RedeemGate.IDLE
+        if (busyKey != null || !canRedeem(currentGate, hasStore = true, hasIdentity = who.isNotEmpty())) return@redeem
+        val current = latestOffers.firstOrNull { it.id == offer.id } ?: return@redeem
+        if (current != offer || !current.buyable || current.depleted) return@redeem
+        if (pane == CdkPane.SHOP && latestBalance?.let { it < current.price } == true) return@redeem
+        val running = RedeemAttempt(RedeemGate.RUNNING)
+        pendingRedemptions[who] = running
+        redeemRevision++
         busyKey = "redeem:${offer.id}"
-        scope.launch {
-            val result = s.redeem(offer.id, offer.price)
-            busyKey = null
-            when {
-                result == null -> platform.showMessage(txtRedeemFailed.replace("%1\$s", s.lastError ?: txtCheckNetwork))
-                !result.ok -> platform.showMessage(result.error.ifBlank { txtRedeemFailedShort })
-                else -> {
-                    redeemed = result
-                    reloadKey++
-                    // 余额是同一个数：宿主那张卡也要跟着扣，否则一页两个数字立刻错开。
-                    onWalletChanged?.invoke()
-                    onShelfChanged?.invoke()
+        // 即使在调度前离开页面，也先进入 try/finally，确保未确认请求不会恢复成可兑换。
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                val result = try {
+                    s.redeem(current.id, current.price)
+                } catch (e: CancellationException) {
+                    pendingRedemptions[who] = RedeemAttempt(gateAfterCancellation())
+                    platform.showMessage(txtRedeemUnconfirmed)
+                    throw e
+                } catch (_: Exception) {
+                    null
                 }
+                val outcome = when {
+                    result == null -> RedeemOutcome.UNCERTAIN
+                    result.ok -> RedeemOutcome.ACCEPTED
+                    else -> RedeemOutcome.REJECTED
+                }
+                val attempt = RedeemAttempt(gateAfterResult(outcome))
+                pendingRedemptions[who] = attempt
+                when {
+                    result == null -> {
+                        platform.showMessage(txtRedeemUnconfirmed)
+                        refreshRedeemViews()
+                    }
+                    else -> {
+                        if (result.ok) {
+                            detailId = null
+                            redeemed = result
+                        } else {
+                            platform.showMessage(result.error.ifBlank { txtRedeemFailedShort })
+                        }
+                        verifyRedeemSnapshot(s, attempt)
+                    }
+                }
+            } finally {
+                if (pendingRedemptions[who] === running) {
+                    pendingRedemptions[who] = RedeemAttempt(gateAfterCancellation())
+                    platform.showMessage(txtRedeemUnconfirmed)
+                    refreshRedeemViews()
+                }
+                busyKey = null
             }
         }
     }
@@ -370,7 +618,6 @@ internal fun CdkCenterSection(
     // 「我发布的」那一栏：自己挂的（卖家视角，卡上显示「你的」「已兑 N」）。
     // 「商城商品」那一栏：只列别人挂的——自己挂的归发布侧，不在两处重复出现。
     val mineOffers = sellerOffers ?: displayOffers.filter { it.mine }
-    val visibleOffers = if (pane == CdkPane.SHOP) displayOffers.filter { !it.mine } else displayOffers
 
     Column(
         modifier = modifier.fillMaxWidth().padding(horizontal = CdkInset),
@@ -411,28 +658,85 @@ internal fun CdkCenterSection(
         }
 
         if (pane == CdkPane.ALL || pane == CdkPane.SHOP) {
-            val emptyNote = if (store == null) {
-                txtOfflineNote
-            } else {
-                offersError ?: stringResource(Res.string.cdk_empty_shelf)
+            val shop = pane == CdkPane.SHOP
+            recoveryMessage?.let { message ->
+                CdkRedeemRecovery(message, recoveryLabel, store != null && !verificationBusy, refreshRedeem)
             }
-
-            CdkSectionHeader(label = stringResource(Res.string.cdk_section_offers), count = visibleOffers.size)
-
+            var filter by rememberSaveable(who) { mutableIntStateOf(0) }
+            val shelf = if (shop) displayOffers.filter { it.active && !it.mine } else displayOffers
+            val visibleOffers = when {
+                !shop || filter == 1 -> shelf
+                filter == 2 -> shelf.filter { it.depleted }
+                else -> shelf.filterNot { it.depleted }
+            }
+            if (shop) {
+                FlSegmentedControl(
+                    segments = listOf(
+                        FlSegment("available", stringResource(Res.string.cdk_shop_available)),
+                        FlSegment("all", stringResource(Res.string.cdk_shop_all)),
+                        FlSegment("sold", stringResource(Res.string.cdk_shop_sold)),
+                    ),
+                    selectedIndex = filter,
+                    onSelect = { filter = it },
+                    insetHorizontal = 0.dp,
+                    verticalPadding = 4.dp,
+                )
+            } else {
+                CdkSectionHeader(label = stringResource(Res.string.cdk_section_offers), count = visibleOffers.size)
+            }
             when {
                 offersLoading && visibleOffers.isEmpty() -> CdkLoadingRow()
-
-                visibleOffers.isEmpty() -> CdkNote(text = emptyNote)
-
-                else -> visibleOffers.forEach { offer ->
-                    CdkOfferCard(
-                        offer = offer,
-                        balance = shownBalance,
-                        busy = busyKey == "redeem:${offer.id}",
-                        canAct = who.isNotEmpty() && busyKey == null,
-                        onRedeem = { redeem(offer) },
-                    )
+                visibleOffers.isEmpty() -> CdkNote(
+                    when {
+                        store == null -> txtOfflineNote
+                        offersError != null -> offersError
+                        shelf.isNotEmpty() -> stringResource(Res.string.cdk_shop_empty)
+                        else -> stringResource(Res.string.cdk_empty_shelf)
+                    },
+                )
+                else -> {
+                    // 一份时钟供整页共用，刷新时间不重新请求货架。
+                    var now by remember { mutableStateOf(Clock.System.now()) }
+                    LaunchedEffect(Unit) {
+                        while (true) {
+                            delay(60_000L)
+                            now = Clock.System.now()
+                        }
+                    }
+                    visibleOffers.forEach { offer ->
+                        if (shop) {
+                            CdkOfferCard(offer, shownBalance, now, onOpen = { detailId = offer.id })
+                        } else {
+                            CdkOfferCard(
+                                offer = offer,
+                                balance = shownBalance,
+                                now = now,
+                                busy = busyKey == "redeem:${offer.id}",
+                                canAct = redeemEnabled,
+                                onRedeem = { redeem(offer) },
+                            )
+                        }
+                    }
+                    // 按 ID 读取最新库存和价格，不保留点击时的旧商品快照。
+                    visibleOffers.firstOrNull { it.id == detailId }?.let { offer ->
+                        CdkOfferDetailSheet(
+                            offer = offer,
+                            balance = shownBalance,
+                            now = now,
+                            canAct = redeemEnabled,
+                            recoveryMessage = recoveryMessage,
+                            recoveryLabel = recoveryLabel,
+                            canRefresh = store != null && !verificationBusy,
+                            onRefresh = refreshRedeem,
+                            busy = busyKey == "redeem:${offer.id}",
+                            onDismiss = { detailId = null },
+                            onRedeem = { redeem(offer) },
+                        )
+                    }
                 }
+            }
+            LaunchedEffect(detailId, visibleOffers) {
+                if (detailId != null && visibleOffers.none { it.id == detailId }) detailId = null
             }
         }
 
@@ -481,14 +785,7 @@ internal fun CdkCenterSection(
                 )
 
                 else -> mineOffers.forEach { offer ->
-                    if (sellerCard != null) sellerCard(offer) else CdkOfferCard(
-                        offer = offer,
-                        balance = shownBalance,
-                        // 自己挂的不可能兑换自己：卡上走的是 offer.mine 那一支，按钮根本不出现。
-                        busy = false,
-                        canAct = false,
-                        onRedeem = {},
-                    )
+                    if (sellerCard != null) sellerCard(offer) else CdkOfferCard(offer, shownBalance, Clock.System.now())
                 }
             }
         }
@@ -720,154 +1017,160 @@ private fun CdkLoadingRow() {
     }
 }
 
-/** 货架上的一批码：标题、类型、价格、还剩几个、卖家，和兑换按钮。 */
+private val PointOffer.depleted: Boolean get() = soldOut || stock <= 0
+
 @Composable
 private fun CdkOfferCard(
     offer: PointOffer,
-    /** 我的余额；null = 没读到。没读到就只是不标红价格，不按 0 判「分不够」。 */
     balance: Long?,
-    busy: Boolean,
-    canAct: Boolean,
-    onRedeem: () -> Unit,
+    now: Instant,
+    busy: Boolean = false,
+    canAct: Boolean = false,
+    onRedeem: (() -> Unit)? = null,
+    onOpen: (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val short = balance != null && balance < offer.price
     val shape = RoundedCornerShape(18.dp)
-    val accent = if (short && !offer.mine) scheme.error else scheme.primary
-    val sellerName = offer.seller.ifBlank { stringResource(Res.string.store_seller_fallback) }
-    val offerAvailable = offer.active && !offer.soldOut
+    val action = stringResource(Res.string.cdk_shop_details)
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(scheme.surfaceContainerLow)
+        modifier = Modifier.fillMaxWidth().clip(shape).background(scheme.surfaceContainerLow)
             .border(1.dp, scheme.outlineVariant.copy(alpha = 0.34f), shape)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp),
+            .then(if (onOpen == null) Modifier else Modifier.clickable(onClickLabel = action, role = Role.Button, onClick = onOpen))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(scheme.secondaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = offer.kindLabel,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = scheme.onSecondaryContainer,
-                    maxLines = 1,
-                    textAlign = TextAlign.Center,
-                )
-            }
-            Spacer(modifier = Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = offer.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(if (offerAvailable) scheme.primary else scheme.outline),
-                    )
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text(
-                        text = buildString {
-                            append(stringResource(Res.string.cdk_offer_stock, offer.stock).trimStart(' ', '·'))
-                            if (offer.sold > 0) append(stringResource(Res.string.cdk_offer_sold, offer.sold))
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = scheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            when {
-                offer.mine -> Text(
-                    text = stringResource(Res.string.cdk_yours),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = scheme.onSurfaceVariant,
-                )
-
-                !offer.buyable -> Text(
-                    text = stringResource(Res.string.cdk_sold_out),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = scheme.onSurfaceVariant,
-                )
-
-                else -> CdkRedeemButton(
-                    text = stringResource(if (busy) Res.string.cdk_loading else Res.string.cdk_redeem),
-                    enabled = canAct && !busy,
-                    onClick = onRedeem,
-                )
-            }
-        }
-        if (offer.detail.isNotBlank()) {
+        OfferSummary(offer, balance, now, expanded = false)
+        if (onOpen == null && offer.detail.isNotBlank()) {
             Text(
-                text = offer.detail,
+                offer.detail,
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                if (offer.seller.isNotBlank() || offer.sellerId.isNotBlank()) {
-                    PersonAvatar(
-                        name = sellerName,
-                        owner = offer.sellerId,
-                        size = 20.dp,
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(Res.string.store_seller_by, sellerName),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = scheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(percent = 50))
-                    .background(if (short && !offer.mine) scheme.errorContainer else scheme.secondaryContainer)
-                    .padding(horizontal = 9.dp, vertical = 3.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+        when {
+            onOpen != null -> Text(
+                action + "  ›", style = MaterialTheme.typography.labelLarge, color = scheme.primary,
+                modifier = Modifier.align(Alignment.End),
+            )
+            onRedeem != null && offer.buyable && !offer.depleted -> CdkRedeemButton(
+                text = stringResource(if (busy) Res.string.cdk_loading else Res.string.cdk_redeem),
+                enabled = canAct && !busy,
+                onClick = onRedeem,
+            )
+        }
+    }
+}
+
+@Composable
+private fun OfferSummary(offer: PointOffer, balance: Long?, now: Instant, expanded: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    val kind = cdkKinds().firstOrNull { it.first == offer.kind.lowercase() }?.second
+        ?: stringResource(Res.string.cdk_kind_other)
+    val status = when {
+        offer.mine -> stringResource(Res.string.cdk_yours)
+        offer.depleted -> stringResource(Res.string.cdk_shop_sold)
+        !offer.active -> stringResource(Res.string.cdk_sold_out)
+        else -> stringResource(Res.string.cdk_shop_available)
+    }
+    Text(
+        "$kind · $status", style = MaterialTheme.typography.labelMedium,
+        color = scheme.onSecondaryContainer,
+        modifier = Modifier.background(scheme.secondaryContainer, RoundedCornerShape(12.dp))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    )
+    Text(
+        offer.title, fontWeight = FontWeight.Bold,
+        style = if (expanded) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
+        maxLines = if (expanded) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis,
+    )
+    val price = stringResource(Res.string.cdk_offer_price, offer.price)
+    val stock = stringResource(Res.string.cdk_offer_stock, offer.stock.coerceAtLeast(0))
+    val sold = stringResource(Res.string.cdk_offer_sold, offer.sold)
+    Text(price + stock + sold, style = MaterialTheme.typography.labelLarge,
+        color = if (offer.buyable && balance != null && balance < offer.price) scheme.error else scheme.primary)
+    val seller = offer.seller.ifBlank { stringResource(Res.string.store_seller_fallback) }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PersonAvatar(name = seller, owner = offer.sellerId, size = 28.dp)
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(Res.string.store_seller_by, seller), style = MaterialTheme.typography.bodySmall,
+                maxLines = if (expanded) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
+            if (offer.createdAt.isNotBlank()) {
                 Text(
-                    text = offer.price.toString(),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = accent,
-                )
-                Spacer(modifier = Modifier.width(3.dp))
-                Text(
-                    text = stringResource(Res.string.cdk_points),
+                    stringResource(Res.string.cdk_shop_published, relativeStampText(offer.createdAt, now)),
                     style = MaterialTheme.typography.labelSmall,
-                    color = accent.copy(alpha = 0.8f),
+                    color = scheme.onSurfaceVariant,
                 )
             }
         }
     }
 }
 
-/** 商品卡右侧的小号兑换键：比默认 Material Button 矮一截，避免把商品标题和库存挤窄。 */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CdkOfferDetailSheet(
+    offer: PointOffer,
+    balance: Long?,
+    now: Instant,
+    canAct: Boolean,
+    busy: Boolean,
+    onDismiss: () -> Unit,
+    onRedeem: () -> Unit,
+    recoveryMessage: String?,
+    recoveryLabel: String,
+    canRefresh: Boolean,
+    onRefresh: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = scheme.surface,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            OfferSummary(offer, balance, now, expanded = true)
+            Text(stringResource(Res.string.cdk_shop_description), style = MaterialTheme.typography.titleSmall)
+            Text(
+                offer.detail.ifBlank { stringResource(Res.string.cdk_shop_missing) },
+                style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().background(scheme.surfaceContainerLow, RoundedCornerShape(16.dp))
+                    .padding(16.dp),
+            )
+        }
+        if (recoveryMessage != null) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                CdkRedeemRecovery(recoveryMessage, recoveryLabel, canRefresh, onRefresh)
+            }
+        }
+        val short = balance != null && balance < offer.price
+        Button(
+            onClick = onRedeem,
+            enabled = canAct && offer.buyable && !offer.depleted && !short && !busy,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
+        ) {
+            when {
+                busy -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                offer.mine -> Text(stringResource(Res.string.cdk_yours))
+                !offer.buyable || offer.depleted -> Text(stringResource(Res.string.cdk_shop_sold))
+                short -> Text(stringResource(Res.string.cdk_shop_short))
+                else -> Text(stringResource(Res.string.cdk_shop_confirm, offer.price))
+            }
+        }
+    }
+}
+
+@Composable
+private fun CdkRedeemRecovery(message: String, action: String, enabled: Boolean, onRefresh: () -> Unit) {
+    CdkNote(message)
+    TextButton(onClick = onRefresh, enabled = enabled) { Text(action) }
+}
+
+/** Legacy ALL pane keeps its inline redemption action. */
 @Composable
 private fun CdkRedeemButton(text: String, enabled: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
