@@ -638,10 +638,6 @@ async function sponsorEntryDelete(env, payload, ctx) {
        VALUES ('supabase', ?, ?, ?)`,
     ).bind(id, entry.owner, canonicalUtc()),
     env.DB.prepare("DELETE FROM sponsor_entries WHERE id = ?").bind(id),
-    env.DB.prepare("DELETE FROM sponsor_entries_snapshot WHERE id = ?").bind(id),
-    env.DB.prepare(
-      "UPDATE snapshot_metadata SET row_count = (SELECT count(*) FROM sponsor_entries_snapshot) WHERE domain = 'sponsor_entries'",
-    ),
   ]);
   if (Number(results[1]?.meta?.changes ?? 0) !== 1) return json({ error: "conflict" }, 409);
 
@@ -649,7 +645,7 @@ async function sponsorEntryDelete(env, payload, ctx) {
     action: "sponsor-entry-delete",
     domain: "sponsors",
     targetId: id,
-    detail: "deleted sponsor entry; kept snapshot tombstone",
+    detail: "deleted sponsor entry; hid same-id snapshot copy",
     before: entry,
   });
   return json({ ok: true, id });

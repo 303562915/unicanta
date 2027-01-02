@@ -787,9 +787,10 @@ describe("admin management — 推荐、修正与赞助", () => {
     const deleted = await authed(env, "sponsor-entry-delete", { id: entry.id }, "sponsor-token-123456");
     expect(deleted.status).toBe(200);
     expect(env.DB.get("SELECT count(*) AS n FROM sponsor_entries WHERE id = ?", entry.id).n).toBe(0);
-    expect(env.DB.get("SELECT count(*) AS n FROM sponsor_entries_snapshot WHERE id = ?", entry.id).n).toBe(0);
+    expect(env.DB.get("SELECT count(*) AS n FROM sponsor_entries_snapshot WHERE id = ?", entry.id).n).toBe(1);
     expect(env.DB.get("SELECT count(*) AS n FROM sponsor_hidden_overlay WHERE source_system = 'supabase' AND source_id = ?", entry.id).n).toBe(1);
     expect(env.DB.get("SELECT count(*) AS n FROM admin_audit_events WHERE action = 'sponsor-entry-delete'").n).toBe(1);
+    expect(env.DB.get("SELECT before_json FROM admin_audit_events WHERE action = 'sponsor-entry-delete'").before_json).toContain('"owner":"10001"');
     expect((await authed(env, "sponsor-entry-delete", { id: entry.id }, "sponsor-token-123456")).status).toBe(404);
   });
 });
