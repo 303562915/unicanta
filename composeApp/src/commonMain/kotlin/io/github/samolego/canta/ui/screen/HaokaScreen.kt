@@ -2,6 +2,7 @@
 
 package io.github.samolego.canta.ui.screen
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -9,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,6 +28,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -36,10 +41,13 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SimCard
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -50,6 +58,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -74,8 +83,10 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -280,17 +291,6 @@ internal fun HaokaScreen(
                 title = stringResource(Res.string.haoka_title),
                 onNavigateBack = onNavigateBack,
                 actions = {
-                    TextButton(
-                        onClick = onOpenUpdates,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                        modifier = Modifier.height(34.dp),
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.haoka_private_title),
-                            style = MaterialTheme.typography.labelLarge,
-                            maxLines = 1,
-                        )
-                    }
                     IconButton(onClick = { showWatches = true }) {
                         Icon(
                             imageVector = Icons.Rounded.Notifications,
@@ -318,6 +318,7 @@ internal fun HaokaScreen(
                 watchBusy = watchBusy,
                 onToggleWatch = toggleProductWatch,
                 onRefreshFinished = { isRefreshing = false },
+                onOpenUpdates = onOpenUpdates,
                 modifier = Modifier.fillMaxSize(),
                 onOpenDetail = { detailProduct = it },
             )
@@ -371,6 +372,7 @@ private fun HaokaStorePane(
     watchBusy: Boolean,
     onToggleWatch: (HaokaStoreProduct) -> Unit,
     onRefreshFinished: () -> Unit,
+    onOpenUpdates: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenDetail: (HaokaStoreProduct) -> Unit,
 ) {
@@ -570,6 +572,11 @@ private fun HaokaStorePane(
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                HaokaServiceBar(
+                    onOrderLookup = { platform.openUrl(HAOKA_STORE_ORDER_LOOKUP_URL) },
+                    onTongcha = { showTongcha = true },
+                    onPrivateCards = onOpenUpdates,
+                )
                 HaokaSearchBar(
                     query = titleInput,
                     onQueryChange = { titleInput = it },
@@ -599,34 +606,6 @@ private fun HaokaStorePane(
                         if (filter.operator != carrier) filter = filter.copy(operator = carrier)
                     },
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextButton(
-                        onClick = { platform.openUrl(HAOKA_STORE_ORDER_LOOKUP_URL) },
-                        modifier = Modifier.height(32.dp),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.haoka_order_lookup),
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1,
-                        )
-                    }
-                    TextButton(
-                        onClick = { showTongcha = true },
-                        modifier = Modifier.height(32.dp),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.haoka_tongcha),
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1,
-                        )
-                    }
-                }
             }
         }
 
@@ -920,7 +899,81 @@ private fun HaokaSelectorPill(
     }
 }
 
-/** 运营商横滑选择：每颗胶囊前带一个运营商色点，选中填主色。 */
+private data class HaokaServiceAction(
+    val label: String,
+    val icon: ImageVector,
+    val onClick: () -> Unit,
+)
+
+/** 服务集中在搜索上方；空间不足时整项换行，图标始终在文字前。 */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun HaokaServiceBar(
+    onOrderLookup: () -> Unit,
+    onTongcha: () -> Unit,
+    onPrivateCards: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val actions = listOf(
+        HaokaServiceAction(stringResource(Res.string.haoka_order_lookup), Icons.Rounded.ReceiptLong, onOrderLookup),
+        HaokaServiceAction(stringResource(Res.string.haoka_tongcha), Icons.Rounded.VerifiedUser, onTongcha),
+        HaokaServiceAction(stringResource(Res.string.haoka_private_title), Icons.Rounded.SimCard, onPrivateCards),
+    )
+    val labelStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium)
+    val measurer = rememberTextMeasurer()
+    val labelWidth = actions.maxOf { action ->
+        measurer.measure(action.label, style = labelStyle, maxLines = 1).size.width
+    }
+    val minItemWidth = with(LocalDensity.current) { labelWidth.toDp() } + 46.dp
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = scheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.45f)),
+    ) {
+        BoxWithConstraints(Modifier.padding(4.dp)) {
+            val columns = if (maxWidth >= minItemWidth * 3 + 8.dp) 3 else 1
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                maxItemsInEachRow = columns,
+            ) {
+                actions.forEach { action ->
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(role = Role.Button, onClick = action.onClick)
+                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(
+                            6.dp,
+                            if (columns == 3) Alignment.CenterHorizontally else Alignment.Start,
+                        ),
+                    ) {
+                        Icon(
+                            imageVector = action.icon,
+                            contentDescription = null,
+                            tint = scheme.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = action.label,
+                            modifier = Modifier.weight(1f, fill = false),
+                            style = labelStyle,
+                            color = scheme.onSurface,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 分类与运营商分两行；运营商在常规宽度下四等分，大字号下整项换行。 */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HaokaOperatorRow(
     selected: String,
@@ -928,6 +981,12 @@ private fun HaokaOperatorRow(
     onCarrierSelect: (String) -> Unit,
 ) {
     val allLabel = stringResource(Res.string.haoka_all)
+    val measurer = rememberTextMeasurer()
+    val labelStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
+    val labelWidth = HaokaCarrierFilters.maxOf { carrier ->
+        measurer.measure(carrier.operatorFilter, style = labelStyle, maxLines = 1).size.width
+    }
+    val minItemWidth = (with(LocalDensity.current) { labelWidth.toDp() } + 28.dp).coerceAtLeast(48.dp)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -940,19 +999,27 @@ private fun HaokaOperatorRow(
                 selected = selected == "特殊品",
             ) { onSelect("特殊品") }
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            HaokaCarrierFilters.forEach { carrier ->
-                val operator = carrier.operatorFilter
-                HaokaCarrierFilter(
-                    carrier = carrier,
-                    selected = selected == operator,
-                    onClick = { onCarrierSelect(operator) },
-                    modifier = Modifier.weight(1f),
-                )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val columns = when {
+                maxWidth >= minItemWidth * 4 + 24.dp -> 4
+                maxWidth >= minItemWidth * 2 + 8.dp -> 2
+                else -> 1
+            }
+            FlowRow(
+                modifier = Modifier.fillMaxWidth().selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                maxItemsInEachRow = columns,
+            ) {
+                HaokaCarrierFilters.forEach { carrier ->
+                    val operator = carrier.operatorFilter
+                    HaokaCarrierFilter(
+                        carrier = carrier,
+                        selected = selected == operator,
+                        onClick = { onCarrierSelect(operator) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
     }
@@ -968,22 +1035,25 @@ private fun HaokaCarrierFilter(
     val operator = carrier.operatorFilter
     val scheme = MaterialTheme.colorScheme
     val tint = haokaOperatorColor(operator)
-    Column(
+    Row(
         modifier = modifier
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(if (selected) tint.copy(alpha = 0.12f) else scheme.surfaceContainerLow)
-            .clickable(role = Role.Button, onClick = onClick)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 4.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
     ) {
-        HaokaCarrierLogo(carrier, size = 28.dp)
+        HaokaCarrierLogo(carrier, size = 16.dp)
         Text(
             text = operator,
-            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.weight(1f, fill = false),
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = if (selected) tint else scheme.onSurfaceVariant,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
