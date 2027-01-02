@@ -819,6 +819,9 @@
     <string name="recommend_details">查看 %1$s 的详情</string>
     <string name="recommend_close">关闭</string>
     <string name="recommend_open_browser">在浏览器打开</string>
+    <string name="rd_open_original">打开源链接</string>
+    <string name="rd_open_accelerated">拼接加速链接打开</string>
+    <string name="rd_open_accelerated_hint">在 gh-proxy.com 选择下载线路</string>
     <string name="recommend_detail_hint">下面的「下载稳定版 / 下载开发版」会从这个项目的 GitHub 取最新 APK 直接装到这台手机上；右上角那个按钮只打开项目主页。</string>
     <string name="recommend_closed_hint">这个没开源，应用里不提供下载和更新；右上角的按钮会打开它自己的页面。</string>
     <string name="recommend_switch_grid">切换成网格排列</string>

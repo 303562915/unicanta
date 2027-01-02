@@ -880,6 +880,9 @@
     <string name="recommend_details">Details for %1$s</string>
     <string name="recommend_close">Close</string>
     <string name="recommend_open_browser">Open in browser</string>
+    <string name="rd_open_original">Open original link</string>
+    <string name="rd_open_accelerated">Open acceleration-prefixed link</string>
+    <string name="rd_open_accelerated_hint">Choose a download route on gh-proxy.com</string>
     <string name="recommend_detail_hint">The “Download stable” / “Download dev build” buttons below pull this project&#39;s newest APK from GitHub and install it on this phone; the button at the top right only opens the project page.</string>
     <string name="recommend_closed_hint">This app is not open source, so there is no in-app download or update here: the button at the top right opens its own page.</string>
     <string name="recommend_switch_grid">Switch to grid layout</string>
