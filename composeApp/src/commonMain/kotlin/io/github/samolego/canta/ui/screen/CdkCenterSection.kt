@@ -13,12 +13,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,6 +33,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,7 +41,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -55,7 +59,11 @@ import io.github.samolego.canta.ui.fl.FlSegmentedControl
 import io.github.samolego.canta.ui.fl.FlSurfaceLevel
 import io.github.samolego.canta.ui.fl.colorOf
 import io.github.samolego.canta.util.IdentitySetup
+import io.github.samolego.canta.ui.component.relativeStampText
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.time.Clock
+import kotlin.time.Instant
 import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.cdk_check_network
 import io.github.samolego.canta.generated.resources.cdk_checkin_awarded
@@ -104,14 +112,22 @@ import io.github.samolego.canta.generated.resources.cdk_publish_failed
 import io.github.samolego.canta.generated.resources.cdk_publish_hint
 import io.github.samolego.canta.generated.resources.cdk_publish_offline
 import io.github.samolego.canta.generated.resources.cdk_publish_title
-import io.github.samolego.canta.generated.resources.cdk_redeem
+import io.github.samolego.canta.generated.resources.cdk_shop_available
+import io.github.samolego.canta.generated.resources.cdk_shop_all
+import io.github.samolego.canta.generated.resources.cdk_shop_sold
+import io.github.samolego.canta.generated.resources.cdk_shop_empty
+import io.github.samolego.canta.generated.resources.cdk_shop_published
+import io.github.samolego.canta.generated.resources.cdk_shop_details
+import io.github.samolego.canta.generated.resources.cdk_shop_description
+import io.github.samolego.canta.generated.resources.cdk_shop_missing
+import io.github.samolego.canta.generated.resources.cdk_shop_short
+import io.github.samolego.canta.generated.resources.cdk_shop_confirm
 import io.github.samolego.canta.generated.resources.cdk_redeem_failed
 import io.github.samolego.canta.generated.resources.cdk_redeem_failed_short
 import io.github.samolego.canta.generated.resources.cdk_redeem_success
 import io.github.samolego.canta.generated.resources.cdk_section_mine_codes
 import io.github.samolego.canta.generated.resources.cdk_section_mine_offers
 import io.github.samolego.canta.generated.resources.cdk_section_offers
-import io.github.samolego.canta.generated.resources.cdk_sold_out
 import io.github.samolego.canta.generated.resources.cdk_success_body
 import io.github.samolego.canta.generated.resources.cdk_success_note
 import io.github.samolego.canta.generated.resources.cdk_uploading
@@ -311,6 +327,7 @@ internal fun CdkCenterSection(
         }
     }
 
+    var detailId by remember(who, pane) { mutableStateOf<Long?>(null) }
     val redeem: (PointOffer) -> Unit = redeem@{ offer ->
         val s = store
         if (s == null) {
@@ -326,6 +343,7 @@ internal fun CdkCenterSection(
                 result == null -> platform.showMessage(txtRedeemFailed.replace("%1\$s", s.lastError ?: txtCheckNetwork))
                 !result.ok -> platform.showMessage(result.error.ifBlank { txtRedeemFailedShort })
                 else -> {
+                    detailId = null
                     redeemed = result
                     reloadKey++
                     // 余额是同一个数：宿主那张卡也要跟着扣，否则一页两个数字立刻错开。
@@ -370,7 +388,6 @@ internal fun CdkCenterSection(
     // 「我发布的」那一栏：自己挂的（卖家视角，卡上显示「你的」「已兑 N」）。
     // 「商城商品」那一栏：只列别人挂的——自己挂的归发布侧，不在两处重复出现。
     val mineOffers = sellerOffers ?: displayOffers.filter { it.mine }
-    val visibleOffers = if (pane == CdkPane.SHOP) displayOffers.filter { !it.mine } else displayOffers
 
     Column(
         modifier = modifier.fillMaxWidth().padding(horizontal = CdkInset),
@@ -411,28 +428,67 @@ internal fun CdkCenterSection(
         }
 
         if (pane == CdkPane.ALL || pane == CdkPane.SHOP) {
-            val emptyNote = if (store == null) {
-                txtOfflineNote
-            } else {
-                offersError ?: stringResource(Res.string.cdk_empty_shelf)
+            val shop = pane == CdkPane.SHOP
+            var filter by rememberSaveable(who) { mutableIntStateOf(0) }
+            val shelf = if (shop) displayOffers.filter { it.active && !it.mine } else displayOffers
+            val visibleOffers = when {
+                !shop || filter == 1 -> shelf
+                filter == 2 -> shelf.filter { it.depleted }
+                else -> shelf.filterNot { it.depleted }
             }
-
-            CdkSectionHeader(label = stringResource(Res.string.cdk_section_offers), count = visibleOffers.size)
-
+            if (shop) {
+                FlSegmentedControl(
+                    segments = listOf(
+                        FlSegment("available", stringResource(Res.string.cdk_shop_available)),
+                        FlSegment("all", stringResource(Res.string.cdk_shop_all)),
+                        FlSegment("sold", stringResource(Res.string.cdk_shop_sold)),
+                    ),
+                    selectedIndex = filter,
+                    onSelect = { filter = it },
+                    insetHorizontal = 0.dp,
+                    verticalPadding = 4.dp,
+                )
+            } else {
+                CdkSectionHeader(label = stringResource(Res.string.cdk_section_offers), count = visibleOffers.size)
+            }
             when {
                 offersLoading && visibleOffers.isEmpty() -> CdkLoadingRow()
-
-                visibleOffers.isEmpty() -> CdkNote(text = emptyNote)
-
-                else -> visibleOffers.forEach { offer ->
-                    CdkOfferCard(
-                        offer = offer,
-                        balance = shownBalance,
-                        busy = busyKey == "redeem:${offer.id}",
-                        canAct = who.isNotEmpty() && busyKey == null,
-                        onRedeem = { redeem(offer) },
-                    )
+                visibleOffers.isEmpty() -> CdkNote(
+                    when {
+                        store == null -> txtOfflineNote
+                        offersError != null -> offersError
+                        shelf.isNotEmpty() -> stringResource(Res.string.cdk_shop_empty)
+                        else -> stringResource(Res.string.cdk_empty_shelf)
+                    },
+                )
+                else -> {
+                    // 一份时钟供整页共用，刷新时间不重新请求货架。
+                    var now by remember { mutableStateOf(Clock.System.now()) }
+                    LaunchedEffect(Unit) {
+                        while (true) {
+                            delay(60_000L)
+                            now = Clock.System.now()
+                        }
+                    }
+                    visibleOffers.forEach { offer ->
+                        CdkOfferCard(offer, shownBalance, now) { detailId = offer.id }
+                    }
+                    // 按 ID 读取最新库存和价格，不保留点击时的旧商品快照。
+                    visibleOffers.firstOrNull { it.id == detailId }?.let { offer ->
+                        CdkOfferDetailSheet(
+                            offer = offer,
+                            balance = shownBalance,
+                            now = now,
+                            canAct = who.isNotEmpty() && busyKey == null && store != null,
+                            busy = busyKey == "redeem:${offer.id}",
+                            onDismiss = { detailId = null },
+                            onRedeem = { redeem(offer) },
+                        )
+                    }
                 }
+            }
+            LaunchedEffect(detailId, visibleOffers) {
+                if (detailId != null && visibleOffers.none { it.id == detailId }) detailId = null
             }
         }
 
@@ -481,14 +537,7 @@ internal fun CdkCenterSection(
                 )
 
                 else -> mineOffers.forEach { offer ->
-                    if (sellerCard != null) sellerCard(offer) else CdkOfferCard(
-                        offer = offer,
-                        balance = shownBalance,
-                        // 自己挂的不可能兑换自己：卡上走的是 offer.mine 那一支，按钮根本不出现。
-                        busy = false,
-                        canAct = false,
-                        onRedeem = {},
-                    )
+                    if (sellerCard != null) sellerCard(offer) else CdkOfferCard(offer, shownBalance, Clock.System.now())
                 }
             }
         }
@@ -720,172 +769,118 @@ private fun CdkLoadingRow() {
     }
 }
 
-/** 货架上的一批码：标题、类型、价格、还剩几个、卖家，和兑换按钮。 */
+private val PointOffer.depleted: Boolean get() = soldOut || stock <= 0
+
 @Composable
-private fun CdkOfferCard(
-    offer: PointOffer,
-    /** 我的余额；null = 没读到。没读到就只是不标红价格，不按 0 判「分不够」。 */
-    balance: Long?,
-    busy: Boolean,
-    canAct: Boolean,
-    onRedeem: () -> Unit,
-) {
+private fun CdkOfferCard(offer: PointOffer, balance: Long?, now: Instant, onOpen: (() -> Unit)? = null) {
     val scheme = MaterialTheme.colorScheme
-    val short = balance != null && balance < offer.price
     val shape = RoundedCornerShape(18.dp)
-    val accent = if (short && !offer.mine) scheme.error else scheme.primary
-    val sellerName = offer.seller.ifBlank { stringResource(Res.string.store_seller_fallback) }
-    val offerAvailable = offer.active && !offer.soldOut
+    val action = stringResource(Res.string.cdk_shop_details)
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(scheme.surfaceContainerLow)
+        modifier = Modifier.fillMaxWidth().clip(shape).background(scheme.surfaceContainerLow)
             .border(1.dp, scheme.outlineVariant.copy(alpha = 0.34f), shape)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp),
+            .then(if (onOpen == null) Modifier else Modifier.clickable(onClickLabel = action, role = Role.Button, onClick = onOpen))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(scheme.secondaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = offer.kindLabel,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = scheme.onSecondaryContainer,
-                    maxLines = 1,
-                    textAlign = TextAlign.Center,
-                )
-            }
-            Spacer(modifier = Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = offer.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(if (offerAvailable) scheme.primary else scheme.outline),
-                    )
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text(
-                        text = buildString {
-                            append(stringResource(Res.string.cdk_offer_stock, offer.stock).trimStart(' ', '·'))
-                            if (offer.sold > 0) append(stringResource(Res.string.cdk_offer_sold, offer.sold))
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = scheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            when {
-                offer.mine -> Text(
-                    text = stringResource(Res.string.cdk_yours),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = scheme.onSurfaceVariant,
-                )
-
-                !offer.buyable -> Text(
-                    text = stringResource(Res.string.cdk_sold_out),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = scheme.onSurfaceVariant,
-                )
-
-                else -> CdkRedeemButton(
-                    text = stringResource(if (busy) Res.string.cdk_loading else Res.string.cdk_redeem),
-                    enabled = canAct && !busy,
-                    onClick = onRedeem,
-                )
-            }
+        OfferSummary(offer, balance, now, expanded = false)
+        if (onOpen != null) {
+            Text(action + "  ›", style = MaterialTheme.typography.labelLarge, color = scheme.primary,
+                modifier = Modifier.align(Alignment.End))
+        } else if (offer.detail.isNotBlank()) {
+            Text(offer.detail, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
         }
-        if (offer.detail.isNotBlank()) {
-            Text(
-                text = offer.detail,
-                style = MaterialTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                if (offer.seller.isNotBlank() || offer.sellerId.isNotBlank()) {
-                    PersonAvatar(
-                        name = sellerName,
-                        owner = offer.sellerId,
-                        size = 20.dp,
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(Res.string.store_seller_by, sellerName),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = scheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+    }
+}
+
+@Composable
+private fun OfferSummary(offer: PointOffer, balance: Long?, now: Instant, expanded: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    val kind = cdkKinds().firstOrNull { it.first == offer.kind.lowercase() }?.second
+        ?: stringResource(Res.string.cdk_kind_other)
+    val status = when {
+        offer.mine -> stringResource(Res.string.cdk_yours)
+        offer.depleted || !offer.active -> stringResource(Res.string.cdk_shop_sold)
+        else -> stringResource(Res.string.cdk_shop_available)
+    }
+    Text(
+        "$kind · $status", style = MaterialTheme.typography.labelMedium,
+        color = scheme.onSecondaryContainer,
+        modifier = Modifier.background(scheme.secondaryContainer, RoundedCornerShape(12.dp))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    )
+    Text(
+        offer.title, fontWeight = FontWeight.Bold,
+        style = if (expanded) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
+        maxLines = if (expanded) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis,
+    )
+    val price = stringResource(Res.string.cdk_offer_price, offer.price)
+    val stock = stringResource(Res.string.cdk_offer_stock, offer.stock.coerceAtLeast(0))
+    val sold = stringResource(Res.string.cdk_offer_sold, offer.sold)
+    Text(price + stock + sold, style = MaterialTheme.typography.labelLarge,
+        color = if (offer.buyable && balance != null && balance < offer.price) scheme.error else scheme.primary)
+    val seller = offer.seller.ifBlank { stringResource(Res.string.store_seller_fallback) }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PersonAvatar(name = seller, owner = offer.sellerId, size = 28.dp)
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(Res.string.store_seller_by, seller), style = MaterialTheme.typography.bodySmall,
+                maxLines = if (expanded) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
+            val created = remember(offer.createdAt) {
+                runCatching { Instant.parse(offer.createdAt) }.getOrNull()
             }
-            Spacer(modifier = Modifier.width(8.dp))
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(percent = 50))
-                    .background(if (short && !offer.mine) scheme.errorContainer else scheme.secondaryContainer)
-                    .padding(horizontal = 9.dp, vertical = 3.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = offer.price.toString(),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = accent,
-                )
-                Spacer(modifier = Modifier.width(3.dp))
-                Text(
-                    text = stringResource(Res.string.cdk_points),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = accent.copy(alpha = 0.8f),
-                )
+            if (created != null) {
+                Text(stringResource(Res.string.cdk_shop_published, relativeStampText(offer.createdAt, now)),
+                    style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
             }
         }
     }
 }
 
-/** 商品卡右侧的小号兑换键：比默认 Material Button 矮一截，避免把商品标题和库存挤窄。 */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CdkRedeemButton(text: String, enabled: Boolean, onClick: () -> Unit) {
+private fun CdkOfferDetailSheet(
+    offer: PointOffer,
+    balance: Long?,
+    now: Instant,
+    canAct: Boolean,
+    busy: Boolean,
+    onDismiss: () -> Unit,
+    onRedeem: () -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
-    Box(
-        modifier = Modifier
-            .height(30.dp)
-            .clip(RoundedCornerShape(percent = 50))
-            .background(if (enabled) scheme.primary else scheme.surfaceContainerHighest)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp),
-        contentAlignment = Alignment.Center,
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = scheme.surface,
     ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = if (enabled) scheme.onPrimary else scheme.onSurfaceVariant,
-        )
+        Column(
+            modifier = Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            OfferSummary(offer, balance, now, expanded = true)
+            Text(stringResource(Res.string.cdk_shop_description), style = MaterialTheme.typography.titleSmall)
+            Text(
+                offer.detail.ifBlank { stringResource(Res.string.cdk_shop_missing) },
+                style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().background(scheme.surfaceContainerLow, RoundedCornerShape(16.dp))
+                    .padding(16.dp),
+            )
+        }
+        val short = balance != null && balance < offer.price
+        Button(
+            onClick = onRedeem,
+            enabled = canAct && offer.buyable && !offer.depleted && !short && !busy,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
+        ) {
+            when {
+                busy -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                offer.mine -> Text(stringResource(Res.string.cdk_yours))
+                !offer.buyable || offer.depleted -> Text(stringResource(Res.string.cdk_shop_sold))
+                short -> Text(stringResource(Res.string.cdk_shop_short))
+                else -> Text(stringResource(Res.string.cdk_shop_confirm, offer.price))
+            }
+        }
     }
 }
 

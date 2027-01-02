@@ -2365,6 +2365,16 @@ Handed to the system installer — allow it on the screen that pops up.</string>
     <string name="cdk_publish_hint">One code or subscription link per line; others redeem with points and each redemption uses one up.</string>
     <string name="cdk_offline_note">Community backend unreachable — only the description shows here.</string>
     <string name="cdk_empty_shelf">Nobody has listed codes yet. Extra subscriptions or invite codes can be listed for points.</string>
+    <string name="cdk_shop_available">Available</string>
+    <string name="cdk_shop_all">All</string>
+    <string name="cdk_shop_sold">Sold out</string>
+    <string name="cdk_shop_empty">No items match this filter. Try another one.</string>
+    <string name="cdk_shop_published">Listed %1$s</string>
+    <string name="cdk_shop_details">View details</string>
+    <string name="cdk_shop_description">Item description</string>
+    <string name="cdk_shop_missing">No description provided.</string>
+    <string name="cdk_shop_short">Not enough points</string>
+    <string name="cdk_shop_confirm">Redeem for %1$d points</string>
     <string name="cdk_section_offers">Codes to redeem</string>
     <string name="cdk_section_mine_codes">My codes</string>
     <string name="cdk_codes_empty">Nothing redeemed yet. Once you redeem a code it stays here, ready to copy.</string>
