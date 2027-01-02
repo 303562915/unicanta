@@ -303,8 +303,13 @@ object LauncherAppProcess {
     }
 
     private fun syncDirectory(directory: File) {
-        val descriptor = Os.open(directory.path, OsConstants.O_RDONLY or OsConstants.O_DIRECTORY, 0)
-        try { Os.fsync(descriptor) } finally { Os.close(descriptor) }
+        val descriptor = Os.open(directory.path, OsConstants.O_RDONLY, 0)
+        try {
+            check(OsConstants.S_ISDIR(Os.fstat(descriptor).st_mode)) { "Launcher recovery path is not a directory" }
+            Os.fsync(descriptor)
+        } finally {
+            Os.close(descriptor)
+        }
     }
 
     @SuppressLint("PrivateApi")
