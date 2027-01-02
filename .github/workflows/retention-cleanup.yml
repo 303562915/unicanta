@@ -1,0 +1,189 @@
+name: 🧹 Release and deployment retention
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  deployments: write
+
+concurrency:
+  group: retention-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    name: Keep current releases and Pages deployment
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Prune older release and deployment records
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import datetime
+          import json
+          import os
+          import urllib.error
+          import urllib.request
+
+          repository = os.environ["REPOSITORY"]
+          token = os.environ["GH_TOKEN"]
+          api_base = f"https://api.github.com/repos/{repository}"
+          headers = {
+              "Accept": "application/vnd.github+json",
+              "Authorization": f"Bearer {token}",
+              "X-GitHub-Api-Version": "2022-11-28",
+              "User-Agent": "unicanta-retention-cleanup",
+          }
+
+          def request(url, method="GET", payload=None):
+              body = None if payload is None else json.dumps(payload).encode("utf-8")
+              req = urllib.request.Request(url, data=body, headers=headers, method=method)
+              try:
+                  with urllib.request.urlopen(req, timeout=60) as response:
+                      content = response.read()
+                      return json.loads(content) if content else None
+              except urllib.error.HTTPError as error:
+                  detail = error.read().decode("utf-8", errors="replace")
+                  raise RuntimeError(f"GitHub API {method} {url} returned {error.code}: {detail}") from error
+
+          def timestamp(item):
+              value = item.get("published_at") or item.get("createdAt") or item.get("created_at") or ""
+              return datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+          def list_releases():
+              found = []
+              page = 1
+              while True:
+                  batch = request(f"{api_base}/releases?per_page=100&page={page}")
+                  found.extend(batch)
+                  if len(batch) < 100:
+                      return found
+                  page += 1
+
+          releases = list_releases()
+
+          published = [release for release in releases if not release["draft"]]
+          keep_release_ids = set()
+          stable = [release for release in published if not release["prerelease"]]
+          development = [release for release in published if release["prerelease"] and release["tag_name"] == "dev"]
+          if stable:
+              latest = max(stable, key=timestamp)
+              keep_release_ids.add(latest["id"])
+              print(f"Keeping latest stable release {latest['tag_name']}")
+          if development:
+              latest = max(development, key=timestamp)
+              keep_release_ids.add(latest["id"])
+              print(f"Keeping development release {latest['tag_name']}")
+
+          old_releases = [release for release in published if release["id"] not in keep_release_ids]
+          deleted_releases = []
+          for release in old_releases:
+              request(f"{api_base}/releases/{release['id']}", method="DELETE")
+              deleted_releases.append(release["tag_name"])
+          remaining_releases = list_releases()
+          remaining_ids = {release["id"] for release in remaining_releases if not release["draft"]}
+          not_removed = [release["tag_name"] for release in old_releases if release["id"] in remaining_ids]
+          if not_removed:
+              raise RuntimeError(f"Deleted release records remain visible: {not_removed[:10]}")
+          print(f"Deleted {len(deleted_releases)} older release records; Git tags were left intact.")
+
+          query = """
+          query($cursor: String) {
+            repository(owner: \"303562915\", name: \"unicanta\") {
+              deployments(first: 100, after: $cursor, orderBy: {field: CREATED_AT, direction: DESC}) {
+                pageInfo { hasNextPage endCursor }
+                nodes { id databaseId createdAt environment state latestStatus { state } }
+              }
+            }
+          }
+          """
+          def list_pages_deployments():
+              found = []
+              cursor = None
+              while True:
+                  result = request(
+                      "https://api.github.com/graphql",
+                      method="POST",
+                      payload={"query": query, "variables": {"cursor": cursor}},
+                  )
+                  if result.get("errors"):
+                      raise RuntimeError(f"Deployment query failed: {result['errors']}")
+                  connection = result["data"]["repository"]["deployments"]
+                  found.extend(
+                      deployment for deployment in connection["nodes"]
+                      if deployment["environment"] == "github-pages"
+                  )
+                  if not connection["pageInfo"]["hasNextPage"]:
+                      return found
+                  cursor = connection["pageInfo"]["endCursor"]
+
+          deployments = list_pages_deployments()
+
+          successful = [
+              deployment for deployment in deployments
+              if deployment.get("latestStatus", {}).get("state") == "SUCCESS"
+          ]
+          keep_deployment_ids = set()
+          if successful:
+              latest_success = max(successful, key=timestamp)
+              keep_deployment_ids.add(latest_success["databaseId"])
+              print(f"Keeping newest successful Pages deployment {latest_success['databaseId']}.")
+
+          terminal_states = {"INACTIVE", "ERROR", "FAILURE"}
+          in_flight_states = {"PENDING", "QUEUED", "IN_PROGRESS", "WAITING", "REQUESTED"}
+          candidates = []
+          if successful:
+              for deployment in deployments:
+                  status = (deployment.get("latestStatus") or {}).get("state")
+                  if deployment["databaseId"] in keep_deployment_ids:
+                      continue
+                  if deployment.get("state") not in terminal_states or status in in_flight_states:
+                      continue
+                  candidates.append(deployment)
+
+          deleted_deployments = []
+          for start in range(0, len(candidates), 40):
+              batch = candidates[start:start + 40]
+              fields = []
+              for index, deployment in enumerate(batch):
+                  deployment_id = json.dumps(deployment["id"])
+                  mutation_id = json.dumps(str(deployment["databaseId"]))
+                  fields.append(
+                      f"d{index}: deleteDeployment(input: {{id: {deployment_id}, clientMutationId: {mutation_id}}}) "
+                      "{ clientMutationId }"
+                  )
+              mutation = "mutation { " + " ".join(fields) + " }"
+              result = request(
+                  "https://api.github.com/graphql",
+                  method="POST",
+                  payload={"query": mutation},
+              )
+              if result.get("errors"):
+                  raise RuntimeError(f"Deployment deletion failed: {result['errors']}")
+              for index, deployment in enumerate(batch):
+                  response = result["data"].get(f"d{index}")
+                  expected = str(deployment["databaseId"])
+                  if response is None or response.get("clientMutationId") != expected:
+                      raise RuntimeError(f"Could not confirm deployment deletion {expected}")
+                  deleted_deployments.append(deployment["databaseId"])
+
+          remaining_ids = {deployment["databaseId"] for deployment in list_pages_deployments()}
+          not_removed = sorted(set(deleted_deployments) & remaining_ids)
+          if not_removed:
+              raise RuntimeError(f"Deleted deployment records remain visible: {not_removed[:10]}")
+
+          summary = [
+              "## Release and deployment retention",
+              f"- Releases removed: {len(deleted_releases)} (kept newest stable and dev releases; tags remain).",
+              f"- GitHub Pages deployments removed and verified: {len(deleted_deployments)} (kept newest successful and in-flight records).",
+          ]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as output:
+              output.write("\n".join(summary) + "\n")
+          print("\n".join(summary))
+          PY
