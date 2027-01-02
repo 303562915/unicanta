@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow, noarchive">
+    <meta name="referrer" content="no-referrer">
+    <meta name="color-scheme" content="light dark">
+    <title>科研申请审核 · UniCanta</title>
+    <link rel="stylesheet" href="/research-review.css">
+    <script src="/research-review.js" defer></script>
+  </head>
+  <body>
+    <main class="page">
+      <header class="page-header">
+        <div>
+          <p class="eyebrow">UniCanta · 独立审核</p>
+          <h1>科研申请审核</h1>
+          <p class="intro">查看待审核申请，决定是否开放科研助手。</p>
+        </div>
+        <div id="pending-count" class="count-badge" hidden></div>
+      </header>
+
+      <section id="access-state" class="card access-state" aria-labelledby="access-title">
+        <span class="state-icon" aria-hidden="true">↗</span>
+        <h2 id="access-title">正在打开审核页</h2>
+        <p id="access-message">请稍候。</p>
+      </section>
+      <noscript><p class="card">请启用浏览器 JavaScript 后重新打开专用审核链接。</p></noscript>
+
+      <div id="workspace" hidden>
+        <p class="privacy-note">此链接仅供审核使用，请妥善保存。审核结束后，申请人上传的应用清单会自动清除。</p>
+        <p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
+
+        <div class="review-layout">
+          <section class="card queue" aria-labelledby="queue-title">
+            <div class="section-heading">
+              <h2 id="queue-title">待审核申请</h2>
+              <button id="refresh" class="text-button" type="button">刷新</button>
+            </div>
+            <form id="search-form" class="search-form" role="search">
+              <label class="visually-hidden" for="search">按昵称、用户编号或申请编号搜索</label>
+              <input id="search" type="search" maxlength="80" placeholder="搜索昵称或用户编号" autocomplete="off">
+              <button id="search-button" class="secondary-button" type="submit">搜索</button>
+            </form>
+            <div id="list-state" class="empty-state" role="status" aria-live="polite"></div>
+            <ul id="applications" class="application-list" aria-label="待审核申请"></ul>
+            <nav id="pagination" class="pagination" aria-label="申请列表分页" hidden>
+              <button id="previous" class="secondary-button" type="button">上一页</button>
+              <span id="page-label"></span>
+              <button id="next" class="secondary-button" type="button">下一页</button>
+            </nav>
+          </section>
+
+          <section id="detail-panel" class="card detail-panel" aria-labelledby="detail-title" aria-busy="false">
+            <div class="section-heading">
+              <h2 id="detail-title">申请详情</h2>
+              <button id="close-detail" class="text-button" type="button" hidden>收起</button>
+            </div>
+            <p id="detail-state" class="empty-state">选择一份申请，查看应用清单后进行审核。</p>
+            <div id="detail-content" hidden>
+              <div class="applicant-summary">
+                <h3 id="applicant-name"></h3>
+                <p id="applicant-meta" class="muted"></p>
+                <p id="application-id" class="application-id"></p>
+              </div>
+              <div class="inventory-heading">
+                <h3>上传的应用清单 <span id="app-count" class="muted"></span></h3>
+                <label class="visually-hidden" for="app-filter">在此清单中查找应用</label>
+                <input id="app-filter" type="search" placeholder="查找应用名称或包名" autocomplete="off">
+              </div>
+              <p id="app-filter-state" class="muted" role="status" aria-live="polite" hidden></p>
+              <ul id="apps" class="apps-list" aria-label="申请人上传的应用清单"></ul>
+              <div class="decision-area">
+                <p>处理后将清除本次应用清单，无法继续查看。</p>
+                <div class="decision-buttons">
+                  <button id="reject" class="reject-button" type="button">驳回申请</button>
+                  <button id="approve" class="primary-button" type="button">通过申请</button>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+      <footer>UniCanta · 科研助手</footer>
+    </main>
+
+    <dialog id="confirmation" aria-labelledby="confirmation-title" aria-describedby="confirmation-message">
+      <h2 id="confirmation-title"></h2>
+      <p id="confirmation-message"></p>
+      <p id="confirmation-error" class="dialog-error" role="alert" hidden></p>
+      <div class="dialog-buttons">
+        <button id="cancel-review" class="secondary-button" type="button" autofocus>返回</button>
+        <button id="confirm-review" class="primary-button" type="button">确认</button>
+      </div>
+    </dialog>
+  </body>
+</html>
