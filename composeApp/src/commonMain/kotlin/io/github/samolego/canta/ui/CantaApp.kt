@@ -2197,6 +2197,7 @@ val txtMyRecords = stringResource(Res.string.ca_my_records)
                 LauncherAppsScreen(
                     handler = handler,
                     onNavigateBack = { navController.navigateUp() },
+                    onMessage = platform::showMessage,
                 )
             }
             backPreviewComposable(route = Screen.Tweaks.route) {
