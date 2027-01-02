@@ -60,6 +60,7 @@ import io.github.samolego.canta.data.community.AMBASSADOR_PLATFORMS
 import io.github.samolego.canta.data.community.ambassadorCount
 import io.github.samolego.canta.data.community.validAmbassadorPostUrl
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.bug_feedback_rate_limited
 import io.github.samolego.canta.generated.resources.ts_ambassador_approved
 import io.github.samolego.canta.generated.resources.ts_ambassador_backend_missing
 import io.github.samolego.canta.generated.resources.ts_ambassador_apply
@@ -431,6 +432,7 @@ internal fun AmbassadorSubmitSheet(
         "threshold_not_met" to stringResource(Res.string.ts_ambassador_threshold_not_met),
         "evidence_upload_failed" to stringResource(Res.string.ts_ambassador_upload_failed),
         "banned" to stringResource(Res.string.ts_ambassador_banned),
+        "rate_limited" to stringResource(Res.string.bug_feedback_rate_limited),
         "service_unavailable" to stringResource(Res.string.ts_ambassador_service_unavailable),
         "data_unavailable" to stringResource(Res.string.ts_ambassador_service_unavailable),
         "network_error" to stringResource(Res.string.ts_ambassador_network_error),

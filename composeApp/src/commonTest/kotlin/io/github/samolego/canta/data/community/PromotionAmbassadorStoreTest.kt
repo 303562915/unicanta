@@ -7,6 +7,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.OutgoingContent
 import io.ktor.http.content.TextContent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
@@ -28,6 +29,16 @@ class PromotionAmbassadorStoreTest {
 
     private fun store(client: HttpClient) =
         PromotionAmbassadorStore(CommunityRpc(client, identityToken = { "proof" }))
+
+    private fun uploadedEvidenceId(content: OutgoingContent): String {
+        val multipart = (content as OutgoingContent.ByteArrayContent).bytes().decodeToString()
+        fun field(name: String): String {
+            val marker = "name=\"$name\"\r\n\r\n"
+            assertTrue(marker in multipart, name)
+            return multipart.substringAfter(marker).substringBefore("\r\n")
+        }
+        return field("folder") + "/" + field("fileName")
+    }
 
     @Test
     fun inputValidationRejectsOverflowCredentialsAndNonHttpLinks() {
@@ -144,16 +155,163 @@ class PromotionAmbassadorStoreTest {
 
     @Test
     fun duplicateRefusalPreservesTheServerReason() = runBlocking {
+        val calls = mutableListOf<String>()
+        var evidenceId = ""
         val client = HttpClient(MockEngine { request ->
-            if (request.url.toString() == ImageBed.UPLOAD_URL) respond("""{"code":0,"url":"$evidenceUrl"}""")
-            else respond("""{"error":"already_pending"}""", HttpStatusCode.Conflict)
+            when {
+                request.url.toString() == ImageBed.UPLOAD_URL -> {
+                    calls += "upload"
+                    evidenceId = uploadedEvidenceId(request.body)
+                    assertTrue(evidenceId.startsWith("${ImageBed.ROOT}/推广申报/"))
+                    respond("""{"code":0,"id":"unrelated/retain.png","url":"$evidenceUrl"}""")
+                }
+                request.method == HttpMethod.Delete -> {
+                    calls += "delete"
+                    assertEquals(ImageBed.BASE_URL + "/api/delete", request.url.toString().substringBefore('?'))
+                    assertEquals(setOf("id"), request.url.parameters.names())
+                    assertEquals(evidenceId, request.url.parameters["id"])
+                    assertEquals("Bearer ${ImageBed.TOKEN}", request.headers[HttpHeaders.Authorization])
+                    assertNull(request.headers["X-Canta-Token"])
+                    respond("""{"code":0}""")
+                }
+                else -> {
+                    calls += "claim"
+                    respond("""{"error":"already_pending"}""", HttpStatusCode.Conflict)
+                }
+            }
         })
         val rpc = CommunityRpc(client, identityToken = { "proof" })
         val store = PromotionAmbassadorStore(rpc)
         assertFalse(store.submit("other", postUrl, image, 10001, 0, 0, ""))
+        assertEquals(listOf("upload", "claim", "delete"), calls)
         assertEquals("already_pending", store.lastError)
+        assertEquals("already_pending", rpc.lastError)
         assertFalse(rpc.lastFailureWasNetwork)
         client.close()
+    }
+
+    @Test
+    fun definitiveClientRefusalsCleanUpEvidence() = runBlocking {
+        listOf(400, 401, 403, 404, 422, 429, 499).forEach { status ->
+            var deletes = 0
+            val client = HttpClient(MockEngine { request ->
+                when {
+                    request.url.toString() == ImageBed.UPLOAD_URL -> respond("""{"code":0,"url":"$evidenceUrl"}""")
+                    request.method == HttpMethod.Delete -> {
+                        deletes += 1
+                        respond("""{"code":0}""")
+                    }
+                    else -> respond("""{"error":"refused_$status"}""", HttpStatusCode.fromValue(status))
+                }
+            })
+            val store = store(client)
+            assertFalse(store.submit("other", postUrl, image, 10001, 0, 0, ""))
+            assertEquals(1, deletes, "HTTP $status")
+            assertEquals("refused_$status", store.lastError)
+            client.close()
+        }
+    }
+
+    @Test
+    fun ambiguousSubmissionResponsesKeepUploadedEvidence() = runBlocking {
+        val responses = listOf(
+            Triple(408, "{\"error\":\"request_timeout\"}", "request_timeout"),
+            Triple(500, "{\"error\":\"server_error\"}", "server_error"),
+            Triple(502, "{\"error\":\"upstream_error\"}", "upstream_error"),
+            Triple(503, "{\"error\":\"service_unavailable\"}", "service_unavailable"),
+            Triple(200, "{}", "invalid_response"),
+            Triple(201, "{\"ok\":\"true\"}", "invalid_response"),
+            Triple(201, "{\"ok\":false}", "invalid_response"),
+            Triple(201, "not json", "invalid_response"),
+        )
+        responses.forEach { (status, body, reason) ->
+            var calls = 0
+            val client = HttpClient(MockEngine { request ->
+                calls += 1
+                assertFalse(request.method == HttpMethod.Delete, "HTTP $status: $body")
+                if (request.url.toString() == ImageBed.UPLOAD_URL) respond("""{"code":0,"url":"$evidenceUrl"}""")
+                else respond(body, HttpStatusCode.fromValue(status))
+            })
+            val rpc = CommunityRpc(client, identityToken = { "proof" })
+            val store = PromotionAmbassadorStore(rpc)
+            assertFalse(store.submit("other", postUrl, image, 10001, 0, 0, ""))
+            assertEquals(2, calls, "HTTP $status: $body")
+            assertEquals(reason, store.lastError)
+            assertEquals(reason, rpc.lastError)
+            assertFalse(rpc.lastFailureWasNetwork)
+            client.close()
+        }
+    }
+
+    @Test
+    fun transportFailureAfterUploadKeepsEvidence() = runBlocking {
+        var calls = 0
+        val client = HttpClient(MockEngine { request ->
+            calls += 1
+            assertFalse(request.method == HttpMethod.Delete)
+            if (request.url.toString() == ImageBed.UPLOAD_URL) respond("""{"code":0,"url":"$evidenceUrl"}""")
+            else error("connection lost after submission")
+        })
+        val rpc = CommunityRpc(client, identityToken = { "proof" })
+        val store = PromotionAmbassadorStore(rpc)
+        assertFalse(store.submit("other", postUrl, image, 10001, 0, 0, ""))
+        assertEquals(2, calls)
+        assertEquals("network_error", store.lastError)
+        assertNull(rpc.lastError)
+        assertTrue(rpc.lastFailureWasNetwork)
+        client.close()
+    }
+
+    @Test
+    fun cancellationAfterUploadKeepsEvidence() = runBlocking {
+        var calls = 0
+        val client = HttpClient(MockEngine { request ->
+            calls += 1
+            assertFalse(request.method == HttpMethod.Delete)
+            if (request.url.toString() == ImageBed.UPLOAD_URL) respond("""{"code":0,"url":"$evidenceUrl"}""")
+            else throw CancellationException("cancelled after submission")
+        })
+        val store = store(client)
+        var cancelled = false
+        try {
+            store.submit("other", postUrl, image, 10001, 0, 0, "")
+        } catch (_: CancellationException) {
+            cancelled = true
+        }
+        assertTrue(cancelled)
+        assertEquals(2, calls)
+        client.close()
+    }
+
+    @Test
+    fun cleanupFailuresDoNotMaskTheOriginalRefusal() = runBlocking {
+        listOf("http", "application", "string_code", "malformed", "transport").forEach { failure ->
+            var deletes = 0
+            val client = HttpClient(MockEngine { request ->
+                when {
+                    request.url.toString() == ImageBed.UPLOAD_URL -> respond("""{"code":0,"url":"$evidenceUrl"}""")
+                    request.method == HttpMethod.Delete -> {
+                        deletes += 1
+                        when (failure) {
+                            "http" -> respond("""{"code":0}""", HttpStatusCode.BadGateway)
+                            "application" -> respond("""{"code":1}""")
+                            "string_code" -> respond("""{"code":"0"}""")
+                            "malformed" -> respond("not json")
+                            else -> error("cleanup offline")
+                        }
+                    }
+                    else -> respond("""{"error":"already_pending"}""", HttpStatusCode.Conflict)
+                }
+            })
+            val rpc = CommunityRpc(client, identityToken = { "proof" })
+            val store = PromotionAmbassadorStore(rpc)
+            assertFalse(store.submit("other", postUrl, image, 10001, 0, 0, ""))
+            assertEquals(1, deletes, failure)
+            assertEquals("already_pending", store.lastError, failure)
+            assertEquals("already_pending", rpc.lastError, failure)
+            assertFalse(rpc.lastFailureWasNetwork, failure)
+            client.close()
+        }
     }
 
     @Test

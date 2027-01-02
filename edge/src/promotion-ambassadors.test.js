@@ -219,6 +219,103 @@ describe("promotion ambassador claims", () => {
     expect(env.DB.db.prepare("SELECT count(*) AS n FROM promotion_ambassador_claims").get().n).toBe(1);
   });
 
+  it("limits distinct post URLs per principal and restores the budget in the next fixed window", async () => {
+    const windowStart = Date.parse(WHEN);
+    const clock = vi.spyOn(Date, "now").mockReturnValue(windowStart + 15_000);
+    const env = await envWithIdentity();
+    for (let index = 0; index < 10; index++) {
+      expect((await answer(userRequest("POST", { ...claim, post_url: `https://example.com/quota/${index}` }), env)).status).toBe(201);
+    }
+    const blocked = await answer(userRequest("POST", { ...claim, post_url: "https://example.com/quota/blocked" }), env);
+    expect(blocked).toMatchObject({ status: 429, body: { error: "rate_limited", retryAfter: 45 } });
+    expect(blocked.headers.get("Retry-After")).toBe("45");
+    expect(env.DB.db.prepare("SELECT count(*) AS n FROM promotion_ambassador_claims").get().n).toBe(10);
+    clock.mockReturnValue(windowStart + 59_999);
+    const lastSecond = await answer(userRequest("POST", { ...claim, post_url: "https://example.com/quota/last-second" }), env);
+    expect(lastSecond).toMatchObject({ status: 429, body: { retryAfter: 1 } });
+    expect(lastSecond.headers.get("Retry-After")).toBe("1");
+    clock.mockReturnValue(windowStart + 60_000);
+    expect((await answer(userRequest("POST", { ...claim, post_url: "https://example.com/quota/next-window" }), env)).status).toBe(201);
+    expect(env.DB.db.prepare("SELECT window_start, count FROM write_throttle WHERE bucket = ? AND key = ?")
+      .get("promotion_ambassador_submit", "principal:10001"))
+      .toEqual({ window_start: windowStart / 1000 + 60, count: 1 });
+  });
+
+  it("keeps budgets independent by resolved principal across token and IP changes", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse(WHEN));
+    const env = await envWithIdentity();
+    const otherToken = "ambassador-quota-other-token-0123456789";
+    const rotatedToken = "ambassador-quota-rotated-token-0123456789";
+    await addIdentity(env, "10002", otherToken, "Bob");
+    const fingerprint = await hmacFingerprint(env.IDENTITY_HMAC_SECRET, "token", rotatedToken);
+    env.DB.db.prepare("INSERT INTO identity_credential_fingerprint (fingerprint, user_id, kind, created_at, last_seen_at) VALUES (?, ?, 'token', ?, ?)")
+      .run(fingerprint, "10001", WHEN, WHEN);
+    for (let index = 0; index < 10; index++) {
+      const request = userRequest("POST", { ...claim, owner: "10002", post_url: `https://example.com/identity-quota/${index}` }, index % 2 ? rotatedToken : TOKEN);
+      request.headers.set("CF-Connecting-IP", `198.51.100.${index + 1}`);
+      expect((await answer(request, env)).status).toBe(201);
+    }
+    const rotated = userRequest("POST", { ...claim, post_url: "https://example.com/identity-quota/rotated" }, rotatedToken);
+    rotated.headers.set("CF-Connecting-IP", "203.0.113.1");
+    expect((await answer(rotated, env)).status).toBe(429);
+    const other = userRequest("POST", { ...claim, post_url: "https://example.com/identity-quota/other" }, otherToken);
+    other.headers.set("CF-Connecting-IP", "203.0.113.1");
+    expect((await answer(other, env)).status).toBe(201);
+    expect(env.DB.db.prepare("SELECT key, count FROM write_throttle WHERE bucket = ? ORDER BY key").all("promotion_ambassador_submit"))
+      .toEqual([{ key: "principal:10001", count: 11 }, { key: "principal:10002", count: 1 }]);
+  });
+
+  it("atomically caps concurrent distinct claims at the principal budget", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse(WHEN));
+    const env = await envWithIdentity();
+    const responses = await Promise.all(Array.from({ length: 14 }, (_, index) =>
+      answer(userRequest("POST", { ...claim, post_url: `https://example.com/concurrent-quota/${index}` }), env)));
+    expect(responses.filter((response) => response.status === 201)).toHaveLength(10);
+    const rejected = responses.filter((response) => response.status === 429);
+    expect(rejected).toHaveLength(4);
+    for (const response of rejected) {
+      expect(response.body).toEqual({ error: "rate_limited", retryAfter: 60 });
+      expect(response.headers.get("Retry-After")).toBe("60");
+    }
+    expect(env.DB.db.prepare("SELECT count(*) AS n FROM promotion_ambassador_claims").get().n).toBe(10);
+    expect(env.DB.db.prepare("SELECT count FROM write_throttle WHERE bucket = ? AND key = ?")
+      .get("promotion_ambassador_submit", "principal:10001").count).toBe(14);
+  });
+
+  it("counts a normal submission once and leaves reads, invalid claims, and pending retries outside the budget", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse(WHEN));
+    const env = await envWithIdentity();
+    const first = await answer(userRequest("POST", claim), env);
+    expect(first.status).toBe(201);
+    for (let index = 0; index < 12; index++) {
+      expect((await answer(userRequest("POST", claim), env))).toMatchObject({ status: 409, body: { id: first.body.id } });
+      expect((await answer(userRequest("GET"), env)).status).toBe(200);
+    }
+    expect((await answer(userRequest("POST", { ...claim, views: "10001" }), env)).status).toBe(400);
+    expect((await answer(userRequest("POST", { ...claim, views: 10000 }), env)).status).toBe(422);
+    expect(env.DB.db.prepare("SELECT count FROM write_throttle WHERE bucket = ? AND key = ?")
+      .get("promotion_ambassador_submit", "principal:10001").count).toBe(1);
+    for (let index = 0; index < 9; index++) {
+      expect((await answer(userRequest("POST", { ...claim, post_url: `https://example.com/retry-quota/${index}` }), env)).status).toBe(201);
+    }
+    expect((await answer(userRequest("POST", { ...claim, post_url: "https://example.com/retry-quota/blocked" }), env)).status).toBe(429);
+    expect(env.DB.db.prepare("SELECT count(*) AS n FROM promotion_ambassador_claims").get().n).toBe(10);
+  });
+
+  it("fails closed when the throttle write fails and accepts a retry after recovery", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse(WHEN));
+    const env = await envWithIdentity();
+    env.DB.db.exec(`CREATE TRIGGER fail_promotion_throttle BEFORE INSERT ON write_throttle
+      WHEN NEW.bucket = 'promotion_ambassador_submit' BEGIN SELECT RAISE(ABORT, 'injected throttle failure'); END`);
+    expect((await answer(userRequest("POST", claim), env))).toMatchObject({ status: 503, body: { error: "data_unavailable" } });
+    expect(env.DB.db.prepare("SELECT count(*) AS n FROM promotion_ambassador_claims").get().n).toBe(0);
+    expect(env.DB.db.prepare("SELECT count(*) AS n FROM write_throttle WHERE bucket = ?").get("promotion_ambassador_submit").n).toBe(0);
+    env.DB.db.exec("DROP TRIGGER fail_promotion_throttle");
+    expect((await answer(userRequest("POST", claim), env)).status).toBe(201);
+    expect(env.DB.db.prepare("SELECT count FROM write_throttle WHERE bucket = ? AND key = ?")
+      .get("promotion_ambassador_submit", "principal:10001").count).toBe(1);
+  });
+
   it("uses strict platform thresholds and advertises three view tiers", async () => {
     const env = await envWithIdentity();
     const belowBilibili = await answer(userRequest("POST", { ...claim, platform: "bilibili", views: 5000, favorites: 0, likes: 0 }), env);

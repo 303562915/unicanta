@@ -25,6 +25,17 @@ const PLATFORM_RULES = Object.freeze({
 });
 const PLATFORM = new Set(Object.keys(PLATFORM_RULES));
 const MAX_BODY_BYTES = 4096;
+const WINDOW_SECONDS = 60;
+const MAX_SUBMISSIONS_PER_WINDOW = 10;
+const THROTTLE_SQL = `
+  INSERT INTO write_throttle (bucket, key, window_start, count)
+  VALUES (?, ?, ?, 1)
+  ON CONFLICT(bucket, key) DO UPDATE SET
+    count = CASE WHEN write_throttle.window_start = excluded.window_start
+                 THEN write_throttle.count + 1 ELSE 1 END,
+    window_start = excluded.window_start
+  RETURNING count
+`;
 const HEADERS = {
   "Cache-Control": "private, no-store",
   "Content-Type": "application/json; charset=utf-8",
@@ -96,6 +107,17 @@ function mapClaim(row) {
   };
 }
 
+async function submissionLimit(env, userId, now) {
+  const windowStart = Math.floor(now / 1000 / WINDOW_SECONDS) * WINDOW_SECONDS;
+  const row = await env.DB.prepare(THROTTLE_SQL)
+    .bind("promotion_ambassador_submit", `principal:${userId}`, windowStart).first();
+  const count = Number(row?.count);
+  if (!Number.isSafeInteger(count) || count < 1) throw new Error("throttle_unavailable");
+  if (count <= MAX_SUBMISSIONS_PER_WINDOW) return null;
+  const retryAfter = Math.max(1, windowStart + WINDOW_SECONDS - Math.floor(now / 1000));
+  return json({ error: "rate_limited", retryAfter }, 429, { "Retry-After": String(retryAfter) });
+}
+
 async function submit(request, env, identity) {
   const payload = await bodyOf(request);
   if (!payload) return json({ error: "invalid_json" }, 400);
@@ -116,6 +138,10 @@ async function submit(request, env, identity) {
       "SELECT id FROM promotion_ambassador_claims WHERE owner = ? AND post_url = ? AND status = 'pending'",
     ).bind(String(identity.userId), postUrl).first();
     if (prior) return json({ error: "already_pending", id: String(prior.id) }, 409);
+    // Spend one slot per eligible new submission; reads and pending retries do not
+    // consume another slot. A stable principal also covers rotated tokens and IPs.
+    const limited = await submissionLimit(env, String(identity.userId), Date.now());
+    if (limited) return limited;
     const result = await env.DB.prepare(
       `INSERT INTO promotion_ambassador_claims (owner, platform, post_url, evidence_url, views, favorites, likes, note, requested_level, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,

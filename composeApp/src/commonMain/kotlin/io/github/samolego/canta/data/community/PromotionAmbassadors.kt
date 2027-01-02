@@ -2,6 +2,7 @@ package io.github.samolego.canta.data.community
 
 import io.github.samolego.canta.data.imagebed.ImageBed
 import io.github.samolego.canta.util.currentTimeMillis
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -13,6 +14,8 @@ import io.ktor.http.URLProtocol
 import io.ktor.http.Url
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -28,6 +31,7 @@ import kotlin.random.Random
 
 private const val AMBASSADOR_TIMEOUT_MS = 30_000L
 private const val AMBASSADOR_UPLOAD_TIMEOUT_MS = 120_000L
+private const val AMBASSADOR_CLEANUP_TIMEOUT_MS = 8_000L
 internal const val AMBASSADOR_MAX_COUNT = 2_000_000_000
 internal val AMBASSADOR_PLATFORMS = listOf("coolapk", "bilibili", "douyin", "other")
 
@@ -94,6 +98,8 @@ data class AmbassadorOverview(
 
 class PromotionAmbassadorStore(private val rpc: CommunityRpc) {
     private val json = Json { ignoreUnknownKeys = true }
+    private data class Response(val text: String?, val status: Int?)
+    private data class UploadedEvidence(val id: String, val url: String)
 
     var lastError: String? = null
         private set
@@ -105,10 +111,11 @@ class PromotionAmbassadorStore(private val rpc: CommunityRpc) {
         return false
     }
 
-    private suspend fun request(method: String, body: String? = null, identityProof: String? = null): String? {
+    private suspend fun request(method: String, body: String? = null, identityProof: String? = null): Response {
         lastError = null
         functionMissing = false
         rpc.clearFailure()
+        var status: Int? = null
         val answer = try {
             withTimeoutOrNull(AMBASSADOR_TIMEOUT_MS) {
                 val proof = identityProof ?: rpc.token()
@@ -129,6 +136,7 @@ class PromotionAmbassadorStore(private val rpc: CommunityRpc) {
                         setBody(body.orEmpty())
                     }
                 }
+                status = response.status.value
                 val text = response.bodyAsText()
                 if (response.status.isSuccess()) {
                     rpc.markAnswered()
@@ -150,10 +158,10 @@ class PromotionAmbassadorStore(private val rpc: CommunityRpc) {
             lastError = "network_error"
             rpc.markUnreachable()
         }
-        return answer
+        return Response(answer, status)
     }
 
-    suspend fun overview(): AmbassadorOverview? = request("GET")?.let { text ->
+    suspend fun overview(): AmbassadorOverview? = request("GET").text?.let { text ->
         val result = runCatching {
             val fields = json.parseToJsonElement(text).jsonObject
             require(fields.keys.containsAll(listOf("items", "leaderboard", "recent_grants", "rules")))
@@ -175,21 +183,30 @@ class PromotionAmbassadorStore(private val rpc: CommunityRpc) {
         if (image.isEmpty() || image.size > ImageBed.MAX_BYTES || !ImageBed.isWebReadable(image)) return fail("invalid_evidence")
         val proof = rpc.token()
         if (proof.isBlank()) return fail("identity_required")
-        val evidenceUrl = uploadEvidence(image, proof) ?: return fail("evidence_upload_failed")
+        val evidence = uploadEvidence(image, proof) ?: return fail("evidence_upload_failed")
         val body = json.encodeToString(
             buildJsonObject {
                 put("platform", platform)
                 put("post_url", postUrl.trim())
-                put("evidence_url", evidenceUrl)
+                put("evidence_url", evidence.url)
                 put("views", views)
                 put("favorites", favorites)
                 put("likes", likes)
                 put("note", note.trim())
             },
         )
-        val response = request("POST", body, identityProof = proof) ?: return false
+        val response = request("POST", body, identityProof = proof)
+        val responseText = response.text
+        if (responseText == null) {
+            // Only an explicit client refusal proves this upload was not accepted.
+            // A timeout, transport failure, or server error may follow a persisted claim.
+            if (response.status?.let { it in 400..499 && it != 408 } == true) {
+                deleteEvidence(evidence.id)
+            }
+            return false
+        }
         val accepted = runCatching {
-            val ok = json.parseToJsonElement(response).jsonObject["ok"]?.jsonPrimitive
+            val ok = json.parseToJsonElement(responseText).jsonObject["ok"]?.jsonPrimitive
             ok != null && !ok.isString && ok.booleanOrNull == true
         }.getOrDefault(false)
         if (!accepted) {
@@ -199,7 +216,7 @@ class PromotionAmbassadorStore(private val rpc: CommunityRpc) {
         return true
     }
 
-    private suspend fun uploadEvidence(bytes: ByteArray, proof: String): String? {
+    private suspend fun uploadEvidence(bytes: ByteArray, proof: String): UploadedEvidence? {
         val owner = ImageBed.sha256Hex(proof.encodeToByteArray()).take(16)
         val ext = when {
             ImageBed.contentTypeOf(bytes).contains("png") -> "png"
@@ -231,9 +248,27 @@ class PromotionAmbassadorStore(private val rpc: CommunityRpc) {
                 val fields = json.parseToJsonElement(response.bodyAsText()).jsonObject
                 if (fields["code"]?.jsonPrimitive?.intOrNull != 0) return@withTimeoutOrNull null
                 fields["url"]?.jsonPrimitive?.contentOrNull?.takeIf(::validAmbassadorPostUrl)
+                    ?.let { UploadedEvidence(id, it) }
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) { null }
+    }
+
+    private suspend fun deleteEvidence(id: String): Boolean = withContext(NonCancellable) {
+        try {
+            withTimeoutOrNull(AMBASSADOR_CLEANUP_TIMEOUT_MS) {
+                val response = rpc.httpClient.delete(ImageBed.BASE_URL + "/api/delete") {
+                    url { parameters.append("id", id) }
+                    header(HttpHeaders.Authorization, "Bearer ${ImageBed.TOKEN}")
+                }
+                if (!response.status.isSuccess()) return@withTimeoutOrNull false
+                val code = json.parseToJsonElement(response.bodyAsText()).jsonObject["code"]?.jsonPrimitive
+                code != null && !code.isString && code.intOrNull == 0
+            } ?: false
+        } catch (_: Exception) {
+            // Cleanup is best effort and must preserve the claim's original refusal.
+            false
+        }
     }
 }
