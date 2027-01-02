@@ -105,28 +105,13 @@ data class SponsorMine(
 data class SponsorAddResult(val id: Long, val duplicate: Boolean)
 
 /**
- * 赞助榜的数据层：一个 [CommunityRpc] 加四个 RPC，没有本地缓存。
- *
- * 与 `CdkStore` 分开成两个文件是两个并行的改动互不撞车的唯一办法（`CommunityRpc` 的注释里
- * 也是这么说的）；失败语义也照它：写方法返回 null 并留下 [lastError]，读方法返回空榜。
+ * 赞助榜的数据层：通过 [CommunityClient] 访问 Cloudflare 接口，公开榜单使用快照缓存。
  */
-class SponsorStore(private val rpc: CommunityRpc) {
+class SponsorStore(private val rpc: CommunityClient) {
     private val json = Json { ignoreUnknownKeys = true }
   /** 边缘写口。`sponsor_add` 在边缘有落点（`POST /api/v1/sponsor-entries`），只是客户端一直没接。 */
   private val edgeWrite: EdgeWrite by lazy { EdgeWrite(rpc.httpClient, EDGE_API_BASE_URL) }
 
-
-    /** 上一次调用为什么没成：后端的一句话（拒绝）或 null（网络没通）。 */
-    val lastError: String?
-        get() = rpc.lastError
-
-    /** 上一次失败是不是"根本没答"，而不是"答了但拒绝"。 */
-    val lastFailureWasNetwork: Boolean
-        get() = rpc.lastFailureWasNetwork
-
-    /** 这个部署还没有赞助榜那几个函数（老后端）：页面据此藏起这一块，而不是弹红字。 */
-    val functionMissing: Boolean
-        get() = rpc.functionMissing
 
     // -------------------------------------------------- 公开快照（读）
 
@@ -138,7 +123,7 @@ class SponsorStore(private val rpc: CommunityRpc) {
     /**
      * 赞助墙的公开快照快源：Pages 上的 D1 投影（`GET /api/v1/sponsor-entries`）。
      *
-     * 惰性构造、复用 [CommunityRpc.httpClient]，开关 [SPONSOR_SNAPSHOT_READ_ENABLED] 关着时一次请求
+     * 惰性构造、复用 [CommunityClient.httpClient]，开关 [SPONSOR_SNAPSHOT_READ_ENABLED] 关着时一次请求
      * 都不发，[wall] 的行为与没有这段代码完全一致。
      */
     private val edgeSponsorSnapshot: PublicSnapshotAdapter<SponsorEntry> by lazy {
@@ -239,9 +224,6 @@ class SponsorStore(private val rpc: CommunityRpc) {
         if (SPONSOR_SNAPSHOT_READ_ENABLED) {
             val rows = sponsorSnapshotRows()
             if (rows != null) {
-                // 快照路径不发 rpc：不主动清掉上一次的失败痕迹，页面会拿旧理由把这份榜判成
-                // 「没拉到」（与 `PlanRepository.markAnswered()` 同一个理由）。
-                rpc.clearFailure()
                 return wallFromSnapshot(rows)
             }
         }

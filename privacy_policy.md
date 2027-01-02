@@ -1,53 +1,58 @@
-# Privacy Policy for Canta
+# Privacy Policy for UniCanta
 
 ## Introduction
-This Privacy Policy describes how Canta ("we", "our", or "app") handles information.
-Canta is a FOSS (Free and Open Source Software) debloater app powered by Shizuku that allows users to uninstall applications without root access.
+This Privacy Policy describes this UniCanta fork of Canta ("we", "our", or "app").
+UniCanta is a FOSS (Free and Open Source Software) debloater powered by Shizuku. It also provides community, account, chat and diagnostic features backed by Cloudflare Workers, Pages, D1 and Durable Objects.
 
 ## Information Collection and Use
-Canta does not collect any personal information, and it has no accounts or tracking.
-By default, the only thing Canta sends over the network is a request to download the package list (see below).
-There is one **optional**, opt-in feature that sends anonymous package statistics; it is off unless you turn it on.
+Package operations and device safety-rule matching run on your device. Network features process the data described below.
+The optional package-analytics switch controls package event and operation-failure reporting. It does not control community identity, chat, updater diagnostics, tool diagnostics or crash reporting.
 
 ### Network connections
-Canta connects to GitHub (`raw.githubusercontent.com` and `api.github.com`) to download and update the packaged app list (app descriptions and badges) and its removal-level corrections.
-By default both are this project's own copies, published in this repository under `site/bloat/` — the list is refreshed from the [Universal Debloater Alliance](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation) weekly by a scheduled workflow, and the corrections are maintained here. If you have pointed the list URL at a different source in Settings, that source is used instead.
-These requests are ordinary requests to GitHub and are subject to [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
-They are checked at most once a week; you can turn auto-updating off in Settings.
+The app requests package descriptions, removal-level corrections, update metadata, catalogs and public snapshots from this project's published sources, including GitHub and configured mirrors. If you change a source URL in Settings, requests use that source instead. Downloading images, attachments, APKs or opening catalog links can also contact their hosting providers.
+GitHub requests are subject to [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement). Cloudflare hosts the current community and telemetry APIs and can process request metadata, including IP addresses, under [Cloudflare's privacy policy](https://www.cloudflare.com/privacypolicy/).
+
+### Community, identity and chat
+The service uses an installation token and device key to establish an identity, associate contributions and manage device sessions. Identity credentials are processed by the service; credential fingerprints are stored for authentication and abuse controls. Email or recovery credentials supplied for account features are also processed for those features.
+
+Device and profile requests can include model, codename, brand, ROM/version/build, app version, Android ID and a shortened device-key value when provided by the client. The service also records the region supplied by Cloudflare. Some device/profile fields are exposed through community profile APIs.
+
+Plans, posts, comments, votes, recommendations, sponsorship submissions and other contributions send the content and metadata needed by their respective features. Published content and associated public profile fields can be visible to other users. Chat messages and attachments are processed for delivery to the relevant conversation. These features use the service identity and are separate from optional package analytics.
+
+Current request handlers and access rules are published under [`edge/src/`](edge/src/) and [`edge-pages/functions/`](edge-pages/functions/).
 
 ### Package analytics (optional, opt-in)
 Package analytics is **off** unless you choose "Contribute" during onboarding or enable it in Settings.
-When enabled, Canta sends the following to a [Supabase](https://supabase.com) project hosted in Japan (Tokyo, AWS ap-northeast-1):
+When enabled, Canta sends the following to this project's [Cloudflare Workers](https://workers.cloudflare.com/) service, which stores the analytics in Cloudflare D1:
 
-- For **system packages only**: the package name, the event (*uninstalled*, *survived a reboot*, *reinstalled*, or *voided* when an uninstalled package came back without you reinstalling it in Canta, for example through a system update, so the uninstall says nothing about the reboot), the ISO week of the uninstall, and a coarse batch-size bucket (1, 2-10 or 11+ packages uninstalled together).
+- For **system package events only**: the package name, the event (*uninstalled*, *survived a reboot*, *reinstalled*, *voided*, or *restored*), the uninstall cohort week, and a coarse batch-size bucket (1, 2-10 or 11+ packages uninstalled together).
 - The platform Canta runs on (android, desktop or web).
-- A coarse **device description**, sent once per request: the phone brand (mapped by the server to a fixed list of major manufacturers, or "other"), the ROM family and its major version (for example HyperOS 1, One UI 6, or "stock"), and the Android API level (for example 34). Example: `{"brand":"xiaomi","rom":"hyperos","romVersion":1,"sdk":34}`. For uninstalls that are reported after a reboot, the description recorded at uninstall time is used.
+- A coarse **device description**, sent once per request: phone brand, ROM family and major version, and Android API level. Example: `{"brand":"xiaomi","rom":"hyperos","romVersion":1,"sdk":34}`. For uninstalls reported after a reboot, the description recorded at uninstall time is used.
 
-Canta does **not** send device IDs, install IDs, account information, your user-installed apps, your device model, build number, fingerprint, serial number, security patch level or your locale.
+This package-event payload does not include an identity token, install ID, model, build fingerprint, serial number or user-installed app list. The separate diagnostic and community payloads described in this policy can contain more device information. Operation-failure reports are also gated by the analytics switch and can contain the affected package, operation/channel/status, error details and device description, including model and codename.
 
-Events are sent when you uninstall or reinstall a package, when Canta starts after a reboot, and, only if analytics is on, once in the background after the phone has booted (Canta asks Android to tell it when the boot completed, for the "RECEIVE_BOOT_COMPLETED" permission), to record that a package survived the reboot or came back. For this, Canta compares the build fingerprint of your phone with the one stored at uninstall time, only on your device, to tell a system update from other causes; the fingerprint itself is never sent. Likewise, on a computer a hash of the connected phone's serial number is stored locally only, so that uninstalls are only checked against the phone they happened on; it is never sent. With analytics off, that background check does nothing.
+When analytics is enabled, package events can be sent after uninstall/reinstall operations and after reboot, including through Android's boot-completed background callback. The app compares build fingerprints locally to distinguish system updates from other causes; that fingerprint is not included in the package-event payload. With analytics off, this package-event background reporting does nothing.
 
 What the server stores:
 
-- The scores are built from aggregate counters per (package, week, batch bucket, device context), with one count for each event type. These counters contain no device IDs, install IDs or account information. Weeks older than about two months are merged into 4-week blocks, and blocks older than a year are deleted once the package has enough newer reports.
-- To prevent spam, the server computes a keyed hash of your IP address (IPv6 addresses are first grouped by /48) using a salt that is rotated and deleted daily. The hash is used for a daily request limit and to accept only one report per event type and package per day from the same IP for survived, reinstalled and voided reports (a second keyed hash of the IP group, event type and package). Uninstall reports use a second salt that is rotated weekly: the server accepts only one uninstall report per package per week from the same IP group, using a keyed hash (truncated) of the IP group, event type and package. These hashes and the daily counters that go with them are deleted daily together with the daily salt; the weekly hashes are deleted together with the weekly salt when the week ends. The raw IP address is not stored in Canta's database. Because a salt is kept in the same database until it is deleted, someone with access to the database could, for up to 24 hours (for the request limit and the other event types) or up to 7 days (for uninstall reports), check whether a known IP address reported a known package. Once the salt is deleted, that is no longer possible.
-- For abuse detection, per-package daily report totals (no IP address, no device data) are kept for 29 days.
-- Supabase's own infrastructure may log request metadata (including the IP address) for a short period for operational purposes. See [Supabase's privacy policy](https://supabase.com/privacy).
+- D1 stores the validated package-event fields above together with a receipt time. Public package scores are derived from the recorded events and existing aggregate data.
+- The telemetry routes use proof-of-work challenges and request limits. Their rate-limit records use a hash of the source IP rather than its plaintext value. These records remain operational data and are not a guarantee of anonymity.
+- The current Cloudflare service does not promise a fixed automatic deletion period for event or diagnostic rows.
 
 Requests also include a small proof-of-work computation (anti-spam) that is done on your device.
 
-Aggregated community scores (per package: a verdict, the number of reports rounded down to hundreds, and the share of the most common ROM; survival and reinstall rates are not published) are public and shown in the app to contributors. Only packages with at least 30 reports are published. Scores are also computed per ROM version (for example HyperOS 1) and published only when that ROM version has at least 30 reports for the package; the app shows the one for your own ROM next to the overall one.
+Aggregate package scores and available ROM-specific score snapshots are public. Their current fields and publication rules are defined by the Cloudflare handlers and snapshot implementation under [`edge/`](edge/).
 
 You can disable package analytics at any time in Settings. Disabling it also deletes any locally queued data that has not been sent yet.
 
 The protocol this feature uses is documented in this repository, and a standalone implementation of
-it is published under [`server/node/`](server/node). The hosted database that currently serves these
-reports (its schema and migrations) is not published in this repository.
+it is published under [`server/node/`](server/node). The current Cloudflare implementation and D1
+migrations are published under [`edge/`](edge/).
 
-### Crash reports
-If Canta crashes (Android and desktop), it saves a short report on your device: app version, platform, OS version, time and the stack trace.
-It is stored locally only and is never sent automatically.
-The next time you open Canta you can copy it, open a prefilled GitHub issue with it (only if you choose to), or dismiss it, which deletes it.
+### Diagnostics and crash reports
+Updater and tool-operation reports can be sent independently of the package-analytics switch. They can include app/platform/OS versions, stage, outcome, error details, timing/progress and device information such as brand, ROM, SDK, model and codename. Tool reports can also contain configuration paths, diagnostic output and operation counts.
+
+After a crash, the app stores a local report containing the time, app/platform/OS versions and stack trace. On a later startup, it attempts to upload that report with a crash signature and device description to the Cloudflare crash-report endpoint. This upload is independent of the package-analytics switch. A confirmed successful upload deletes the local pending report; a failed upload leaves it for a later attempt. You can also choose to copy a report or open a prefilled GitHub issue.
 
 ## App Permissions
 Canta requires the following permissions:
@@ -55,7 +60,7 @@ Canta requires the following permissions:
 - **Shizuku API access**: Required to perform app uninstallation functions without root access. The Shizuku API allows Canta to execute commands with elevated privileges.
 - **Package visibility**: Required to see and interact with other installed applications on your device.
 
-These permissions are used solely for the core functionality of the app and not for data collection.
+The package data available through these permissions supports local package operations, user-submitted plans and the optional package reporting described above.
 
 ## Third-Party Libraries & Data Sources
 Canta uses the following third-party libraries:
@@ -64,11 +69,11 @@ Canta uses the following third-party libraries:
 
 Canta also uses **Universal Android Debloater**'s information about apps (app descriptions and badges), downloaded from GitHub as described above.
 
-The optional package analytics are processed by **Supabase** (EU region), as described above.
+Community, identity, chat and diagnostic data are processed by the project's **Cloudflare Workers, Pages, D1 and Durable Objects** services, as described above. External hosting and catalog services process requests made to them.
 
 ## Data Storage
-Canta stores information on your device, e.g. app descriptions, versions, your settings, presets, queued analytics events (if enabled) and the last crash report.
-This local data is **not** accessible to us or any third parties and is not sent anywhere, except for the analytics data described above if you opted in.
+Canta stores app descriptions, versions, settings, presets, identity credentials, queued analytics events and pending crash reports on your device. Network features also send and store the data described in this policy on the service.
+Public community content and aggregate snapshots can be copied into this repository and public backup mirrors. Deleting a current service record does not necessarily remove earlier public copies.
 
 ## Changes to This Privacy Policy
 If needed, we may update our Privacy Policy from time to time.

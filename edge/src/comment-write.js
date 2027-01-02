@@ -1,7 +1,7 @@
 // 评论写侧：D1 是权威写入点。
 //
-// 为什么单独一个文件：读侧（comment-read.js）只服务已同步的影子副本，写侧要反过来——先落 D1，
-// 再靠 comment_local_writes 告诉 comment-sync.js「这一行是本地权威，别被 Supabase 回灌覆盖」。
+// 读写共用 D1：新内容落在 comments，已导入的历史内容保留在 community_comments_shadow。
+// comment_local_writes 记录当前写入的权威标记，兼容已有事件入口的防覆盖检查。
 //
 // 身份只认请求头里的 token（`Authorization: Bearer` / `X-Canta-Token`），不读 body 里的自报字段：
 // body 里的身份是客户端随便填的，凭它授权等于没有授权。identity.js 只被调用，不在这里改。

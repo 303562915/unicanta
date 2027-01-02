@@ -1,6 +1,8 @@
-# 独立后端（不需要 Supabase）
+# 独立 SQLite 遥测后端（历史协议参考）
 
-`server.mjs` 一个文件 + 内置 SQLite（`node:sqlite`，无需编译原生模块），协议和 App 完全一致：
+`server.mjs` 一个文件 + 内置 SQLite（`node:sqlite`，无需编译原生模块），保留原遥测协议供独立部署参考。当前 App 使用 `edge/` 中的 Cloudflare `/api/v1/telemetry-*` 接口，不直接连接这个服务。
+
+此独立服务的接口：
 
 ```
 POST /rest/v1/rpc/challenge          {}                        -> {challenge, sig}
@@ -31,21 +33,8 @@ node test/e2e.test.mjs     # 真 HTTP + 真 PoW
 覆盖：正常批次、challenge 重放、篡改 payload、非法事件类型、伪造 sig、五种 verdict、
 ROM 版本/家族/未知 ROM 查询、保留期清理。当前结果：**ALL PASS**。
 
-## 让 App 连它
+## 与当前 App 的关系
 
-```bash
-./gradlew :androidApp:assembleDebug \
-  -Pcanta.telemetry.baseUrl="http://127.0.0.1:8787/rest/v1/rpc/" \
-  -Pcanta.telemetry.apiKey="local-dev-key"
-```
-
-- URL 和 key 由 `generateBuildFlags` 生成到 `TelemetryEndpoints`，不传就还是上游那套；
-- debug 清单已放行 cleartext（`androidApp/src/debug/AndroidManifest.xml`），否则 http://127.0.0.1 会被系统拦；
-- 手机和这个容器是同一台机器时，`127.0.0.1:8787` 能直接通。
-
-## 和托管数据库版的关系
-
-- 托管那一侧（Postgres schema、迁移、判分 fixture、部署说明）：同一套协议的另一种实现，
-  用 PGlite 验过，适合托管；**这套东西只留在作者本地，不随开源仓库发布**；
-- `server/node/server.mjs`：不依赖任何账号，适合自己一台机器跑或先本地联调；
-- 两边判分阈值一致。
+旧的遥测 URL / API key 构建参数已移除。当前 App 的遥测入口在
+`composeApp/src/commonMain/kotlin/io/github/samolego/canta/util/Telemetry.kt`，后端在 `edge/`。
+所有 App 构建与验证交给 GitHub Actions；此目录不提供当前 App 的构建入口。

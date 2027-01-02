@@ -152,44 +152,26 @@ data class CdkLedgerEntry(
 )
 
 /**
- * CDK 兑换中心的数据层：一个 [CommunityRpc] 加八条边缘路由，没有本地缓存。
+ * CDK 兑换中心的数据层：一个 [CommunityClient] 加八条边缘路由，没有本地缓存。
  *
- * 为什么不塞进 `PlanRepository`：那个类一千七百多行，推荐页的新块各自成文件各自有自己的仓储，
- * 两个文件同时改它必然撞车（`CommunityRpc` 的注释里也是这么说的）。
- *
- * **每一个方法都是「先打边缘、拿不到就原样落回 Supabase RPC」**（见 [fetch]）：Supabase 数据面
- * 整体 402，边缘那几条线上验过；但边缘挂了 / 限速 / 超时 / 正文解析不动时，行为与今天一个字不差。
+ * 所有请求只访问 Cloudflare，失败由页面显示对应提示。
  *
  * 商城整页现在都从这里读：[account] / [checkIn] 是钱包，[shelf] 是货架，[myOrders] 是「我兑换的」，
  * [publish] / [publishDeliverable] 是两种上架，[redeem] 是兑换，[myCodes] 是我取走的码。
  *
- * 失败语义与 `PlanRepository` 一致：被拒或根本没通，写方法返回 null，理由留在 [lastError]
- * （后端自己的一句话）或 [lastFailureWasNetwork]（没答过，多半是代理 / 网络）。读方法返回空表，
+ * 被拒或根本没通，写方法返回 null，业务拒绝的理由留在 [lastError]。读方法返回空表，
  * 因为"没有码"和"没拉到"在这一块是同一件可显示的事，页面不该为此转圈 —— 唯一的例外是 [myOrders]，
  * 它答 null 表示"这一趟没拿到"，好让页面留着已经画出来的那份。
  */
-class CdkStore(private val rpc: CommunityRpc) {
+class CdkStore(private val rpc: CommunityClient) {
     private val json = Json { ignoreUnknownKeys = true }
 
-    /**
-     * 边缘上一趟非 2xx 正文里的 `message`（后端写给用户的那句话）。
-     *
-     * 只在「退回 RPC 也没成」时才拿出来用：Supabase 那边 402 的正文是一段配额错误，用户看不懂，
-     * 而边缘这句「没认出身份，登录一下再来」是他能照着做的。
-     */
+    /** 边缘上一趟非 2xx 正文里的 `message`（后端写给用户的那句话）。 */
     private var edgeRefusal: String? = null
 
-    /** 上一次调用为什么没成：边缘那句话优先，其次后端的一句话（拒绝）或 null（网络没通）。原样透出去给页面用。 */
+    /** 上一次调用被后端拒绝的说明；没有业务说明时由页面显示通用网络提示。 */
     val lastError: String?
-        get() = edgeRefusal ?: rpc.lastError
-
-    /** 上一次失败是不是"根本没答"，而不是"答了但拒绝"。 */
-    val lastFailureWasNetwork: Boolean
-        get() = rpc.lastFailureWasNetwork
-
-    /** 这个部署还没有 CDK 那几个函数（老后端）：页面据此藏起这一块，而不是弹红字。 */
-    val functionMissing: Boolean
-        get() = rpc.functionMissing
+        get() = edgeRefusal
 
     /**
      * 我的积分余额。认不出身份时后端答 0，这里也就是 0，不是 null。
@@ -594,7 +576,7 @@ class CdkStore(private val rpc: CommunityRpc) {
      * （与 [EdgeWrite] 同一套鉴权：请求头优先，body 里的 `p_token` 只是兜底）。
      *
      * **2xx 才答正文**；400 / 401 / 403 / 429 / 503、超时、连不上、读正文出错一律答 null，
-     * 唯一含义是「这一趟没拿到，请走原来那条 RPC」。非 2xx 正文里的 `message` 记进 [edgeRefusal]。
+     * 表示这一趟没拿到。非 2xx 正文里的 `message` 记进 [edgeRefusal]。
      */
     private suspend fun edgePost(
         path: String, body: String, token: String, onStatus: (Int) -> Unit = {},
@@ -606,7 +588,7 @@ class CdkStore(private val rpc: CommunityRpc) {
                 val response = rpc.httpClient.post(EDGE_API_BASE_URL + path) {
                     header(HttpHeaders.ContentType, ContentType.Application.Json.toString())
                     val proof = token.trim()
-                    // token 为空就不带：那种请求边缘必然 401，正好落回 Supabase 那趟。
+                    // token 为空就不带，由后端决定该次请求是否允许。
                     if (proof.isNotEmpty()) {
                         header(HttpHeaders.Authorization, "Bearer $proof")
                         header("X-Canta-Token", proof)

@@ -283,8 +283,8 @@
     <string name="onboarding_origin_chip_server">server</string>
     <string name="onboarding_origin_code_body">Client, server, migrations and CI all live in the repository — run any of them yourself.</string>
     <string name="onboarding_origin_code_title">All of it is open, so you can check</string>
-    <string name="onboarding_origin_selfhost_body">Telemetry runs on your own Supabase project or a single-file server/node, and works offline.</string>
-    <string name="onboarding_origin_selfhost_title">No upstream server</string>
+    <string name="onboarding_origin_selfhost_body">Optional telemetry is sent through Cloudflare. Core app features work offline.</string>
+    <string name="onboarding_origin_selfhost_title">Offline support</string>
     <string name="onboarding_origin_step1_body">Removes system apps without root through Shizuku. Its flow ends at pick an app, hit the trash icon.</string>
     <string name="onboarding_origin_step1_title">Upstream Canta</string>
     <string name="onboarding_origin_step2_body">Nothing said whether this package bricks your model, and nothing helped when you guessed wrong.</string>

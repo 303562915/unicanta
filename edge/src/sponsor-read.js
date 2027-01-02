@@ -2,15 +2,14 @@
 //
 //   GET /api/v1/sponsor-owner?owner=<id>
 //
-// 为什么要有：客户端 `UserTitles.sponsorByOwner()` 只 `rpc.post("sponsor_by_owner")`，而 Supabase
-// 数据面整体 402 —— 点开「赞助者」那枚称号永远是空的。赞助墙本身的读写已经在边缘（读是
-// `snapshot-read.js` 的 `sponsorEntries`，写是 `post-write.js` 的 `sponsor_add` / `sponsor_mine` /
-// `sponsor_hide`），缺的只是「某个人的逐笔」这一面。
+// 客户端 `UserTitles.sponsorByOwner()` 通过 Cloudflare 读取某个人的逐笔赞助。赞助墙也使用
+// 同一份 D1 数据：读是 `snapshot-read.js` 的 `sponsorEntries`，写是 `post-write.js` 的
+// `sponsor_add` / `sponsor_mine` / `sponsor_hide`。
 //
 // 数据源与归属判断，与赞助墙同源、与称号计数同口径：
 //   * 本机权威表 `sponsor_entries`（0011）：`owner = ? AND hidden = 0 AND anonymous = 0`；
 //   * 投影 `sponsor_entries_snapshot`（0006）：`owner = ? AND anonymous = 0`，再 `NOT EXISTS`
-//     去掉 `sponsor_hidden_overlay`（0031）盖住的那些 —— 投影是整表覆盖，自己摘掉的那笔只能靠
+//     去掉 `sponsor_hidden_overlay`（0031）盖住的那些 —— 历史快照保留基线，自己摘掉的那笔由
 //     overlay 记，读的时候用它滤（与 `sponsor_entries_visible` 视图同一条谓词）；
 //   * 两张表都查而不是只用视图：视图不带 `note`（0015 / 0031 的列序里就没有它），而明细要留言。
 //

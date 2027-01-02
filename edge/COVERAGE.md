@@ -1,5 +1,7 @@
 # 迁移覆盖表（Supabase → Cloudflare）
 
+> 历史迁移审计档案：下文是旧阶段的覆盖快照，包含当时尚未迁移的功能。当前业务使用 Cloudflare，旧同步模块已退役；当前模块与运维入口见 [README.md](README.md)，不再按本表判断线上缺口。
+
 > 这份表的用途只有一个：**不许把"已经能读"说成"已经迁完"**。
 > 名册来源是 `server/supabase/migrations/**` 里所有 `create function public.*`（共 **176** 个），
 > 逐条对照边缘的 `edge/src/*.js` 与 `edge-pages/functions/**` 得出的结论。

@@ -4,7 +4,7 @@ name: 📊 Daily device report
 # 同一个工作流也能被发版工作流以 workflow_call 调用：开发版发布成功、正式版发布成功后，
 # 用同一套统计口径 + 同一个钉钉机器人再推一条「已发布」通知（含日统计数字）。
 # 仓库是 public，凭据一律走 secrets：CLOUDFLARE_D1_TOKEN、DINGTALK_WEBHOOK，不写进文件。
-# 用户 / 机型 / 活跃度已迁到 Cloudflare D1（identity_principal + identity_profile），不再读 Supabase。
+# 用户 / 机型 / 活跃度来自 Cloudflare D1（identity_principal + identity_profile）。
 
 on:
   schedule:

@@ -61,7 +61,7 @@ class WriteAfterEdgeReadTest {
                 }
             }
         }
-        val store = SponsorStore(CommunityRpc(HttpClient(engine), baseUrl = "https://rpc.test/"))
+        val store = SponsorStore(CommunityClient(HttpClient(engine)))
 
         // 先读一次把「刚读过」与 ScreenCache 都预热。
         assertEquals(1, assertNotNull(store.wall()).count)
@@ -93,7 +93,7 @@ class WriteAfterEdgeReadTest {
                 respondError(HttpStatusCode.PaymentRequired)
             }
         }
-        val store = SponsorStore(CommunityRpc(HttpClient(engine), baseUrl = "https://rpc.test/"))
+        val store = SponsorStore(CommunityClient(HttpClient(engine)))
 
         assertEquals(listOf("tester"), assertNotNull(store.wall()).entries.map { it.name })
         assertEquals(1, getCalls)
@@ -137,7 +137,7 @@ class WriteAfterEdgeReadTest {
                 else -> respondError(HttpStatusCode.PaymentRequired)
             }
         }
-        val store = PostStore(CommunityRpc(HttpClient(engine), baseUrl = "https://rpc.test/"))
+        val store = PostStore(CommunityClient(HttpClient(engine)))
 
         // 先读一次把帖子快照缓存与「刚读过」预热。
         assertEquals(listOf(42L), assertNotNull(store.list()).map { it.id })
@@ -197,7 +197,7 @@ class WriteAfterEdgeReadTest {
                 }
             }
         }
-        val store = PostStore(CommunityRpc(HttpClient(engine), baseUrl = "https://rpc.test/"))
+        val store = PostStore(CommunityClient(HttpClient(engine)))
 
         // 先打开一次详情：回帖快照为空但成功，把「刚读过」与 ScreenCache（空表）预热。
         assertEquals(emptyList<PostComment>(), assertNotNull(store.get(42)).comments)
@@ -228,7 +228,7 @@ class WriteAfterEdgeReadTest {
                 respondError(HttpStatusCode.PaymentRequired)
             }
         }
-        val store = PostStore(CommunityRpc(HttpClient(engine), baseUrl = "https://rpc.test/"))
+        val store = PostStore(CommunityClient(HttpClient(engine)))
 
         assertNull(store.get(42), "边缘没答就是没拿到，不再回落 post_get")
         assertNull(store.list(), "边缘没答就是没拿到，不再回落 posts_list")

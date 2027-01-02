@@ -25,7 +25,7 @@ object Stamps {
      * 首发只上六个，全部是两字、定罪明确、不用解释就懂。
      *
      * 顺序就是页面上的顺序：先黑后橙。改这个列表要同时改后端 `package_stamp_votes.title` 的
-     * 约束（见 `.github/sql/package_stamps.sql`），否则新词投上去会被静默拒绝。
+     * 约束和 `edge/src/content-write.js` 的列表，否则新词投上去会被拒绝。
      */
     val TITLES: List<String> = listOf(
         "毒瘤",

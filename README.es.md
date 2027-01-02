@@ -24,7 +24,7 @@ y **no depender de los servidores upstream** (backend de telemetría propio, aut
 |---|---|---|
 | Idioma de la interfaz | Mayoritariamente inglés | Traducción completa al chino; nombres de apps y opciones de ajustes en chino |
 | ID de la app | `io.github.samolego.canta` | `io.github.a303562915.unicanta` |
-| Backend de telemetría | Servidor del upstream | Proyecto Supabase propio, o `server/node` autoalojado en un solo archivo |
+| Backend de telemetría | Servidor del upstream | Cloudflare Workers + D1; referencia independiente en `server/node` |
 | Recomendaciones de desinstalación | Listas de debloat genéricas | Reglas de seguridad según **marca / modelo / versión de ROM** |
 | Señal de rescate ante bootloop | No existe | Nuevo evento `restored` (el build no cambió pero la app volvió a instalarse = rescate manual), se cuenta aparte en la puntuación |
 | Desinstalación masiva | Se ejecuta directamente | Antes de lotes grandes se muestra una advertencia con la lista de «paquetes instalados después del lote anterior» |
@@ -35,28 +35,19 @@ y **no depender de los servidores upstream** (backend de telemetría propio, aut
 
 ## Cambios principales
 
-### 1. Backend de telemetría propio
+### 1. Telemetría con Cloudflare
 
-El cliente `util/Telemetry.kt` solo conoce cuatro RPC, así que cambiar de backend es cambiar dos constantes:
+El cliente (`util/Telemetry.kt`) envía análisis opcionales de paquetes al servicio Cloudflare de este proyecto. El código del Worker y las migraciones D1 se publican en [`edge/`](edge/).
 
-| RPC | Petición | Respuesta |
-|---|---|---|
-| `challenge` | `{}` | `{challenge, sig}`, de un solo uso, válido 10 minutos |
-| `record` | `{payload, challenge, sig, x}` | `{ok, accepted}` |
-| `package_scores` | `{}` | agregado global por paquete |
-| `package_scores_for` | `{p_rom, p_rom_version}` | agregado de la ROM indicada (`-1` = nivel de familia) |
+| Ruta | Función |
+|---|---|
+| `POST /api/v1/telemetry-challenges` | Emitir un challenge de Proof of Work de un solo uso |
+| `POST /api/v1/telemetry-events` | Validar y aceptar eventos anónimos de paquetes |
+| `GET /api/v1/package-scores` | Leer las puntuaciones globales agregadas de paquetes desde D1 |
 
-Hay dos implementaciones del servidor, con el protocolo idéntico. En el repositorio público solo se publica
-la versión autoalojada; **el lado de la base de datos gestionada (schema, migraciones, fixtures de puntuación
-e instrucciones de despliegue) no se publica con el repositorio**, solo se conserva en local del autor.
+Las puntuaciones específicas de ROM también usan las instantáneas públicas sin conexión. El cliente ya no tiene un endpoint de base de datos antiguo ni un ajuste de compilación para una clave API. La compilación y la validación se ejecutan en GitHub Actions.
 
-- **Autoalojado en un solo archivo**: `server/node/server.mjs`, con SQLite integrado (`node:sqlite`, sin compilar
-  módulos nativos); basta `node server.mjs`, variables de entorno `PORT` / `DB_PATH` / `RETENTION_DAYS` / `POW_K`.
-
-El cliente apunta por defecto al proyecto propio. La compilación solo se hace en **GitHub Actions** y se dispara
-automáticamente en cada push (pruebas → Debug APK → Release APK, ver `.github/workflows/build.yml`);
-**en local no se compila**, y para cambiar el backend de telemetría basta pasar
-`-Pcanta.telemetry.baseUrl` / `-Pcanta.telemetry.apiKey` en Actions.
+[`server/node/`](server/node/) se conserva como implementación SQLite independiente del protocolo de telemetría original y referencia para despliegues separados; la aplicación actual usa las rutas Cloudflare anteriores.
 
 **La Proof of Work es idéntica a la del cliente en `util/Pow.kt`**, el servidor no necesita confiar en lo que reporta el cliente:
 
@@ -94,9 +85,7 @@ survived >= 50% 且上面 <= 2%                -> SAFE
 
 `util/SafetyRules.kt` eleva la pregunta «¿se puede borrar este paquete?» del nombre del paquete
 a una **decisión por dispositivo**: las reglas vienen de `files/safety_rules.json`, se cruzan por
-`brand / model / rom / romVersion` y producen tres niveles `SAFE` / `RISKY` / `CRITICAL`. El perfil del
-dispositivo (incluido el fingerprint) se usa solo en el propio teléfono y **no se sube**; eso es justo
-lo que la telemetría promete no enviar.
+`brand / model / rom / romVersion` y producen tres niveles `SAFE` / `RISKY` / `CRITICAL`. Las reglas se evalúan localmente en el dispositivo.
 
 `SafetyRulesScreen` tiene dos pestañas: las reglas que coinciden con este dispositivo + la entrada
 a los planes de la comunidad.
@@ -106,7 +95,7 @@ a los planes de la comunidad.
 `data/community/PlanRepository.kt`: un plan es un lote de paquetes borrados en un teléfono y ya validado
 por un reinicio. Se admite subir, leer completo, votar y comentar; cada instalación tiene su propia identidad
 y solo quien subió un plan puede borrarlo; las subidas de prueba se marcan y no entran en la clasificación
-normal. Estos objetos los sirve la base de datos del servidor, cuyo schema no se publica con el repositorio.
+normal. Cloudflare D1 sirve el contenido de la comunidad; el esquema público está en [`edge/migrations/`](edge/migrations/) y las reglas de acceso en [`edge/src/`](edge/src/).
 
 ### 5. Rediseño de la interfaz
 
@@ -130,10 +119,10 @@ normal. Estos objetos los sirve la base de datos del servidor, cuyo schema no se
 
 - `applicationId` propio; en release se activa la compresión R8 y se completan las reglas keep que faltaban;
 - Se añade tiempo límite a la descarga del wrapper de Gradle para que el CI no se quede colgado bajando la distribution;
-- **No se compila en local**: `build.yml` compila automáticamente en **cada push** — pruebas → Debug APK →
-  Release APK (solo si hay clave de firma configurada), y los artefactos y los informes de pruebas se guardan como artifact;
-- `fork-ci.yml` ejecuta las pruebas comunes en **cada rama** y genera un debug APK; en `workflow_dispatch`
-  permite sobrescribir el endpoint y la key de telemetría (`telemetry_base_url` / `telemetry_api_key`).
+- `pull_request_build.yml` — comprueba las pruebas compartidas y las compilaciones Android, de escritorio y WASM para los PR.
+- `build.yml` — ejecuta las pruebas y genera el Debug APK de los cambios en `master`.
+- `development-release.yml` — publica la versión preliminar `dev` firmada y continua al hacer push a `master`.
+- `release.yml` — publica una versión estable firmada con sumas de verificación y atestación mediante una etiqueta `v*` o ejecución manual.
 
 ---
 
@@ -154,43 +143,26 @@ Igual que en el upstream: necesitas Shizuku (en Android 16 se recomienda la [ver
 
 ## Compilación
 
-**No se compila en local**: toda la compilación ocurre en GitHub Actions y **se dispara automáticamente en cada push**
-(`push` a cualquier rama, incluido el disparo manual `workflow_dispatch`).
+**No se compila en local**: toda la compilación y la validación se ejecutan en GitHub Actions. No hace falta preparar JDK ni caché de Gradle en local.
 
-Ver [`.github/workflows/build.yml`](.github/workflows/build.yml); una compilación completa incluye:
+- `pull_request_build.yml` — comprueba las pruebas compartidas y las compilaciones Android, de escritorio y WASM para los PR.
+- `build.yml` — ejecuta las pruebas y genera el Debug APK de los cambios en `master`.
+- `development-release.yml` — publica la versión preliminar `dev` firmada y continua al hacer push a `master`.
+- `release.yml` — publica una versión estable firmada con sumas de verificación y atestación mediante una etiqueta `v*` o ejecución manual.
 
-1. **Pruebas**: `:composeApp:desktopTest`; si fallan, se bloquea todo lo que viene después;
-2. **Debug APK**: `:androidApp:assembleDebug`; el artefacto y su SHA-256 se suben como artifact;
-3. **Release APK**: `:androidApp:assembleRelease` (compresión R8), solo se ejecuta si el repositorio tiene configurada
-   la clave de firma `CANTA_KEYSTORE_BASE64` (además de `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD`);
-   si no está configurada, la tarea se salta automáticamente y las pruebas y el Debug APK se generan igual.
-   **Con push a master este job no se ejecuta**: en el mismo push `development-release.yml` ya produce un APK firmado,
-   compilar otra vez solo quema runner; con `workflow_dispatch` manual sí se ejecuta.
+## Verificación
 
-Para apuntar temporalmente a otro backend de telemetría, usa los dos inputs de dispatch de `fork-ci.yml`:
-`telemetry_base_url` / `telemetry_api_key` (`build.yml` no tiene ese grupo de inputs). En local no hace falta
-preparar JDK ni caché de Gradle.
-
-## Regresión local
-
-```bash
-# 自托管单文件后端
-cd server/node && node test/e2e.test.mjs
-```
-
-Cubre: escritura normal, rechazo de un challenge reenviado, payload alterado → fallo de PoW, tipo de evento inválido,
-los cinco verdict, consultas a nivel de versión de ROM y de familia, `purge_raw_events`.
-
-Las pruebas de migraciones del lado de la base de datos gestionada (PGlite + migraciones + aserciones de
-planes/comentarios) se ejecutan en local y no se publican con el repositorio.
+GitHub Actions ejecuta las pruebas y compilaciones del cliente mediante `pull_request_build.yml`, y las
+pruebas del backend de Cloudflare mediante `edge-d1-test.yml`. Consulta [`edge/README.md`](edge/README.md)
+para conocer la estructura y las operaciones del backend actual.
 
 ## Privacidad
 
-- Solo se guardan `brand` / familia de ROM / versión mayor de ROM / SDK, además del tipo de evento y el cubo del lote;
-- Modelo, número de build, fingerprint e ID de instalación **nunca se suben**;
-- Los eventos crudos se descartan a los 35 días con `purge_raw_events()`, solo quedan los agregados;
-- Las tablas crudas tienen RLS activado y **ninguna policy**: anon solo puede llamar a RPC, leyendo la tabla
-  directamente no obtiene datos; las funciones internas no están abiertas a `anon` / `authenticated`.
+El servicio actual usa Cloudflare Workers y D1. La [política de privacidad](privacy_policy.md) describe
+los datos del análisis opcional de paquetes.
+
+Los campos de datos y las reglas de acceso de las funciones de comunidad, identidad e informes de actualización
+se encuentran en la implementación actual de [`edge/src/`](edge/src/).
 
 ## Directorios
 
