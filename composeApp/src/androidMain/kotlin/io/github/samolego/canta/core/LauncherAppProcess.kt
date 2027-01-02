@@ -30,8 +30,9 @@ import kotlin.system.exitProcess
 object LauncherAppProcess {
     private val packageNamePattern = Regex("[A-Za-z0-9_]+(?:[.][A-Za-z0-9_]+)+")
     private val componentNamePattern = Regex("[A-Za-z0-9_$.]+")
+    // Read/retire journals left by the former temporary-enable implementation. New launches never
+    // create one: disabling a running Activity can finish it even with DONT_KILL_APP.
     private const val JOURNAL_VERSION = 1
-    private const val TEMPORARY_STATE = PackageManager.COMPONENT_ENABLED_STATE_ENABLED
 
     @JvmStatic
     fun main(args: Array<String>) {
@@ -89,10 +90,8 @@ object LauncherAppProcess {
                         setState(pm, component, state)
                     }
                     "launch" -> {
-                        require(args.size == 6)
+                        require(args.size == 5)
                         val expected = args[4].toInt()
-                        val allowTemporaryEnable = args[5] == "managed"
-                        check(args[5] == "managed" || args[5] == "visible")
                         check(pm.getComponentEnabledSetting(component) == expected) { "Launcher state changed" }
                         check(source.applicationInfo.enabled) { "Application is disabled" }
                         @Suppress("DEPRECATION")
@@ -117,24 +116,9 @@ object LauncherAppProcess {
                                 return
                             }
                         }
-                        check(allowTemporaryEnable && expected == PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
-                            "This disabled entry is not owned by launcher management"
-                        }
-                        val pending = Pending(
-                            component = component, previous = expected,
-                            uid = checkNotNull(targetInfo.applicationInfo).uid,
-                            firstInstallTime = targetInfo.firstInstallTime, lastUpdateTime = targetInfo.lastUpdateTime,
-                        )
-                        LauncherLaunchTransaction(
-                            previous = expected, temporary = TEMPORARY_STATE,
-                            read = { pm.getComponentEnabledSetting(component) },
-                            write = { state ->
-                                check(sameInstallation(pm, pending)) { "Package identity changed during launch; recovery retained" }
-                                setState(pm, component, state)
-                            },
-                            persistPending = { writePending(directory, journal, pending) },
-                            clearPending = { deletePending(directory, journal) },
-                        ).launch { startAndWait(component) }
+                        // Showing an ordinary disabled launcher is a separate, explicit UI action.
+                        // A stale alias lookup must fail rather than silently showing an icon.
+                        error("Show this launcher icon before opening the app")
                     }
                     else -> error("Unsupported launcher command")
                 }
@@ -244,35 +228,21 @@ object LauncherAppProcess {
             check(previous == PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
             Pending(component, previous, data.readInt(), data.readLong(), data.readLong())
         }
-        if (!sameInstallation(pm, pending)) {
-            // Never apply an old override to a removed, reinstalled or updated package.
-            // Archive durably before clearing so one obsolete record cannot block every other app.
-            archivePending(directory, journal, pending)
-            return
+        val reason = if (sameInstallation(pm, pending)) {
+            "legacy temporary-enable journal retired; current component state preserved"
+        } else {
+            "package identity changed; current installation preserved"
         }
-        launcherInfo(pm, pending.component.packageName, pending.component)
-        val current = pm.getComponentEnabledSetting(pending.component)
-        if (current != pending.previous && current != TEMPORARY_STATE) {
-            // An external actor has installed a different override. Respect it and release the queue.
-            archivePending(directory, journal, pending)
-            return
-        }
-        LauncherLaunchTransaction.restore(
-            pending.previous, TEMPORARY_STATE,
-            { pm.getComponentEnabledSetting(pending.component) },
-            { state ->
-                check(sameInstallation(pm, pending)) { "Package identity changed during recovery" }
-                setState(pm, pending.component, state)
-            },
-        )
-        deletePending(directory, journal)
+        // Never restore the old DISABLED override: the Activity may still be in use. Archive before
+        // clearing, under the same process lock, without writing any package/component state.
+        archivePending(directory, journal, pending)
+        System.err.println("CANTA_LAUNCHER_RECOVERY_ARCHIVED: $reason")
     }
 
     private fun archivePending(directory: File, journal: AtomicFile, pending: Pending) {
         val archived = AtomicFile(File(directory, "last-conflict"))
         writePending(directory, archived, pending)
         deletePending(directory, journal)
-        System.err.println("CANTA_LAUNCHER_RECOVERY_ARCHIVED: package identity or component override changed")
     }
 
     @Suppress("DEPRECATION")

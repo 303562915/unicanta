@@ -794,6 +794,10 @@
     <string name="launcher_apps_search">Search app name or package</string>
     <string name="launcher_apps_loading">Loading launcher entries…</string>
     <string name="launcher_apps_open_failed">Could not open this app. Check root access and try again.</string>
+    <string name="launcher_apps_show_and_open">Show icon and open</string>
+    <string name="launcher_apps_icon_shown">Launcher icon shown. This entry must stay enabled; opening the app…</string>
+    <string name="launcher_apps_open_shown">Launcher icon shown and app opened. This entry must stay enabled.</string>
+    <string name="launcher_apps_open_shown_failed">Launcher icon shown, but the app could not be opened. The entry remains enabled.</string>
     <string name="launcher_apps_empty">No launcher apps were found.</string>
     <string name="launcher_apps_empty_search">No matching apps.</string>
     <string name="launcher_apps_unavailable">This page requires Root access in the primary user.</string>

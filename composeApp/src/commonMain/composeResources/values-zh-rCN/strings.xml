@@ -733,6 +733,10 @@
     <string name="launcher_apps_search">搜索应用名或包名</string>
     <string name="launcher_apps_loading">正在读取桌面启动项…</string>
     <string name="launcher_apps_open_failed">无法打开应用，请检查 Root 授权后重试。</string>
+    <string name="launcher_apps_show_and_open">显示图标并打开</string>
+    <string name="launcher_apps_icon_shown">已显示桌面图标，此入口需保持启用；正在打开应用…</string>
+    <string name="launcher_apps_open_shown">已显示桌面图标并打开，此入口需保持启用。</string>
+    <string name="launcher_apps_open_shown_failed">已显示桌面图标，但未能打开应用；入口保持启用。</string>
     <string name="launcher_apps_empty">没有检测到桌面启动应用。</string>
     <string name="launcher_apps_empty_search">没有匹配的应用。</string>
     <string name="launcher_apps_unavailable">此页面需要在主用户下使用 Root 权限。</string>

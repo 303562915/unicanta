@@ -10,4 +10,6 @@ data class LauncherEntry(
     val hidden: Boolean,
     val supported: Boolean,
     val icon: ImageBitmap? = null,
+    /** Opening an ordinary disabled launcher requires the user's explicit choice to show it. */
+    val requiresIconRestore: Boolean = false,
 )

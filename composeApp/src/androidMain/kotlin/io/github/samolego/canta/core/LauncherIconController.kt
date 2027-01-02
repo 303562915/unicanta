@@ -67,6 +67,10 @@ internal class LauncherIconController(context: Context) {
             icon = runCatching {
                 packageManager.loadIconBitmap(source.applicationInfo, 96)?.asImageBitmap()
             }.getOrNull(),
+            requiresIconRestore = hidden == true && activities.none { activity ->
+                isEnabled(ComponentName(packageName, activity.name), activity) ||
+                    hasEnabledAliasTarget(packageName, activity)
+            },
         )
     }
 
@@ -97,23 +101,20 @@ internal class LauncherIconController(context: Context) {
         if (!recovery.ok || recovery.mayStillRun) return@withLock recovery
         withContext(Dispatchers.IO) {
             val activities = launcherActivities(packageName)
-            val managed = managedComponents(packageName).mapTo(mutableSetOf()) { it.component }
             val candidates = activities.mapNotNull { activity ->
                 val component = ComponentName(packageName, activity.name)
                 val state = enabledState(component)
                 val rank = when {
                     isEnabled(component, activity) -> 0
                     hasEnabledAliasTarget(packageName, activity) -> 1
-                    component in managed && state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED -> 2
                     else -> return@mapNotNull null
                 }
                 Triple(component, state, rank)
             }
             val selected = candidates.minByOrNull { it.third }
                 ?: return@withContext TweakRun(ok = false, failure = TweakFailure.Unsupported)
-            val mode = if (selected.first in managed) "managed" else "visible"
             run(processCommand(
-                "launch", packageName, selected.first.flattenToString(), selected.second.toString(), mode,
+                "launch", packageName, selected.first.flattenToString(), selected.second.toString(),
             ))
         }
     }
@@ -142,13 +143,7 @@ internal class LauncherIconController(context: Context) {
         val managed = managedComponents(packageName).filter { it.component in states }
         if (managed.isEmpty() && states.values.all { it in DISABLED_STATES }) return null
         // Allow recovery even if a multi-entry hide stopped after just one component.
-        return managed.any { item ->
-            when (item.status) {
-                ManagedStatus.PENDING_DISABLE -> true
-                ManagedStatus.DISABLED_BY_FEATURE, ManagedStatus.PENDING_RESTORE ->
-                    states[item.component] == PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-            }
-        }
+        return managed.any { item -> states[item.component] == PackageManager.COMPONENT_ENABLED_STATE_DISABLED }
     }
 
     suspend fun setHidden(
@@ -251,19 +246,13 @@ internal class LauncherIconController(context: Context) {
                 continue
             }
             if (item.status == ManagedStatus.PENDING_DISABLE && current == item.previousState) {
-                val result = run(command("disable", userId, item.component))
-                if (result.mayStillRun) return@withLock result
-                if (!result.ok && !result.replayedPriorCall) return@withLock result
-                if ((result.ok || result.replayedPriorCall) &&
-                    enabledState(item.component) != PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-                ) {
-                    return@withLock TweakRun(ok = false, output = result.output, failure = TweakFailure.Broken)
-                }
-                managed = (managed.filterNot { it.component == item.component } +
-                    item.copy(status = ManagedStatus.DISABLED_BY_FEATURE))
+                // The interrupted hide never changed this override. Showing must not finish an
+                // already running Activity by first completing the abandoned disable operation.
+                managed = managed.filterNot { it.component == item.component }
                 if (!persistManagedComponents(key, managed)) {
                     return@withLock TweakRun(ok = false, failure = TweakFailure.Broken)
                 }
+                continue
             }
 
             val owned = managed.firstOrNull { it.component == item.component } ?: continue

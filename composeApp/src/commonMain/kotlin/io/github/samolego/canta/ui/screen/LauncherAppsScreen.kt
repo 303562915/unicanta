@@ -46,15 +46,20 @@ import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.LauncherEntry
 import io.github.samolego.canta.core.TweakFailure
+import io.github.samolego.canta.core.openLauncherEntry
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.launcher_apps_component_unavailable
 import io.github.samolego.canta.generated.resources.launcher_apps_empty
 import io.github.samolego.canta.generated.resources.launcher_apps_empty_search
+import io.github.samolego.canta.generated.resources.launcher_apps_icon_shown
 import io.github.samolego.canta.generated.resources.launcher_apps_loading
 import io.github.samolego.canta.generated.resources.launcher_apps_open_failed
+import io.github.samolego.canta.generated.resources.launcher_apps_open_shown
+import io.github.samolego.canta.generated.resources.launcher_apps_open_shown_failed
 import io.github.samolego.canta.generated.resources.launcher_apps_permission
 import io.github.samolego.canta.generated.resources.launcher_apps_permission_hint
 import io.github.samolego.canta.generated.resources.launcher_apps_search
+import io.github.samolego.canta.generated.resources.launcher_apps_show_and_open
 import io.github.samolego.canta.generated.resources.launcher_apps_title
 import io.github.samolego.canta.generated.resources.launcher_apps_unavailable
 import io.github.samolego.canta.generated.resources.launcher_apps_updated
@@ -68,6 +73,7 @@ import org.jetbrains.compose.resources.stringResource
 fun LauncherAppsScreen(
     handler: CantaHandler,
     onNavigateBack: () -> Unit,
+    onMessage: (String) -> Unit,
 ) {
     var entries by remember { mutableStateOf<List<LauncherEntry>?>(null) }
     var loading by remember { mutableStateOf(true) }
@@ -83,6 +89,14 @@ fun LauncherAppsScreen(
     val updated = stringResource(Res.string.launcher_apps_updated)
     val permission = stringResource(Res.string.launcher_apps_permission)
     val openFailed = stringResource(Res.string.launcher_apps_open_failed)
+    val iconShown = stringResource(Res.string.launcher_apps_icon_shown)
+    val openedWithIcon = stringResource(Res.string.launcher_apps_open_shown)
+    val shownButOpenFailed = stringResource(Res.string.launcher_apps_open_shown_failed)
+
+    fun notify(value: String) {
+        message = value
+        onMessage(value)
+    }
 
     suspend fun refresh(requestRoot: Boolean = false) {
         loading = true
@@ -178,21 +192,44 @@ fun LauncherAppsScreen(
                         entry = entry,
                         enabled = busyPackage == null,
                         busy = busyPackage == entry.packageName,
-                        supporting = if (entry.supported) null else stringResource(Res.string.launcher_apps_component_unavailable),
+                        supporting = when {
+                            entry.requiresIconRestore -> stringResource(Res.string.launcher_apps_show_and_open)
+                            !entry.supported -> stringResource(Res.string.launcher_apps_component_unavailable)
+                            else -> null
+                        },
                         onOpen = {
                             if (busyPackage == null) {
                                 busyPackage = entry.packageName
                                 scope.launch {
+                                    var restoredForOpen = false
                                     try {
-                                        val result = handler.launchLauncherApp(entry.packageName)
+                                        val result = openLauncherEntry(
+                                            requiresIconRestore = entry.requiresIconRestore,
+                                            restoreIcon = { handler.setLauncherIconHidden(entry.packageName, false) },
+                                            refreshVisibleState = {
+                                                refresh()
+                                                entries?.firstOrNull { it.packageName == entry.packageName }
+                                                    ?.let { !it.hidden && !it.requiresIconRestore } == true
+                                            },
+                                            onIconShown = {
+                                                restoredForOpen = true
+                                                notify(iconShown)
+                                            },
+                                            launch = { handler.launchLauncherApp(entry.packageName) },
+                                        )
                                         if (!result.ok) {
-                                            message = if (result.failure == TweakFailure.NoPrivilege) permission
-                                            else openFailed
+                                            notify(when {
+                                                result.failure == TweakFailure.NoPrivilege -> permission
+                                                restoredForOpen -> shownButOpenFailed
+                                                else -> openFailed
+                                            })
+                                        } else if (restoredForOpen) {
+                                            notify(openedWithIcon)
                                         }
                                     } catch (cancelled: CancellationException) {
                                         throw cancelled
                                     } catch (_: Exception) {
-                                        message = openFailed
+                                        notify(if (restoredForOpen) shownButOpenFailed else openFailed)
                                     } finally {
                                         busyPackage = null
                                     }
@@ -206,9 +243,7 @@ fun LauncherAppsScreen(
                                     try {
                                         val result = handler.setLauncherIconHidden(entry.packageName, hidden)
                                         if (result.ok) {
-                                            entries = entries?.map {
-                                                if (it.packageName == entry.packageName) it.copy(hidden = hidden) else it
-                                            }
+                                            refresh()
                                             message = updated
                                         } else {
                                             message = if (result.failure == TweakFailure.NoPrivilege) permission
@@ -264,7 +299,11 @@ private fun LauncherAppRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
-                modifier = Modifier.weight(1f).clickable(enabled = enabled, onClick = onOpen)
+                modifier = Modifier.weight(1f).clickable(
+                    enabled = enabled,
+                    onClickLabel = supporting.takeIf { entry.requiresIconRestore },
+                    onClick = onOpen,
+                )
                     .heightIn(min = 64.dp).padding(start = 10.dp, top = 5.dp, bottom = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -280,7 +319,10 @@ private fun LauncherAppRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                     supporting?.let {
-                        Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, maxLines = 1)
+                        Text(
+                            it, style = MaterialTheme.typography.labelSmall, maxLines = 2,
+                            color = if (entry.supported) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                        )
                     }
                 }
             }
