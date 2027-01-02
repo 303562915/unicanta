@@ -178,8 +178,10 @@ internal fun PromotionAmbassadorTab(
         }
         if (loading) item("loading") { AmbassadorState(stringResource(Res.string.ts_ambassador_loading), false) }
         if (failed) {
-            val message = if (functionMissing) stringResource(Res.string.ts_ambassador_backend_missing) else stringResource(Res.string.ts_ambassador_failed)
-            item("failed") { AmbassadorState(message, !functionMissing) }
+            item("failed") {
+                val message = if (functionMissing) stringResource(Res.string.ts_ambassador_backend_missing) else stringResource(Res.string.ts_ambassador_failed)
+                AmbassadorState(message, !functionMissing)
+            }
         }
         if (overview != null) {
             item("leaderboard-title") { AmbassadorSectionTitle(stringResource(Res.string.ts_ambassador_tab_rank)) }

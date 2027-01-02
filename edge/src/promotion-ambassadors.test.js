@@ -55,6 +55,10 @@ async function envWithIdentity() {
   return env;
 }
 
+function titleGrants(env) {
+  return env.DB.db.prepare("SELECT owner, title, granted_at, expires_at FROM title_grant ORDER BY owner, title").all();
+}
+
 function userRequest(method, body, token = TOKEN) {
   return new Request("https://edge.test/api/v1/promotion-ambassadors", {
     method,
@@ -296,6 +300,7 @@ describe("promotion ambassador claims", () => {
 
   it("validates review ids, levels, and reasons without changing a pending claim", async () => {
     const env = await envWithIdentity();
+    const grantsBefore = titleGrants(env);
     const submitted = await answer(userRequest("POST", claim), env);
     const base = { id: submitted.body.id, action: "approve" };
     for (const id of [null, true, [], 0, 1.5, "1e0", "9007199254740992"]) {
@@ -314,11 +319,12 @@ describe("promotion ambassador claims", () => {
     expect((await adminAnswer(env, "promotion-ambassador-review", { ...base, action: "ignore" }, "sponsor")).body.error).toBe("invalid_action");
     expect(env.DB.db.prepare("SELECT status, reviewed_level, reviewed_at FROM promotion_ambassador_claims WHERE id = ?").get(submitted.body.id))
       .toEqual({ status: "pending", reviewed_level: null, reviewed_at: null });
-    expect(env.DB.db.prepare("SELECT count(*) AS n FROM title_grant").get().n).toBe(0);
+    expect(titleGrants(env)).toEqual(grantsBefore);
   });
 
   it("rejects with a reason and permits a corrected claim without granting a title", async () => {
     const env = await envWithIdentity();
+    const grantsBefore = titleGrants(env);
     const submitted = await answer(userRequest("POST", claim), env);
     const rejected = await adminAnswer(env, "promotion-ambassador-review", { id: submitted.body.id, action: "reject", note: "  截图缺少指标  " }, "sponsor");
     expect(rejected).toMatchObject({ status: 200, body: { status: "rejected", level: null, title: "" } });
@@ -326,7 +332,7 @@ describe("promotion ambassador claims", () => {
     expect(mine.body.items[0]).toMatchObject({ status: "rejected", reviewed_level: null, review_note: "截图缺少指标" });
     expect(mine.body.me).toBeNull();
     expect(mine.body.recent_grants).toEqual([]);
-    expect(env.DB.db.prepare("SELECT count(*) AS n FROM title_grant").get().n).toBe(0);
+    expect(titleGrants(env)).toEqual(grantsBefore);
     const corrected = await answer(userRequest("POST", { ...claim, evidence_url: "https://images.example/corrected.png" }), env);
     expect(corrected.status).toBe(201);
     expect(corrected.body.id).not.toBe(submitted.body.id);
@@ -349,6 +355,7 @@ describe("promotion ambassador claims", () => {
 
   it("rolls back the reviewed row when a title grant fails and allows a retry", async () => {
     const env = await envWithIdentity();
+    const grantsBefore = titleGrants(env);
     const submitted = await answer(userRequest("POST", claim), env);
     env.DB.db.exec(`CREATE TRIGGER fail_promotion_title BEFORE INSERT ON title_grant
       WHEN NEW.title LIKE 'promotion_ambassador_%' BEGIN SELECT RAISE(ABORT, 'injected grant failure'); END`);
@@ -356,7 +363,7 @@ describe("promotion ambassador claims", () => {
     expect(failed).toMatchObject({ status: 503, body: { error: "data_unavailable" } });
     expect(env.DB.db.prepare("SELECT status, reviewed_level, reviewed_at, reviewer FROM promotion_ambassador_claims WHERE id = ?").get(submitted.body.id))
       .toEqual({ status: "pending", reviewed_level: null, reviewed_at: null, reviewer: "" });
-    expect(env.DB.db.prepare("SELECT count(*) AS n FROM title_grant").get().n).toBe(0);
+    expect(titleGrants(env)).toEqual(grantsBefore);
     env.DB.db.exec("DROP TRIGGER fail_promotion_title");
     expect((await adminAnswer(env, "promotion-ambassador-review", { id: submitted.body.id, action: "approve" }, "sponsor")).status).toBe(200);
   });

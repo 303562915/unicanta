@@ -813,6 +813,7 @@ fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit, crashReports: Cra
                             postStore = postStore,
                             sponsorStore = sponsorStore,
                             titleStore = titleStore,
+                            promotionAmbassadorStore = promotionAmbassadorStore,
                             sharedPlanStore = sharedPlanStore,
                             hyperOSCatalogStore = hyperOSCatalogStore,
                             batteryHealthStore = batteryHealthStore,
@@ -861,6 +862,7 @@ private fun CantaNavigation(
     sponsorStore: SponsorStore,
     /** 称号页的数据层：一次只读调用，构造理由同上。 */
     titleStore: TitleStore,
+    promotionAmbassadorStore: PromotionAmbassadorStore,
     /** 分享方案页的数据层：构造理由与 [cdkStore] 相同（在 [CantaApp] 里 remember，这个函数看不到）。 */
     sharedPlanStore: SharedPlanStore,
     hyperOSCatalogStore: HyperOSCatalogStore,
