@@ -10,9 +10,8 @@ name: 🧱 Edge D1 migrate
 # 只做 apply，不做任何 schema 内容判断 —— 判断在迁移文件自己身上（全 IF NOT EXISTS / drop+create）。
 
 on:
-  # 新迁移通过 PR 合入 master 后立刻应用，任务分支只验证、不写线上库。
-  # 只在**改了 migrations 目录**时触发，
-  # 平时推代码不会跑。撞上额度耗尽时脚本会降级成 warning（exit 0），所以这条不会把 CI 弄红。
+  # 新迁移合入 master 后立即应用；任务分支只验证，不提前修改线上库。
+  # 只在改了 migrations 目录时触发；额度耗尽会失败，明确显示迁移尚未应用。
   push:
     branches: [master]
     paths:
@@ -79,5 +78,5 @@ jobs:
             echo "### Edge D1 migrate"
             echo ""
             echo "待应用的迁移见上一步输出；已记录在 \`d1_migrations\` 的文件会被跳过。"
-            echo "额度耗尽时这一步会以 warning 结束并等下一轮 —— 那是账号额度，不是迁移写错了。"
+            echo "额度耗尽时工作流会失败，迁移尚未应用；额度恢复后需重跑并核对实际应用结果。"
           } >> "$GITHUB_STEP_SUMMARY"

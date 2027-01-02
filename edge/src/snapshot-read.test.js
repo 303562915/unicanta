@@ -290,7 +290,7 @@ describe("public snapshot read routes", () => {
     const db = new FakeD1();
     const response = await request(`${path}?limit=2`, "GET", db);
     expect(response.status).toBe(200);
-    if (path === "/api/v1/sponsor-entries" || path === "/api/v1/airport-entries" || path === "/api/v1/recommendations") {
+    if (path === "/api/v1/sponsor-entries" || path === "/api/v1/airport-entries" || path === "/api/v1/recommendations" || path === "/api/v1/crowd-airports") {
       expect(response.headers.get("Cache-Control")).toBe("no-store");
     } else {
       expect(response.headers.get("Cache-Control")).toContain("max-age=60");
@@ -305,7 +305,7 @@ describe("public snapshot read routes", () => {
     const forbidden = path === "/api/v1/sponsor-entries" ? /device_key|voter|"token"/i : /token|device_key|voter/i;
     expect(JSON.stringify(body)).not.toMatch(forbidden);
     // Live no-store unions do not expose the old projection timestamp as response freshness.
-    if (path === "/api/v1/sponsor-entries" || path === "/api/v1/airport-entries" || path === "/api/v1/recommendations") {
+    if (path === "/api/v1/sponsor-entries" || path === "/api/v1/airport-entries" || path === "/api/v1/recommendations" || path === "/api/v1/crowd-airports") {
       expect(response.headers.get("X-Snapshot-Generated-At")).toBeNull();
       expect(response.headers.get("X-Snapshot-Age-Seconds")).toBeNull();
     } else {
@@ -424,6 +424,18 @@ describe("public snapshot read routes", () => {
     expect((await request("/api/v1/plans", "GET", missingManifest)).status).toBe(503);
   });
 
+
+  it("fails closed instead of returning an unfiltered crowd snapshot when its merge view is unavailable", async () => {
+    const db = new FakeD1();
+    const originalPrepare = db.prepare.bind(db);
+    db.prepare = (sql) => {
+      if (sql.includes("crowd_airports_visible")) throw new Error("view unavailable");
+      return originalPrepare(sql);
+    };
+    const response = await request("/api/v1/crowd-airports", "GET", db);
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ error: "not_ready" });
+  });
 
   it.each([
     ["plans", "/api/v1/plans"],

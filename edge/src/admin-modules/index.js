@@ -2,6 +2,7 @@
 import { actions as access } from "./access.js";
 import { actions as airports } from "./airports.js";
 import { actions as airportReviews } from "./airport-reviews.js";
+import { actions as crowdAirports } from "./crowd-airports.js";
 import { actions as audit } from "./audit.js";
 import { actions as bugReports } from "./bug-reports.js";
 import { actions as chat } from "./chat.js";
@@ -24,6 +25,7 @@ for (const group of [
   access,
   airports,
   airportReviews,
+  crowdAirports,
   audit,
   bugReports,
   chat,
