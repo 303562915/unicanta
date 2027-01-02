@@ -29,6 +29,7 @@ on:
       - "edge-pages/admin-app/**"
       - "edge-pages/scripts/**"
       - "edge/src/**"
+      - "edge/scripts/check-d1-readiness.mjs"
       - ".github/workflows/edge-pages-deploy.yml"
   workflow_dispatch:
     inputs:
@@ -86,6 +87,15 @@ jobs:
         working-directory: edge-pages
         run: |
           npx --yes wrangler@4 pages functions build functions --project-directory . --build-output-directory .pages-dist --outdir .wrangler/functions-build
+
+      # Migration and Pages pushes run independently. Missing schema may wait for
+      # the migration, but API/quota/permission errors must block all deploy writes.
+      - name: Require D1 schema before production deployment
+        if: ${{ inputs.dry_run != true }}
+        env:
+          CLOUDFLARE_D1_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || 'b26f72da84a182f2702ae1e1b175c467' }}
+        run: node edge/scripts/check-d1-readiness.mjs
 
       - name: Deploy
         env:

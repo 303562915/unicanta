@@ -8,6 +8,7 @@ import BugReports from "@/views/admin/BugReports.vue";
 import CommentReports from "@/views/admin/CommentReports.vue";
 import Airports from "@/views/admin/Airports.vue";
 import AirportReviews from "@/views/admin/AirportReviews.vue";
+import CrowdAirports from "@/views/admin/CrowdAirports.vue";
 import Sponsors from "@/views/admin/Sponsors.vue";
 import Audit from "@/views/admin/Audit.vue";
 import SharedPlans from "@/views/admin/SharedPlans.vue";
@@ -43,6 +44,7 @@ export const staticRouter: RouteRecordRaw[] = [
       { path: "/chat", name: "chatPage", component: Chat, meta: { menuId: "-12", title: "群聊管理", icon: "ChatDotRound", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "0" } },
       { path: "/chat-messages", name: "chatMessagesPage", component: ChatMessages, meta: { menuId: "-22", title: "群消息", icon: "ChatLineSquare", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "0" } },
       { path: "/airports", name: "airportsPage", component: Airports, meta: { menuId: "-8", title: "机场管理", icon: "Position", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "0" } },
+      { path: "/crowd-airports", name: "crowdAirportsPage", component: CrowdAirports, meta: { menuId: "-24", title: "众筹管理", icon: "Money", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "0" } },
       { path: "/airport-reviews", name: "airportReviewsPage", component: AirportReviews, meta: { menuId: "-7", title: "机场评价", icon: "Star", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "0" } },
       { path: "/recommendations", name: "recommendationsPage", component: Recommendations, meta: { menuId: "-13", title: "软件管理", icon: "List", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "0" } },
       { path: "/fixes", name: "fixesPage", component: Fixes, meta: { menuId: "-14", title: "社区修正审核", icon: "EditPen", isVisible: "1", isKeepAlive: "1", isTag: "1", isAffix: "0" } },

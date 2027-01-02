@@ -1289,30 +1289,29 @@ class PlanRepository(
         return bundledAirportEntries()
     }
 
-    /** 众筹列表的快照兜底；规则与 [airportSnapshot] 一致。 */
-    private suspend fun crowdAirportSnapshot(who: String): List<CrowdAirport> {
+    /** 首次打开还没有 D1 投影时使用离线快照。 */
+    private suspend fun crowdAirportSnapshot(who: String): List<CrowdAirport>? {
         val sources = listOf(
             Triple(BED_CROWD_AIRPORTS_URL, SNAPSHOT_BED_TIMEOUT_MS, "图床"),
             Triple(PAGES_CROWD_AIRPORTS_URL, SNAPSHOT_TIMEOUT_MS, "Pages"),
             Triple(GITHUB_CROWD_AIRPORTS_URL, SNAPSHOT_TIMEOUT_MS, "GitHub raw"),
         )
-        readJsonRows(sources, ::parseCrowdAirport, "众筹机场快照")?.let { rows ->
+        val rows = readJsonRows(sources, ::parseCrowdAirport, "众筹机场快照", allowEmpty = true)
+        // 等镜像期间另一轮刷新可能已拿到 D1 的完整列表。
+        AirportListCache.crowdProjection()?.let { return it }
+        if (rows != null) {
             AirportListCache.writeCrowd(who, rows)
             return rows
         }
-        val disk = AirportListCache.readCrowd(who)
-        if (disk.isNotEmpty()) {
-            LogUtils.w(LogUtils.ROUTE_TAG, "众筹机场快照 · 三源都不通 → 盘上那份（${disk.size} 条）")
-            return disk
-        }
-        return bundledCrowdAirports()
+        return AirportListCache.cachedCrowd(who) ?: bundledCrowdAirports().takeIf { it.isNotEmpty() }
     }
 
-    /** 三个源里读第一份能解析出非空列表的；都读不到返回 null（失败原因进「路线」日志）。 */
+    /** 三个源里读第一份可用列表；众筹全部归档时空数组也有效。 */
     private suspend fun <T> readJsonRows(
         sources: List<Triple<String, Long, String>>,
         parse: (kotlinx.serialization.json.JsonElement) -> T,
         label: String,
+        allowEmpty: Boolean = false,
     ): List<T>? {
         val failures = mutableListOf<String>()
         for ((url, timeoutMs, route) in sources) {
@@ -1335,7 +1334,7 @@ class PlanRepository(
             val rows = runCatching {
                 json.parseToJsonElement(text).jsonArray.map(parse)
             }.getOrNull()
-            if (rows.isNullOrEmpty()) {
+            if (rows == null || (!allowEmpty && rows.isEmpty())) {
                 failures += "$route=内容为空"
                 continue
             }
@@ -3218,6 +3217,7 @@ class PlanRepository(
     private fun invalidateCrowdSnapshot() {
         crowdSnapshotReadAt = 0L
         invalidateSnapshotCache(CROWD_AIRPORT_SNAPSHOT_CACHE_KEY)
+        AirportListCache.clearCrowd()
     }
 
     /**
@@ -3247,17 +3247,22 @@ class PlanRepository(
         )
     }
 
-    /** 众筹机场的公开快照快源（`GET /api/v1/crowd-airports`）；规矩与 [edgeAirportSnapshot] 一致。 */
+    /** 众筹每轮读完所有分页，服务端已从结果中移除归档项目。 */
     private val edgeCrowdAirportSnapshot: PublicSnapshotAdapter<CrowdAirport> by lazy {
         PublicSnapshotAdapter(
             client = client,
             baseUrl = COMMUNITY_SNAPSHOT_BASE_URL,
             route = "/api/v1/crowd-airports",
             enabled = { CROWD_AIRPORT_SNAPSHOT_READ_ENABLED },
-            readCache = { _ -> ScreenCache.get(CROWD_AIRPORT_SNAPSHOT_CACHE_KEY) },
-            writeCache = { _, rows -> ScreenCache.put(CROWD_AIRPORT_SNAPSHOT_CACHE_KEY, rows) },
+            readCache = { _ ->
+                AirportListCache.crowdProjection() ?: ScreenCache.get<List<CrowdAirport>>(CROWD_AIRPORT_SNAPSHOT_CACHE_KEY)
+            },
+            writeCache = { _, rows ->
+                AirportListCache.writeCrowdProjection(rows)
+                ScreenCache.put(CROWD_AIRPORT_SNAPSHOT_CACHE_KEY, rows)
+            },
             decodePage = ::decodeCrowdAirportSnapshotPage,
-            combine = { older, newer -> mergeById(older, newer) { it.id.toString() } },
+            combine = { _, newer -> newer },
         )
     }
 
@@ -5532,24 +5537,13 @@ class PlanRepository(
 
     // ---------------------------------------------------------------- 众筹机场（合买）
 
-    /**
-     * 众筹列表，征集中、快凑够的在前。
-     *
-     * null 表示这一次没拿到（网络没通，或后端还没这张表）：页面说「还没拉到」，而不是
-     * 「一条都没有」——后者会让人以为这个功能坏了。
-     *
-     * 「这一团我认过没有 / 是不是我发起的」同样两个来源：后端 `crowd_airports` 按 token 现算
-     * （有答案就以它为准），本机记的那几笔（[MySnapshotVotes]）补快照与离线那几条路。没有记录时
-     * 保持 `pledged = false`、`mine = false`（= 不知道，界面上就是没认过、按钮还在），
-     * **不**编一个「我明确没认过」出来。
-     */
+    /** 首帧从上次保存的公开列表恢复，认筹和发起人标记按当前身份计算。 */
+    internal fun cachedCrowdAirports(viewer: String): List<CrowdAirport> =
+        overlayMyCrowdVotes(viewer, AirportListCache.readCrowd(viewer))
+
+    /** 空列表表示全部隐藏或尚无项目，null 表示本轮没有可用数据。 */
     suspend fun crowdAirports(viewer: String = ""): List<CrowdAirport>? {
-        // 与 [airports] 同一套顺序与同一套「拿不到就退原路」：快照给不出任何一条时照旧问后端。
-        // 写后仍优先读边缘：`crowd_airports_visible` 已把本机写入并集进来，写窗口不再绕开投影。
         if (CROWD_AIRPORT_SNAPSHOT_READ_ENABLED) {
-            // 众筹列表以 CF/D1 为准：每次都先问边缘，5 分钟缓存只在边缘不可用时兜底。
-            // 以前这里会直接返回本机缓存，后台清理了探针/示例后客户端仍会继续显示旧的。
-            // 出口同样先过 [overlayMyCrowdVotes]：投影里没有「认没认过、是不是我发起的」。
             when (val edge = edgeCrowdAirportSnapshot.refreshResult(limit = SNAPSHOT_PAGE_LIMIT)) {
                 is SnapshotRefreshResult.Success -> {
                     // 边缘整轮成功（包括空列表）就是答案，不再回落后端 / 离线快照链。
@@ -5559,14 +5553,12 @@ class PlanRepository(
                 }
                 SnapshotRefreshResult.Unavailable -> Unit
             }
-            edgeCrowdAirportSnapshot.cached()?.takeIf { it.isNotEmpty() }?.let { cached ->
+            edgeCrowdAirportSnapshot.cached()?.let { cached ->
                 markAnswered()
                 return overlayMyCrowdVotes(viewer, cached)
             }
         }
-        // 边缘快照拿不到：退回离线快照（本机记过的照样叠上去）；Supabase 的 `crowd_airports`
-        // 整体 402，不再回落。
-        return overlayMyCrowdVotes(viewer, crowdAirportSnapshot(viewer))
+        return crowdAirportSnapshot(viewer)?.let { overlayMyCrowdVotes(viewer, it) }
     }
 
     /**
