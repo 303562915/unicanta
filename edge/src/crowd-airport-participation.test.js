@@ -162,6 +162,15 @@ const pledgeCount = (env) => env.DB.get("SELECT count(*) AS n FROM crowd_airport
 const membership = (env, account = joiner) => env.DB.get("SELECT * FROM conversation_members WHERE conversation_id = 138 AND member = ?", account.id);
 
 describe("crowd airport participation with the complete D1 schema", () => {
+  it("persists the funded status for unmanaged local crowds read by the legacy bridge", async () => {
+    const env = fixture({ source: "local", target: 3, joined: 2 });
+    expect((await call(env, PLEDGES, { p_id: CROWD_ID })).body)
+      .toMatchObject({ joined: 3, target: 3, status: "funded", pledged: true });
+    const pledge = env.DB.get("SELECT created_at FROM crowd_airport_pledges WHERE crowd_id = ?", CROWD_ID);
+    expect(env.DB.get("SELECT status, updated_at FROM crowd_airports WHERE id = ?", CROWD_ID))
+      .toEqual({ status: "funded", updated_at: pledge.created_at });
+  });
+
   it.each(["local", "snapshot"])("rejects pledges after an administrator closes a %s crowd", async (source) => {
     const env = fixture({ source });
     manage(env, { status: "closed" });

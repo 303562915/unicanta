@@ -249,6 +249,14 @@ const CROWD_UPDATE_SQL = `
      AND NOT EXISTS (SELECT 1 FROM crowd_airport_admin_overrides o WHERE o.crowd_id = crowd_airports.id)
      AND NOT EXISTS (SELECT 1 FROM crowd_airport_admin_archive a WHERE a.crowd_id = crowd_airports.id AND a.archived = 1)
 `;
+// 旧同步桥读取原表。只固化未托管团的成团状态，写入时再次确认可见性和人数。
+const CROWD_FUND_SQL = `
+  UPDATE crowd_airports SET status = 'funded', updated_at = ?
+   WHERE id = ? AND status = 'open'
+     AND NOT EXISTS (SELECT 1 FROM crowd_airport_admin_overrides o WHERE o.crowd_id = crowd_airports.id)
+     AND EXISTS (SELECT 1 FROM crowd_airports_visible c
+                  WHERE c.id = crowd_airports.id AND c.status = 'funded' AND c.joined >= c.target)
+`;
 const PLEDGE_INSERT_SQL = `
   INSERT INTO crowd_airport_pledges (crowd_id, owner, created_at)
   SELECT ?, ?, ? WHERE EXISTS (
@@ -1105,6 +1113,13 @@ async function addPledge(env, identity, parsed, now) {
   const joined = Number(current.joined ?? 0);
   const target = Number(current.target ?? 0);
   const status = String(current.status ?? (joined >= target ? "funded" : "open"));
+  if (local?.status === "open" && status === "funded") {
+    try {
+      await env.DB.prepare(CROWD_FUND_SQL).bind(stamp, parsed.id).run();
+    } catch {
+      // 认筹已落库，兼容写回失败仍按公开视图返回实际进度。
+    }
+  }
   let groupId = current.group_id ?? null;
   if (groupId === null || groupId === undefined) {
     // 只有投影里的老团需要认领本地行来保存新建/复用的群号。

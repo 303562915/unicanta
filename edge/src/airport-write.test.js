@@ -386,10 +386,13 @@ class FakeD1 {
       return { rows: [], changes: 1 };
     }
     if (sql.includes("UPDATE crowd_airports") && sql.includes("status = 'funded'")) {
-      const [, id] = args;
+      const [updatedAt, id] = args;
       const row = this.crowds.get(String(id));
       if (!row || row.status !== "open") return { rows: [], changes: 0 };
+      if (sql.includes("crowd_airport_admin_overrides") && this.crowdOverrides.has(String(id))) return { rows: [], changes: 0 };
+      if (sql.includes("crowd_airports_visible") && this.effectiveCrowd(id)?.status !== "funded") return { rows: [], changes: 0 };
       row.status = "funded";
+      row.updated_at = updatedAt;
       return { rows: [], changes: 1 };
     }
     if (sql.includes("UPDATE crowd_airports")) {
@@ -1177,10 +1180,27 @@ describe("pledging to a crowd buy", () => {
     // 同一个人再点一次：还是一票。
     const again = await (await call(db, PLEDGES, { body: { p_id: id } })).json();
     expect(again.joined).toBe(1);
+    expect(db.crowds.get(String(id)).status).toBe("open");
+    db.crowds.get(String(id)).updated_at = utcMicros(0);
 
     const second = await (await call(db, PLEDGES, { token: OTHER_TOKEN, body: { p_id: id } })).json();
     expect(second).toEqual({ joined: 2, target: 2, status: "funded", pledged: true, group_id: 1 });
+    expect(db.crowds.get(String(id)).status).toBe("funded");
+    expect(db.crowds.get(String(id)).updated_at).toBe(db.pledges.get(`${id}\u0000${OTHER_ID}`).created_at);
     expect(db.conversationMembers.has(`1\u0000${OTHER_ID}`)).toBe(true);
+  });
+
+  it("keeps the local row intact when an administrator's target is met", async () => {
+    const db = new FakeD1();
+    const id = (await (await call(db, CROWDS, { body: { p_name: "调整目标", p_target: 1 } })).json()).id;
+    const original = { ...db.crowds.get(String(id)) };
+    db.crowdOverrides.set(String(id), { status: "open", target: 2 });
+
+    expect(await (await call(db, PLEDGES, { body: { p_id: id } })).json())
+      .toMatchObject({ joined: 1, target: 2, status: "open" });
+    expect(await (await call(db, PLEDGES, { token: OTHER_TOKEN, body: { p_id: id } })).json())
+      .toMatchObject({ joined: 2, target: 2, status: "funded" });
+    expect(db.crowds.get(String(id))).toEqual(original);
   });
 
   it("deducts imported baseline pledges so legacy pledges are not counted twice (0044)", async () => {
