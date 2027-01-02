@@ -1,11 +1,13 @@
 package io.github.samolego.canta.ui.screen
 
 import io.github.samolego.canta.core.UpdateDownload
+import io.github.samolego.canta.core.HttpContentRange
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpHeaders
+import io.ktor.http.contentLength
 import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -22,24 +24,40 @@ import kotlin.time.TimeSource
 
 private val probeClient by lazy { HttpClient() }
 
-// 比较相同大小的有效 APK 首段，包含建连耗时。忽略 Range 的服务器仍保留作下载兜底。
-private suspend fun probeApk(url: String): Boolean = try {
-    probeClient.prepareGet(url) {
+// 比较最多 64 KiB 的 APK 首段，包含建连耗时。服务器忽略 Range 时也只读取首段。
+internal suspend fun probeApk(url: String, client: HttpClient = probeClient): Boolean = try {
+    client.prepareGet(url) {
         header(HttpHeaders.UserAgent, "Canta-Android")
+        header(HttpHeaders.AcceptEncoding, "identity")
         header(HttpHeaders.Range, "bytes=0-65535")
     }.execute { response ->
-        if (response.status.value != 206 || response.headers[HttpHeaders.ContentRange]?.startsWith("bytes 0-65535/") != true) {
-            return@execute false
+        val announced = response.contentLength()
+        val length = when (response.status.value) {
+            200 -> minOf(announced ?: 65536L, 65536L)
+            206 -> {
+                val range = HttpContentRange.parse(response.headers[HttpHeaders.ContentRange])
+                    ?: return@execute false
+                if (!range.matchesRequest(
+                        requestedStart = 0L,
+                        contentLength = announced,
+                        expectedEndInclusive = minOf(range.total - 1L, 65535L),
+                    )
+                ) return@execute false
+                range.length
+            }
+            else -> return@execute false
         }
+        if (length < 4L) return@execute false
         val body = response.bodyAsChannel()
-        val bytes = ByteArray(65536)
+        val bytes = ByteArray(length.toInt())
         var count = 0
         while (count < bytes.size) {
             val n = body.readAvailable(bytes, count, bytes.size - count)
             if (n < 0) return@execute false
             count += n
         }
-        bytes[0] == 0x50.toByte() && bytes[1] == 0x4b.toByte()
+        bytes[0] == 0x50.toByte() && bytes[1] == 0x4b.toByte() &&
+            bytes[2] == 0x03.toByte() && bytes[3] == 0x04.toByte()
     }
 } catch (e: CancellationException) {
     throw e
@@ -52,7 +70,7 @@ internal fun prioritizeApkRoute(urls: List<String>, first: String?): List<String
 
 internal suspend fun raceApkRoutes(
     urls: List<String>,
-    probe: suspend (String) -> Boolean = ::probeApk,
+    probe: suspend (String) -> Boolean = { probeApk(it) },
 ): List<String> {
     if (urls.size < 2) return urls
     var reachableBackup: String? = null

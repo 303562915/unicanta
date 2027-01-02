@@ -98,7 +98,6 @@ import io.github.samolego.canta.data.recommend.SuggestedAppVote
 import io.github.samolego.canta.data.recommend.githubOwnerOf
 import io.github.samolego.canta.data.recommend.githubProxyUrl
 import io.github.samolego.canta.data.recommend.githubApkDownloadUrls
-import io.github.samolego.canta.data.recommend.githubDownloadProxyUrls
 import io.github.samolego.canta.data.recommend.githubProjectUrl
 import io.github.samolego.canta.data.recommend.githubRepoOf
 import io.github.samolego.canta.data.recommend.githubReadmeFileTarget
@@ -244,6 +243,9 @@ import io.github.samolego.canta.generated.resources.rd_share
 import io.github.samolego.canta.generated.resources.rd_share_link
 import io.github.samolego.canta.generated.resources.rd_shared
 import io.github.samolego.canta.generated.resources.rd_switch_route
+import io.github.samolego.canta.generated.resources.rd_open_original
+import io.github.samolego.canta.generated.resources.rd_open_accelerated
+import io.github.samolego.canta.generated.resources.rd_open_accelerated_hint
 import io.github.samolego.canta.generated.resources.rd_testing_routes
 import io.github.samolego.canta.generated.resources.rd_text_only
 import io.github.samolego.canta.generated.resources.rd_time_days
@@ -869,6 +871,8 @@ fun RecommendDetailScreen(
     Scaffold(
         topBar = {
             val browserUrl = entry?.url.orEmpty()
+            var browserMenuOpen by remember(browserUrl) { mutableStateOf(false) }
+            val acceleratedBrowserUrl = remember(browserUrl) { githubProxyUrl(browserUrl) }
             ScreenTopBar(
                 title = entry?.name.orEmpty().ifBlank { stringResource(Res.string.recommend_detail_title) },
                 onNavigateBack = onNavigateBack,
@@ -916,11 +920,43 @@ fun RecommendDetailScreen(
                     // 「在浏览器打开」搬到顶栏右上角（用户要求）：它是这一页的次要出口，不该压在评论区
                     // 上面；闭源条目（Via 那种）更是**只有**这一个出口，正文里不再摆按钮。
                     if (browserUrl.isNotBlank()) {
-                        IconButton(onClick = { platform.openUrl(browserUrl) }) {
-                            Icon(
-                                imageVector = Icons.Default.OpenInNew,
-                                contentDescription = stringResource(Res.string.recommend_open_browser),
-                            )
+                        Box {
+                            IconButton(onClick = { browserMenuOpen = true }) {
+                                Icon(
+                                    imageVector = Icons.Default.OpenInNew,
+                                    contentDescription = stringResource(Res.string.recommend_open_browser),
+                                )
+                            }
+                            GlassDropdownMenu(
+                                expanded = browserMenuOpen,
+                                onDismissRequest = { browserMenuOpen = false },
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(Res.string.rd_open_original)) },
+                                    onClick = {
+                                        browserMenuOpen = false
+                                        platform.openUrl(browserUrl)
+                                    },
+                                )
+                                if (acceleratedBrowserUrl != null) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text(stringResource(Res.string.rd_open_accelerated))
+                                                Text(
+                                                    stringResource(Res.string.rd_open_accelerated_hint),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = scheme.onSurfaceVariant,
+                                                )
+                                            }
+                                        },
+                                        onClick = {
+                                            browserMenuOpen = false
+                                            platform.openUrl(acceleratedBrowserUrl)
+                                        },
+                                    )
+                                }
+                            }
                         }
                     }
                 },
@@ -1157,12 +1193,7 @@ fun RecommendDetailScreen(
                                         url = url,
                                         fileName = fileName,
                                         // 临时文件按源使用固定后缀，不受竞速排序影响；正式缓存名保持不变。
-                                        partSuffix = when (url) {
-                                            githubUrl -> "s10"
-                                            githubProxyUrl(githubUrl) -> "s11"
-                                            githubDownloadProxyUrls(githubUrl).firstOrNull() -> "s13"
-                                            else -> "s12"
-                                        },
+                                        partSuffix = apkRoutePartSuffix(url),
                                         onProgress = progressCallback@{ received, total ->
                                             if (transfer?.isActive == false) return@progressCallback
                                             progress.value = received to total

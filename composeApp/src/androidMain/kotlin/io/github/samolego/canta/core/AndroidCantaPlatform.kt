@@ -2531,7 +2531,7 @@ class AndroidCantaPlatform(
     }
 
     /**
-     * 手动取消下载：清掉 [fileName] 这一份包的 `.part` / `.seg*` 临时文件（含 `s$index` 源后缀）。
+     * 手动取消下载：清掉 [fileName] 的 `.part` / `.seg*`，兼容旧数字与新 SHA-256 源后缀。
      * 同时清理推荐缓存目录与旧更新根目录中同名包的临时文件。
      * 正式落地的 APK 与校验文件不动。
      */
@@ -2541,29 +2541,9 @@ class AndroidCantaPlatform(
             recommendedApkDirectory(fileName),
             context.getExternalFilesDir("updates") ?: context.filesDir,
         )
-        val directPart = "$fileName.part"
-        val directSegPrefix = "$fileName.seg"
-        val sourcePrefix = "$fileName.s"
         for (directory in directories) {
             directory.listFiles { file ->
-                if (!file.isFile) return@listFiles false
-                val name = file.name
-                if (name == directPart) return@listFiles true
-                if (name.startsWith(directSegPrefix)) {
-                    val tail = name.removePrefix(directSegPrefix)
-                    return@listFiles tail.isNotEmpty() && tail.all { it.isDigit() }
-                }
-                if (name.startsWith(sourcePrefix)) {
-                    val rest = name.removePrefix(sourcePrefix)
-                    val dot = rest.indexOf('.')
-                    if (dot <= 0) return@listFiles false
-                    val source = rest.substring(0, dot)
-                    if (source.isEmpty() || !source.all { it.isDigit() }) return@listFiles false
-                    val tail = rest.substring(dot + 1)
-                    return@listFiles tail == "part" ||
-                        (tail.startsWith("seg") && tail.length > 3 && tail.drop(3).all { it.isDigit() })
-                }
-                false
+                file.isFile && isApkDownloadPartialFile(fileName, file.name)
             }?.forEach { it.delete() }
         }
     }
@@ -2600,40 +2580,42 @@ class AndroidCantaPlatform(
         }
         val stem = if (partSuffix.isEmpty()) fileName else "$fileName.$partSuffix"
         val partial = File(directory, "$stem.part")
-        // 上次已经拼好的完整包：直接收尾，不再下一遍。
-        if (partial.isFile && isCompleteApk(partial)) {
-            val landed = settle(partial, uniqueUpdateFile(directory, fileName))
-            deleteStaleUpdateApks(directory, landed)
-            deleteSegmentFiles(directory, fileName)
-            recordHash(landed)
-            val length = landed.length()
-            onProgress(length, length)
-            return@withContext UpdateDownload.Done(landed.absolutePath, length)
-        }
         val client = newDownloadClient()
-        var parts: List<File> = emptyList()
+        val parts = (0 until SEGMENT_COUNT).map { File(directory, "$stem.seg$it") }
         try {
             // 探测：一条 1 字节的 Range 请求既问总长，也问"你认不认 Range"。
             val total = client.prepareGet(url) {
                 header(HttpHeaders.UserAgent, "Canta-Android")
+                header(HttpHeaders.AcceptEncoding, "identity")
                 header(HttpHeaders.Range, "bytes=0-0")
             }.execute { response ->
-                val range = response.headers[HttpHeaders.ContentRange]
-                if (response.status.value == HTTP_PARTIAL_CONTENT && range != null) {
-                    range.substringAfterLast('/').trim().toLongOrNull()
-                } else {
-                    null
+                if (response.status.value != HTTP_PARTIAL_CONTENT) return@execute null
+                val lengthHeader = response.headers[HttpHeaders.ContentLength]
+                val contentLength = lengthHeader?.trim()?.takeIf { value ->
+                    value.isNotEmpty() && value.all { it in '0'..'9' }
+                }?.toLongOrNull()
+                val range = HttpContentRange.parse(response.headers[HttpHeaders.ContentRange])
+                if (range == null || (lengthHeader != null && contentLength == null) ||
+                    !range.matchesRequest(
+                        requestedStart = 0L,
+                        contentLength = contentLength,
+                        expectedEndInclusive = 0L,
+                    )
+                ) {
+                    partial.delete()
+                    parts.forEach { it.delete() }
+                    throw DownloadFailure(UpdateDownloadFailure.NETWORK, "分段探测返回了无效的 Content-Range")
                 }
+                range.total
             } ?: return@withContext null
             if (total < SEGMENT_MIN_BYTES) return@withContext null
 
-            val chunk = (total + SEGMENT_COUNT - 1) / SEGMENT_COUNT
-            parts = (0 until SEGMENT_COUNT).map { File(directory, "$stem.seg$it") }
+            val chunk = (total - 1L) / SEGMENT_COUNT + 1L
             // 断点续传：每个段文件已经有多少字节，就从该段偏移的下一字节继续要；
             // 超过本段长度的旧内容（文件变了）作废重下。
             val offsets = LongArray(SEGMENT_COUNT) { index ->
                 val start = index.toLong() * chunk
-                val expected = (minOf(start + chunk - 1, total - 1) - start + 1).coerceAtLeast(0)
+                val expected = minOf(chunk, total - start)
                 val have = parts[index].takeIf { it.isFile }?.length() ?: 0L
                 if (have > expected) {
                     parts[index].delete()
@@ -2648,7 +2630,7 @@ class AndroidCantaPlatform(
             // 四个协程会同时回调；大 APK 不到下一个百分点也要定期报告字节数，避免误判停滞。
             val reporter = Any()
             fun report() = synchronized(reporter) {
-                val have = received.get()
+                val have = minOf(received.get(), total - 1L)
                 val step = (have * 100) / total
                 val now = android.os.SystemClock.elapsedRealtime()
                 if (step != reported || now - lastReportAt >= 250L) {
@@ -2657,41 +2639,76 @@ class AndroidCantaPlatform(
                     onProgress(have, total)
                 }
             }
-            onProgress(received.get(), total)
+            onProgress(minOf(received.get(), total - 1L), total)
             coroutineScope {
                 (0 until SEGMENT_COUNT).map { index ->
                     async(Dispatchers.IO) {
                         val start = index.toLong() * chunk
-                        val end = minOf(start + chunk - 1, total - 1)
-                        val expected = end - start + 1
+                        val expected = minOf(chunk, total - start)
+                        val end = start + expected - 1L
                         val have = offsets[index]
                         if (have >= expected) return@async
                         val from = start + have
-                        FileOutputStream(parts[index], true).use { out ->
+                        var discardPart = false
+                        try {
                             client.prepareGet(url) {
                                 header(HttpHeaders.UserAgent, "Canta-Android")
+                                header(HttpHeaders.AcceptEncoding, "identity")
                                 header(HttpHeaders.Range, "bytes=$from-$end")
                             }.execute { response ->
-                                val contentRange = response.headers[HttpHeaders.ContentRange]
+                                val lengthHeader = response.headers[HttpHeaders.ContentLength]
+                                val contentLength = lengthHeader?.trim()?.takeIf { value ->
+                                    value.isNotEmpty() && value.all { it in '0'..'9' }
+                                }?.toLongOrNull()
+                                val range = HttpContentRange.parse(response.headers[HttpHeaders.ContentRange])
                                 if (response.status.value != HTTP_PARTIAL_CONTENT ||
-                                    contentRange?.trim()?.startsWith("bytes $from-", ignoreCase = true) != true
+                                    range == null ||
+                                    (lengthHeader != null && contentLength == null) ||
+                                    !range.matchesRequest(
+                                        requestedStart = from,
+                                        contentLength = contentLength,
+                                        expectedEndInclusive = end,
+                                        expectedTotal = total,
+                                    )
                                 ) {
+                                    discardPart = true
                                     throw DownloadFailure(
                                         UpdateDownloadFailure.NETWORK,
-                                        "第 $index 段没有得到 $from- 的 206（${response.status.value}）",
+                                        "第 $index 段没有得到 $from-$end/$total 的有效 206（${response.status.value}）",
                                     )
                                 }
                                 val body = response.bodyAsChannel()
                                 val buffer = ByteArray(DOWNLOAD_CHUNK_BYTES)
-                                while (true) {
-                                    val read = body.readAvailable(buffer, 0, buffer.size)
-                                    if (read == -1) break
-                                    if (read == 0) continue
-                                    out.write(buffer, 0, read)
-                                    received.addAndGet(read.toLong())
-                                    report()
+                                var responseBytes = 0L
+                                FileOutputStream(parts[index], true).use { out ->
+                                    while (true) {
+                                        coroutineContext.ensureActive()
+                                        val read = body.readAvailable(buffer, 0, buffer.size)
+                                        if (read == -1) break
+                                        if (read == 0) continue
+                                        if (read.toLong() > range.length - responseBytes) {
+                                            discardPart = true
+                                            throw DownloadFailure(
+                                                UpdateDownloadFailure.NETWORK,
+                                                "第 $index 段响应体超出了 Content-Range",
+                                            )
+                                        }
+                                        out.write(buffer, 0, read)
+                                        responseBytes += read
+                                        received.addAndGet(read.toLong())
+                                        report()
+                                    }
+                                    out.flush()
+                                }
+                                if (responseBytes != range.length) {
+                                    throw DownloadFailure(
+                                        UpdateDownloadFailure.NETWORK,
+                                        "第 $index 段提前结束（$responseBytes/${range.length} 字节）",
+                                    )
                                 }
                             }
+                        } finally {
+                            if (discardPart) parts[index].delete()
                         }
                     }
                 }.awaitAll()
@@ -2699,8 +2716,7 @@ class AndroidCantaPlatform(
             // 每段都要正好到齐才拼：少了的段留在盘上，下一次进来继续续传。
             val allSegmentsComplete = parts.indices.all { index ->
                 val start = index.toLong() * chunk
-                val end = minOf(start + chunk - 1, total - 1)
-                parts[index].isFile && parts[index].length() == end - start + 1
+                parts[index].isFile && parts[index].length() == minOf(chunk, total - start)
             }
             if (!allSegmentsComplete) return@withContext null
             // 段齐了：按序拼成一个 .part，交给下面那套"验完整 → 改名 → 记 hash"。
@@ -2711,8 +2727,7 @@ class AndroidCantaPlatform(
                 }
             }
             parts.forEach { it.delete() }
-            parts = emptyList()
-            if (!isCompleteApk(partial)) {
+            if (partial.length() != total || !isCompleteApk(partial)) {
                 partial.delete()
                 return@withContext null
             }
@@ -2772,23 +2787,6 @@ class AndroidCantaPlatform(
         // 同一份文件不同下载源用不同的临时名：换源时不接着上一个源留下的半截续传。
         val stem = if (partSuffix.isEmpty()) fileName else "$fileName.$partSuffix"
         val partial = File(directory, "$stem.part")
-        // A process killed between the last byte and the rename leaves a whole APK under the
-        // partial's name; that is a finished download, not something to fetch again.
-        if (partial.isFile && isCompleteApk(partial)) {
-            val target = File(directory, fileName)
-            target.delete()
-            sidecarOf(target).delete()
-            updateUrlMarker(target).delete()
-            val landed = settle(partial, target)
-            deleteStaleUpdateApks(directory, landed)
-            deleteSegmentFiles(directory, fileName)
-            recordHash(landed)
-            cacheIdentity?.let { markUpdateIdentity(landed, it) }
-            val length = landed.length()
-            onProgress(length, length)
-            LogUtils.i(LogUtils.UPDATE_TAG, "续传完成：${landed.absolutePath}")
-            return@withContext UpdateDownload.Done(landed.absolutePath, length)
-        }
         LogUtils.i(LogUtils.UPDATE_TAG, "开始下载 $url → $fileName（已有 ${partial.length()} 字节）")
         val client = newDownloadClient()
         var failure = UpdateDownloadFailure.UNKNOWN
@@ -2895,6 +2893,7 @@ class AndroidCantaPlatform(
         val have = if (partial.isFile) partial.length() else 0L
         return client.prepareGet(url) {
             header(HttpHeaders.UserAgent, "Canta-Android")
+            header(HttpHeaders.AcceptEncoding, "identity")
             if (have > 0) header(HttpHeaders.Range, "bytes=$have-")
         }.execute { response ->
             val status = response.status
@@ -2916,53 +2915,79 @@ class AndroidCantaPlatform(
                         status.value == 408 || status.value == 429,
                 )
             }
-            // 0 or less: no announced size, so the page shows movement, not a percentage.
-            val announced = response.contentLength() ?: -1L
-            // Where the server says this segment starts. A proxy is free to answer a range from an
-            // offset nobody asked for, so the number is checked; a server that omits the header is
-            // taken at its word.
-            val rangeStart = response.headers[HttpHeaders.ContentRange]
-                ?.substringAfter("bytes ", "")
-                ?.substringBefore('-')
-                ?.trim()
-                ?.toLongOrNull()
-            val resumed = have > 0 && status.value == HTTP_PARTIAL_CONTENT &&
-                (rangeStart == null || rangeStart == have)
-            // A 206 announces what is left, not the size of the file: the page wants the whole count.
-            val total = when {
-                announced <= 0 -> -1L
-                resumed -> have + announced
-                else -> announced
-            }
-            val channel = response.bodyAsChannel()
-            val buffer = ByteArray(DOWNLOAD_CHUNK_BYTES)
-            var received = if (resumed) have else 0L
-            var reported = -1L
-            var lastReportAt = 0L
-            FileOutputStream(partial, resumed).use { out ->
-                // Say where the transfer starts before the first byte: after a retry the page keeps
-                // the percentage it had instead of falling back to a spinner.
-                onProgress(received, total)
-                while (true) {
-                    coroutineContext.ensureActive()
-                    val read = channel.readAvailable(buffer, 0, buffer.size)
-                    if (read == -1) break
-                    if (read == 0) continue
-                    out.write(buffer, 0, read)
-                    received += read
-                    // Report once per percent of an announced size, and once per chunk when there
-                    // is no size to divide by; a per-byte callback is just churn.
-                    val step = if (total > 0) (received * 100) / total else received / DOWNLOAD_CHUNK_BYTES
-                    val now = if (heartbeat) android.os.SystemClock.elapsedRealtime() else 0L
-                    if (step != reported || (heartbeat && now - lastReportAt >= 250L)) {
-                        reported = step
-                        lastReportAt = now
-                        onProgress(received, total)
-                    }
+            var discardPartial = false
+            try {
+                val lengthHeader = response.headers[HttpHeaders.ContentLength]
+                val announced = lengthHeader?.trim()?.takeIf { value ->
+                    value.isNotEmpty() && value.all { it in '0'..'9' }
+                }?.toLongOrNull()
+                if (lengthHeader != null && announced == null) {
+                    discardPartial = true
+                    throw DownloadFailure(UpdateDownloadFailure.NETWORK, "下载响应的 Content-Length 无效")
                 }
-                out.flush()
+                val range = if (status.value == HTTP_PARTIAL_CONTENT) {
+                    HttpContentRange.parse(response.headers[HttpHeaders.ContentRange])
+                } else {
+                    null
+                }
+                if (status.value == HTTP_PARTIAL_CONTENT &&
+                    range?.matchesRequest(requestedStart = have, contentLength = announced) != true
+                ) {
+                    discardPartial = true
+                    throw DownloadFailure(UpdateDownloadFailure.NETWORK, "下载响应的 Content-Range 与请求不匹配")
+                }
+                val resumed = have > 0L && range != null
+                val expectedBodyBytes = range?.length ?: announced
+                val total = range?.total ?: announced ?: -1L
+                val channel = response.bodyAsChannel()
+                val buffer = ByteArray(DOWNLOAD_CHUNK_BYTES)
+                var received = if (resumed) have else 0L
+                var responseBytes = 0L
+                var reported = -1L
+                var lastReportAt = 0L
+                FileOutputStream(partial, resumed).use { out ->
+                    // Keep completion for the caller after EOF, exact lengths and APK validation.
+                    onProgress(if (total > 0L) minOf(received, total - 1L) else received, total)
+                    while (true) {
+                        coroutineContext.ensureActive()
+                        val read = channel.readAvailable(buffer, 0, buffer.size)
+                        if (read == -1) break
+                        if (read == 0) continue
+                        if (expectedBodyBytes != null && read.toLong() > expectedBodyBytes - responseBytes) {
+                            discardPartial = true
+                            throw DownloadFailure(UpdateDownloadFailure.NETWORK, "下载响应体超出了声明长度")
+                        }
+                        out.write(buffer, 0, read)
+                        responseBytes += read
+                        received += read
+                        val progress = if (total > 0L) minOf(received, total - 1L) else received
+                        // Report once per percent, with periodic byte updates for the download UI.
+                        val step = if (total > 0L) (progress * 100L) / total else progress / DOWNLOAD_CHUNK_BYTES
+                        val now = if (heartbeat) android.os.SystemClock.elapsedRealtime() else 0L
+                        if (step != reported || (heartbeat && now - lastReportAt >= 250L)) {
+                            reported = step
+                            lastReportAt = now
+                            onProgress(progress, total)
+                        }
+                    }
+                    out.flush()
+                }
+                if (expectedBodyBytes != null && responseBytes != expectedBodyBytes) {
+                    throw DownloadFailure(
+                        UpdateDownloadFailure.NETWORK,
+                        "下载响应提前结束（$responseBytes/$expectedBodyBytes 字节）",
+                    )
+                }
+                if (total >= 0L && received != total) {
+                    throw DownloadFailure(
+                        UpdateDownloadFailure.NETWORK,
+                        "下载尚未到达文件末尾（$received/$total 字节）",
+                    )
+                }
+                received
+            } finally {
+                if (discardPartial) partial.delete()
             }
-            received
         }
     }
 
