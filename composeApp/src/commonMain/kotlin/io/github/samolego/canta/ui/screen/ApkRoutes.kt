@@ -116,7 +116,11 @@ internal class ApkRouteQueue(urls: List<String>, manualOrder: List<String> = url
     private val manualUrls = manualOrder.distinct()
 
     fun next(): ApkRouteAttempt? {
-        pending.removeFirstOrNull()?.let { return ApkRouteAttempt(it, pending.isNotEmpty()) }
+        // A previously skipped source is still an alternative to the last new source.
+        // Keep the first pass bounded before giving skipped sources their full retry.
+        pending.removeFirstOrNull()?.let {
+            return ApkRouteAttempt(it, pending.isNotEmpty() || fallback.isNotEmpty())
+        }
         return fallback.removeFirstOrNull()?.let { ApkRouteAttempt(it, autoSwitch = false) }
     }
 
