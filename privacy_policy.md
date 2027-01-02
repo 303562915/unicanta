@@ -50,9 +50,8 @@ Aggregate package scores and available ROM-specific score snapshots are public. 
 
 You can disable package analytics at any time in Settings. Disabling it also deletes any locally queued data that has not been sent yet.
 
-The protocol this feature uses is documented in this repository, and a standalone implementation of
-it is published under [`server/node/`](server/node). The current Cloudflare implementation and D1
-migrations are published under [`edge/`](edge/).
+The current telemetry protocol implementation and D1 migrations are published under
+[`edge/`](edge/).
 
 ### Diagnostics and crash reports
 Updater and tool-operation reports can be sent independently of the package-analytics switch. They can include app/platform/OS versions, stage, outcome, error details, timing/progress and device information such as brand, ROM, SDK, model and codename. Tool reports can also contain configuration paths, diagnostic output and operation counts.

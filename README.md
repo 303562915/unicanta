@@ -19,13 +19,13 @@ internal codename **unicanta**.
 Upstream Canta is "pick an app → hit the trash icon → uninstall". This fork fills in what
 happens **before and after** that: know what you are about to remove (device rules +
 community plans), notice when a removal went wrong (rescue signal + batch guard),
-and run **without upstream's servers** (self-hosted telemetry, fully offline capable).
+and run **without upstream's servers** (this project's Cloudflare service handles optional telemetry and community features).
 
 | Area | Upstream | This fork |
 |---|---|---|
 | UI language | mostly English | full Chinese translation, Chinese app name and settings |
 | Application id | `io.github.samolego.canta` | `io.github.a303562915.unicanta` |
-| Telemetry backend | upstream server | Cloudflare Workers + D1; standalone `server/node` reference |
+| Telemetry backend | upstream server | Cloudflare Workers + D1 |
 | Uninstall advice | generic debloat list | safety rules keyed by **brand / model / ROM version** |
 | Rescue signal | none | new `restored` event (same build, reinstalled = manual rescue), scored separately |
 | Batch uninstall | runs directly | warning before large batches, names packages added since the last batch |
@@ -49,10 +49,6 @@ service. The Worker source and D1 migrations are published under [`edge/`](edge/
 
 ROM-specific scores also use the public offline snapshots. The client has no legacy database
 endpoint or API-key build setting. Builds and validation run in GitHub Actions.
-
-[`server/node/`](server/node/) remains a standalone SQLite implementation of the original
-telemetry protocol. It is a reference for separate deployments; the current app uses the
-Cloudflare routes above.
 
 **Proof of work matches the client's `util/Pow.kt`**, so the server never has to trust a client:
 
@@ -127,7 +123,7 @@ migrations are maintained under [`edge/`](edge/).
 
 - own `applicationId`, R8 enabled for release with the missing keep rules added;
 - a timeout on the Gradle wrapper download so CI cannot hang on the distribution fetch;
-- `pull_request_build.yml` checks the shared tests, Android APK, desktop and WASM builds for PRs;
+- `pull_request_build.yml` checks shared JVM tests and the Android APK build for PRs;
 - `build.yml` checks merged changes on `master`, and `development-release.yml` publishes the
   rolling development APK. The workflow inventory is documented in [`AGENTS.md`](AGENTS.md#2-工作流清单唯一的构建入口).
 
@@ -159,7 +155,7 @@ executable on purpose — every build runs in GitHub Actions:
 - `release.yml` — signed release + checksums + attestation, on a `v*` tag or manual dispatch
 - `development-release.yml` — the rolling signed `dev` pre-release
 
-Modules: `composeApp` / `androidApp` / `desktopApp` / `webApp` / `packages` / `helper` /
+Modules: `composeApp` / `androidApp` / `webApp` / `packages` / `helper` /
 `hiddenApiStubs` (see `settings.gradle.kts`).
 
 ## Verification
@@ -176,12 +172,17 @@ telemetry and community features.
 
 ## Layout
 
+Current official builds and releases target Android (`androidApp/`) only. `webApp/` retains
+the historical Kotlin/Wasm browser UI source, which uses WebUSB and ADB to manage a
+USB-connected Android device. This browser implementation is not currently maintained or
+released. The APK download page and public data snapshots live under `site/`.
+
 | Path | Contents |
 |---|---|
 | `composeApp/` | shared UI and business logic (Compose Multiplatform) |
 | `androidApp/` | Android shell, manifest, icons |
-| `desktopApp/` `webApp/` | desktop and web shells |
-| `server/node/` | single-file self-hosted backend plus e2e test |
+| `webApp/` | historical Kotlin/Wasm browser source; not currently maintained or released |
+| `edge/` `edge-pages/` | Cloudflare Worker, D1 API and Pages routes |
 | `docs/` | VitePress documentation site |
 | `packages/` | platform helper packages |
 
