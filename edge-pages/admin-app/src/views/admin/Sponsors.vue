@@ -27,6 +27,7 @@ const entryActions: AdminRowAction[] = [
     { key: 'note', label: '备注', type: 'textarea' }, { key: 'anonymous', label: '匿名', type: 'switch' }, { key: 'hidden', label: '隐藏', type: 'switch' },
   ] },
   { label: (row) => row.hidden ? '显示' : '隐藏', action: 'sponsor-entry-update', payload: (row) => ({ id: row.id, hidden: !row.hidden }), confirm: (row) => row.hidden ? '确认在赞助榜显示该条目？' : '确认隐藏该赞助榜条目？' },
+  { label: '删除', action: 'sponsor-entry-delete', dangerous: true, payload: (row) => ({ id: row.id }), confirm: (row) => `确认删除 ${String(row.name || row.owner || '该条目')} 的赞助榜条目？` },
 ];
 const views: AdminViewSpec[] = [
   { label: '赞助申报', action: 'sponsor-claims-v2', detailAction: 'sponsor-claim-detail', statusOptions: claimStatus, rowActions: claimActions },
