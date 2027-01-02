@@ -4809,7 +4809,93 @@
     }
    ],
    "promo": null,
-   "signupUrl": ""
-  }
+    "signupUrl": ""
+   },
+   {
+    "name": "好好云",
+    "slug": "niceh",
+    "trafficGb": 100,
+    "speed": "",
+    "devices": "3 台",
+    "price": 13,
+    "period": "month",
+    "icon": "",
+    "plans": [
+     {
+      "name": "🥉【入门】红烧肉",
+      "trafficGb": 100,
+      "speed": "",
+      "devices": "3 台",
+      "price": 13,
+      "period": "month"
+     },
+     {
+      "name": "💎【特殊】新疆特殊套餐",
+      "trafficGb": 100,
+      "speed": "",
+      "devices": "5 台",
+      "price": 26,
+      "period": "month"
+     },
+     {
+      "name": "🥈【进阶】全羊宴",
+      "trafficGb": 150,
+      "speed": "",
+      "devices": "5 台",
+      "price": 19,
+      "period": "month"
+     },
+     {
+      "name": "🥇【高阶】满汉全席",
+      "trafficGb": 100,
+      "speed": "",
+      "devices": "10 台",
+      "price": 33,
+      "period": "month"
+     },
+     {
+      "name": "🏆【豪华】神仙盛宴",
+      "trafficGb": 999,
+      "speed": "",
+      "devices": "",
+      "price": 94,
+      "period": "month"
+     },
+     {
+      "name": "🥉【入门】【不限时】糖醋里脊",
+      "trafficGb": 100,
+      "speed": "",
+      "devices": "5 台",
+      "price": 33,
+      "period": "once"
+     },
+     {
+      "name": "🥈【进阶】【不限时】海天盛宴",
+      "trafficGb": 1000,
+      "speed": "",
+      "devices": "10 台",
+      "price": 168,
+      "period": "once"
+     },
+     {
+      "name": "🏆【豪华】【不限时】琼浆玉露",
+      "trafficGb": 3000,
+      "speed": "",
+      "devices": "",
+      "price": 375,
+      "period": "once"
+     },
+     {
+      "name": "🌡️专线定制-买前沟通",
+      "trafficGb": 0,
+      "speed": "",
+      "devices": "",
+      "price": 450,
+      "period": "unknown"
+     }
+    ],
+    "promo": null,
+    "signupUrl": "https://nicehcloud.com/register?code=OykDrTsS"
+   }
  ]
 }
