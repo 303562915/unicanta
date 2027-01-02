@@ -10,6 +10,7 @@ class HaokaCarrierLogoTest {
         assertEquals(HaokaCarrier.MOBILE, haokaCarrierOf("移动"))
         assertEquals(HaokaCarrier.MOBILE, haokaCarrierOf("中国移动"))
         assertEquals(HaokaCarrier.MOBILE, haokaCarrierOf("CMCC"))
+        assertEquals(HaokaCarrier.MOBILE, haokaCarrierOf("China Mobile"))
         assertEquals(HaokaCarrier.UNICOM, haokaCarrierOf("联通"))
         assertEquals(HaokaCarrier.UNICOM, haokaCarrierOf("China Unicom"))
         assertEquals(HaokaCarrier.TELECOM, haokaCarrierOf("电信"))

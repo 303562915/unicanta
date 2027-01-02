@@ -23,7 +23,7 @@ internal enum class HaokaCarrier(val operatorFilter: String) {
 
 /** Provider values vary between short Chinese labels and full API names. */
 internal fun haokaCarrierOf(operator: String): HaokaCarrier? = when {
-    operator.contains("移动") || operator.contains("CMCC", ignoreCase = true) -> HaokaCarrier.MOBILE
+    operator.contains("移动") || operator.contains("MOBILE", ignoreCase = true) || operator.contains("CMCC", ignoreCase = true) -> HaokaCarrier.MOBILE
     operator.contains("联通") || operator.contains("UNICOM", ignoreCase = true) -> HaokaCarrier.UNICOM
     operator.contains("电信") || operator.contains("TELECOM", ignoreCase = true) -> HaokaCarrier.TELECOM
     operator.contains("广电") || operator.contains("CBN", ignoreCase = true) -> HaokaCarrier.BROADCAST
