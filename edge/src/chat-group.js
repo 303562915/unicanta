@@ -108,6 +108,26 @@ async function isMember(env, conversationId, member) {
   return Boolean(row?.ok);
 }
 
+// Match the source precedence used by crowd_airports_visible, including a local row whose
+// group_id is still supplied by its snapshot. A group may be shared by several projects.
+function crowdGroupReferencesSql(conversation) {
+  return `SELECT c.id FROM crowd_airports c
+    LEFT JOIN crowd_airports_snapshot s ON s.id = c.id
+    WHERE coalesce(c.group_id, s.group_id) = CAST(${conversation} AS TEXT)
+    UNION ALL
+    SELECT s.id FROM crowd_airports_snapshot s
+    WHERE s.group_id = CAST(${conversation} AS TEXT)
+      AND NOT EXISTS (SELECT 1 FROM crowd_airports c WHERE c.id = s.id)`;
+}
+
+function crowdGroupOpenSql(conversation) {
+  // The public view exists before and after the archive migration. Keep this check in the
+  // mutation itself so an archive between the initial read and the write cannot admit a member.
+  // A view/database error must fail the operation rather than retry an unguarded write.
+  return `(NOT EXISTS (${crowdGroupReferencesSql(conversation)})
+    OR EXISTS (SELECT 1 FROM crowd_airports_visible WHERE group_id = CAST(${conversation} AS TEXT)))`;
+}
+
 async function allocateId(env, column) {
   const row = await env.DB.prepare(
     `UPDATE chat_id_seq SET ${column} = ${column} + 1 WHERE singleton = 1 RETURNING ${column} - 1 AS id`,
@@ -214,7 +234,9 @@ async function groupAddMembers(env, me, payload) {
     for (const member of newMembers) {
       statements.push(env.DB.prepare(
         `INSERT INTO conversation_members (conversation_id, member, member_name, joined_at, last_read_at, pinned_at, muted, nickname, folded, typing_at)
-         VALUES (?1, ?2, ?3, ?4, ?4, NULL, 0, '', 0, NULL) ON CONFLICT(conversation_id, member) DO UPDATE SET member_name = excluded.member_name`,
+         SELECT ?1, ?2, ?3, ?4, ?4, NULL, 0, '', 0, NULL
+          WHERE ${crowdGroupOpenSql("?1")}
+         ON CONFLICT(conversation_id, member) DO UPDATE SET member_name = excluded.member_name`,
       ).bind(conversationId, member, await socialName(env, member), at));
     }
     await env.DB.batch(statements);
@@ -365,6 +387,18 @@ async function ownerSetColumn(env, me, payload, column, value) {
 // conversation_leave
 // ---------------------------------------------------------------------------------------------
 
+async function crowdStillReferencesGroup(env, conversationId) {
+  try {
+    const row = await env.DB.prepare(
+      `SELECT 1 AS ok FROM (${crowdGroupReferencesSql("?1")}) LIMIT 1`,
+    ).bind(String(conversationId)).first();
+    return Boolean(row?.ok);
+  } catch {
+    // An unavailable reference lookup is not evidence that deleting chat history is safe.
+    return true;
+  }
+}
+
 async function conversationLeave(env, me, payload) {
   const conversationId = toId(payload.conversation);
   if (conversationId === null) return jsonResponse(false, 200);
@@ -381,10 +415,7 @@ async function conversationLeave(env, me, payload) {
   ).bind(conversationId).first();
   if ((Number(remaining?.n ?? 0) || 0) === 0) {
     // 众筹仍引用这个群号：只退出本人，保留空群、设置和历史消息。
-    const crowd = await env.DB.prepare(
-      'SELECT 1 AS ok FROM crowd_airports_visible WHERE group_id = ?1 LIMIT 1',
-    ).bind(String(conversationId)).first();
-    if (crowd?.ok) return jsonResponse(true, 200);
+    if (await crowdStillReferencesGroup(env, conversationId)) return jsonResponse(true, 200);
     await env.DB.batch([
       env.DB.prepare("DELETE FROM message_hidden WHERE message_id IN (SELECT id FROM messages WHERE conversation_id = ?1)").bind(conversationId),
       env.DB.prepare("DELETE FROM messages WHERE conversation_id = ?1").bind(conversationId),
@@ -412,9 +443,9 @@ async function groupInviteCreate(env, me, payload) {
       WHERE c.id = ?1 AND c.kind = 'group' AND k.member = ?2 LIMIT 1`,
   ).bind(conversationId, me).first();
   if (!member?.ok) return jsonResponse(null, 200);
-
   const existing = await env.DB.prepare(
-    "SELECT invite_code FROM conversations WHERE id = ?1 AND coalesce(invite_code, '') <> '' LIMIT 1",
+    `SELECT invite_code FROM conversations WHERE id = ?1 AND coalesce(invite_code, '') <> ''
+       AND ${crowdGroupOpenSql("?1")} LIMIT 1`,
   ).bind(conversationId).first();
   if (existing?.invite_code) return jsonResponse(String(existing.invite_code), 200);
 
@@ -422,16 +453,19 @@ async function groupInviteCreate(env, me, payload) {
     const code = crypto.randomUUID().replace(/-/g, "").slice(0, INVITE_CODE_LENGTH);
     try {
       const result = await env.DB.prepare(
-        "UPDATE conversations SET invite_code = ?1 WHERE id = ?2 AND coalesce(invite_code, '') = ''",
+        `UPDATE conversations SET invite_code = ?1 WHERE id = ?2 AND coalesce(invite_code, '') = ''
+           AND ${crowdGroupOpenSql("?2")}`,
       ).bind(code, conversationId).run();
       if (Number(result?.meta?.changes ?? 0) > 0) return jsonResponse(code, 200);
       // 已经有别人抢先写进去了，读回来就是。
       const row = await env.DB.prepare(
-        "SELECT invite_code FROM conversations WHERE id = ?1 LIMIT 1",
+        `SELECT invite_code FROM conversations WHERE id = ?1
+           AND ${crowdGroupOpenSql("?1")} LIMIT 1`,
       ).bind(conversationId).first();
       return jsonResponse(row?.invite_code ? String(row.invite_code) : null, 200);
     } catch (error) {
-      // 唯一索引撞了：再抽一次。
+      // 只有邀请码的唯一索引冲突才重抽；故障不能降级成无门禁的写入。
+      if (!/UNIQUE constraint failed: conversations\.invite_code/i.test(String(error?.message ?? error))) throw error;
       if (attempt === INVITE_CODE_TRIES - 1) return jsonResponse(null, 200);
     }
   }
@@ -454,8 +488,7 @@ async function groupInviteJoin(env, me, payload) {
     "SELECT 1 AS ok FROM conversation_members WHERE conversation_id = ?1 AND member = ?2 LIMIT 1",
   ).bind(conversationId, me).first();
   if (already?.ok) return jsonResponse(conversationId, 200);
-
-  // 官方群入群条件：积分满 50（签到 5 天）+ 成员上限 1000。
+  // 官方群入群条件：积分满 30（签到 3 天）+ 成员上限 1000。
   if (OFFICIAL_GROUP_IDS.has(conversationId)) {
     const members = await env.DB.prepare(
       "SELECT coalesce(n, 0) AS n FROM conversation_member_counts WHERE conversation_id = ?1",
@@ -476,12 +509,15 @@ async function groupInviteJoin(env, me, payload) {
 
   // 已经在群里就当作成功：点两次链接不该报错。
   const at = canonicalUtc(Date.now());
-  await env.DB.prepare(
+  const result = await env.DB.prepare(
     `INSERT INTO conversation_members (conversation_id, member, member_name, joined_at, last_read_at, pinned_at, muted, nickname, folded, typing_at)
-     VALUES (?1, ?2, ?3, ?4, ?4, NULL, 0, '', 0, NULL) ON CONFLICT(conversation_id, member) DO NOTHING`,
+     SELECT ?1, ?2, ?3, ?4, ?4, NULL, 0, '', 0, NULL
+      WHERE ${crowdGroupOpenSql("?1")}
+     ON CONFLICT(conversation_id, member) DO NOTHING`,
   ).bind(conversationId, me, await socialName(env, me), at).run();
 
-  return jsonResponse(conversationId, 200);
+  const joined = Number(result?.meta?.changes ?? 0) > 0 || await isMember(env, conversationId, me);
+  return jsonResponse(joined ? conversationId : null, 200);
 }
 
 // ---------------------------------------------------------------------------------------------

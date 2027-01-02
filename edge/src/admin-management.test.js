@@ -120,6 +120,233 @@ function seedUser(env, id = "10001", name = "Alice") {
   );
 }
 
+describe("admin management — 机场众筹", () => {
+  const crowdId = "1798788737114236";
+  const airportToken = "crowd-airport-token-123456";
+  const archiveReason = "清理测试项目，保留认筹历史";
+  const editPayload = {
+    id: crowdId, name: "Managed crowd", url: "https://airport.example/signup", share: "¥6 / 人 / 月",
+    summary: "管理页测试", target: 8, status: "open", period: "month", total_price: 48, details: "保留认筹",
+  };
+
+  function seedCrowd(env, source = "local") {
+    env.DB.run(
+      `INSERT INTO crowd_airports_snapshot
+         (id, source_id_order, name, url, summary, share, author, author_id, target, status,
+          created_at, updated_at, period, total_price, details, group_id, joined, snapshot_generation)
+       VALUES (?, ?, 'Snapshot crowd', 'https://snapshot.example/signup', '原始简介', '原始人均',
+               'Alice', '40785', 4, 'funded', ?, ?, 'month', 30, '原始说明', '138', 2, 'g1')`,
+      crowdId, crowdId.padStart(128, "0"), S, S,
+    );
+    if (source === "local") {
+      env.DB.run(
+        `INSERT INTO crowd_airports
+           (id, name, url, summary, share, author, author_id, target, status,
+            created_at, updated_at, period, total_price, details, group_id)
+         VALUES (?, 'Local crowd', 'https://local.example/signup', '本地简介', '本地人均',
+                 'Alice', '40785', 4, 'funded', ?, ?, 'month', 30, '本地说明', '138')`,
+        crowdId, S, S,
+      );
+    }
+    // 快照已有 2 人；基线认筹不重复计入，两条新认筹使最终人数为 4。
+    for (const [owner, baseline] of [["40785", 1], ["40786", 0], ["40787", 0]]) {
+      env.DB.run(
+        "INSERT INTO crowd_airport_pledges (crowd_id, owner, created_at, baseline_present) VALUES (?, ?, ?, ?)",
+        crowdId, owner, S, baseline,
+      );
+    }
+  }
+
+  function originalStorage(env) {
+    return {
+      snapshot: env.DB.get("SELECT * FROM crowd_airports_snapshot WHERE id = ?", crowdId),
+      local: env.DB.get("SELECT * FROM crowd_airports WHERE id = ?", crowdId),
+      pledges: env.DB.db.prepare("SELECT * FROM crowd_airport_pledges WHERE crowd_id = ? ORDER BY owner").all(crowdId),
+      pledgeStats: env.DB.get("SELECT * FROM crowd_pledge_stats WHERE crowd_id = ?", crowdId),
+    };
+  }
+
+  async function listCrowd(env, body = {}, token = airportToken) {
+    return authed(env, "crowd-airports-v2", { q: crowdId, archived: "all", limit: 20, ...body }, token);
+  }
+
+  it("readonly、content、system 和 sponsor 可读，但三个众筹写动作均为 403", async () => {
+    const env = makeEnv();
+    seedCrowd(env);
+    const before = originalStorage(env);
+    for (const role of ["readonly", "content", "system", "sponsor"]) {
+      const token = `crowd-${role}-token-123456`;
+      seedCredential(env, token, role);
+      const listed = await listCrowd(env, {}, token);
+      expect(listed.status, role).toBe(200);
+      expect(listed.json.items).toHaveLength(1);
+      expect(listed.json.items[0]).toMatchObject({ id: crowdId, joined: 4, target: 4, status: "funded", archived: false });
+
+      for (const [action, body] of [
+        ["crowd-airport-save", editPayload],
+        ["crowd-airport-archive", { id: crowdId, reason: archiveReason }],
+        ["crowd-airport-restore", { id: crowdId }],
+      ]) {
+        const denied = await authed(env, action, body, token);
+        expect(denied.status, `${role}: ${action}`).toBe(403);
+        expect(denied.json).toMatchObject({ error: "forbidden" });
+      }
+    }
+    expect(originalStorage(env)).toEqual(before);
+    expect(env.DB.get("SELECT * FROM crowd_airport_admin_overrides WHERE crowd_id = ?", crowdId)).toBeNull();
+    expect(env.DB.get("SELECT * FROM crowd_airport_admin_archive WHERE crowd_id = ?", crowdId)).toBeNull();
+  });
+
+  it.each(["snapshot", "local"])("airport 可编辑、归档和恢复 %s 项目，返回归档元数据并写审计，保留原表、真实认筹与群号", async (source) => {
+    const env = makeEnv();
+    seedCrowd(env, source);
+    const airportHash = seedCredential(env, airportToken, "airport");
+    const actor = `admin:airport:${airportHash.slice(0, 8)}`;
+    const before = originalStorage(env);
+    expect(before.pledges).toHaveLength(3);
+    expect((await listCrowd(env)).json.items[0]).toMatchObject({
+      joined: 4, group_id: "138", archived: false, archive_reason: "", archived_at: "",
+    });
+
+    const edited = await authed(env, "crowd-airport-save", editPayload, airportToken);
+    expect(edited.status).toBe(200);
+    expect(edited.json).toMatchObject({ ok: true, id: crowdId });
+    const saved = await listCrowd(env);
+    expect(saved.status).toBe(200);
+    expect(saved.json.items[0]).toMatchObject({ ...editPayload, joined: 4, group_id: "138", archived: false });
+    expect(originalStorage(env)).toEqual(before);
+
+    const archived = await authed(env, "crowd-airport-archive", { id: crowdId, reason: `  ${archiveReason}  ` }, airportToken);
+    expect(archived.status).toBe(200);
+    expect(archived.json).toMatchObject({ ok: true, id: crowdId, archived: true });
+    const archiveRecord = env.DB.get("SELECT * FROM crowd_airport_admin_archive WHERE crowd_id = ?", crowdId);
+    expect(archiveRecord).toMatchObject({ crowd_id: crowdId, archived: 1, reason: archiveReason, actor });
+    expect(archiveRecord.updated_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/);
+    expect(Number.isFinite(Date.parse(archiveRecord.updated_at))).toBe(true);
+    const active = await listCrowd(env, { archived: "active" });
+    expect(active.status).toBe(200);
+    expect(active.json).toMatchObject({ total: 0, items: [] });
+    const archivedList = await listCrowd(env, { archived: "archived" });
+    expect(archivedList.status).toBe(200);
+    expect(archivedList.json.items[0]).toMatchObject({
+      archived: true, archive_reason: archiveReason, archived_at: archiveRecord.updated_at, joined: 4, group_id: "138",
+    });
+    expect(env.DB.get("SELECT id FROM crowd_airports_visible WHERE id = ?", crowdId)).toBeNull();
+    expect(originalStorage(env)).toEqual(before);
+
+    // 恢复理由允许省略，归档元数据仍由归档表保留更新时间。
+    const restored = await authed(env, "crowd-airport-restore", { id: crowdId }, airportToken);
+    expect(restored.status).toBe(200);
+    expect(restored.json).toMatchObject({ ok: true, id: crowdId, archived: false });
+    const restoredRecord = env.DB.get("SELECT * FROM crowd_airport_admin_archive WHERE crowd_id = ?", crowdId);
+    expect(restoredRecord).toMatchObject({ archived: 0, reason: "", actor });
+    const restoredList = await listCrowd(env, { archived: "active" });
+    expect(restoredList.status).toBe(200);
+    expect(restoredList.json.items[0]).toMatchObject({
+      ...editPayload, joined: 4, group_id: "138", archived: false, archive_reason: "", archived_at: restoredRecord.updated_at,
+    });
+    expect(env.DB.get("SELECT joined, group_id FROM crowd_airports_visible WHERE id = ?", crowdId))
+      .toMatchObject({ joined: 4, group_id: "138" });
+    expect(originalStorage(env)).toEqual(before);
+
+    const audit = env.DB.db.prepare("SELECT * FROM admin_audit_events WHERE domain = 'crowd-airports' AND target_id = ? ORDER BY id").all(crowdId);
+    expect(audit.map((event) => event.action)).toEqual(["crowd-airport-update", "crowd-airport-archive", "crowd-airport-restore"]);
+    for (const event of audit) expect(event).toMatchObject({ role: "airport", actor, result: "ok", target_id: crowdId });
+    expect(JSON.parse(audit[0].before_json)).toMatchObject({
+      name: before.local?.name ?? before.snapshot.name, target: 4, status: "funded", group_id: "138",
+    });
+    expect(JSON.parse(audit[0].after_json)).toMatchObject({ id: crowdId, name: editPayload.name, target: 8, status: "open" });
+    expect(audit[1].reason).toBe(archiveReason);
+    expect(JSON.parse(audit[1].before_json)).toMatchObject({ joined: 4, target: 8, archived: false });
+    expect(JSON.parse(audit[1].after_json)).toEqual({ archived: true, reason: archiveReason });
+    expect(JSON.parse(audit[2].before_json)).toMatchObject({ joined: 4, archived: true });
+    expect(JSON.parse(audit[2].after_json)).toEqual({ archived: false, reason: "" });
+    expect(env.DB.get("SELECT count(*) AS n FROM admin_audit_log WHERE domain = 'crowd-airports' AND target_id = ?", crowdId).n).toBe(3);
+  });
+
+  it.each(["snapshot", "local"])("%s 项目可清空可选字段、调高目标并重新开放，同时尊重管理状态", async (source) => {
+    const env = makeEnv();
+    seedCrowd(env, source);
+    seedCredential(env, airportToken, "airport");
+    const before = originalStorage(env);
+    const cleared = { ...editPayload, url: "", share: "", summary: "", period: "", total_price: null, details: "" };
+    const saved = await authed(env, "crowd-airport-save", cleared, airportToken);
+    expect(saved.status).toBe(200);
+    const listed = await listCrowd(env);
+    expect(listed.status).toBe(200);
+    expect(listed.json.items[0]).toMatchObject({ ...cleared, joined: 4, group_id: "138", archived: false });
+    expect(env.DB.get("SELECT * FROM crowd_airport_admin_overrides WHERE crowd_id = ?", crowdId))
+      .toMatchObject({ period: "", total_price: null, details: "", target: 8, status: "open" });
+
+    for (const nextStatus of ["funded", "closed", "open"]) {
+      expect((await authed(env, "crowd-airport-save", { ...cleared, status: nextStatus }, airportToken)).status).toBe(200);
+      expect((await listCrowd(env, { status: nextStatus })).json.items[0]).toMatchObject({ status: nextStatus, target: 8, joined: 4 });
+    }
+    expect((await authed(env, "crowd-airport-save", { ...cleared, target: 4 }, airportToken)).status).toBe(200);
+    expect((await listCrowd(env)).json.items[0]).toMatchObject({ status: "funded", target: 4, joined: 4 });
+    expect((await authed(env, "crowd-airport-save", cleared, airportToken)).status).toBe(200);
+    expect(env.DB.get("SELECT target, status, joined FROM crowd_airports_visible WHERE id = ?", crowdId))
+      .toMatchObject({ target: 8, status: "open", joined: 4 });
+    expect(originalStorage(env)).toEqual(before);
+  });
+
+  it("拒绝无效筛选、项目字段和归档参数并返回 400，且不改变项目", async () => {
+    const env = makeEnv();
+    seedCrowd(env);
+    seedCredential(env, airportToken, "airport");
+    const before = originalStorage(env);
+    for (const [body, error] of [
+      [{ status: "unknown" }, "invalid_status"],
+      [{ archived: "unknown" }, "invalid_archived"],
+      [{ sort: "unknown" }, "invalid_sort"],
+    ]) {
+      const result = await listCrowd(env, body);
+      expect(result.status, error).toBe(400);
+      expect(result.json).toMatchObject({ error });
+    }
+    for (const [patch, error] of [
+      [{ id: "not-an-id" }, "invalid_id"],
+      [{ name: "   " }, "invalid_name"],
+      [{ name: "x".repeat(81) }, "invalid_name"],
+      [{ url: "javascript:alert(1)" }, "invalid_url"],
+      [{ url: "https://airport.example/a b" }, "invalid_url"],
+      [{ url: `https://${"x".repeat(400)}` }, "invalid_url"],
+      [{ share: "x".repeat(81) }, "invalid_text"],
+      [{ summary: "x".repeat(601) }, "invalid_text"],
+      [{ details: "x".repeat(2001) }, "invalid_text"],
+      [{ target: 0 }, "invalid_target"],
+      [{ target: 1000 }, "invalid_target"],
+      [{ target: 1.5 }, "invalid_target"],
+      [{ target: "NaN" }, "invalid_target"],
+      [{ status: "unknown" }, "invalid_status"],
+      [{ period: "weekly" }, "invalid_period"],
+      [{ total_price: -1 }, "invalid_total_price"],
+      [{ total_price: 100000001 }, "invalid_total_price"],
+      [{ total_price: "NaN" }, "invalid_total_price"],
+    ]) {
+      const result = await authed(env, "crowd-airport-save", { ...editPayload, ...patch }, airportToken);
+      expect(result.status, JSON.stringify(patch)).toBe(400);
+      expect(result.json).toMatchObject({ error });
+    }
+    for (const [action, body] of [
+      ["crowd-airport-archive", { id: "not-an-id", reason: archiveReason }],
+      ["crowd-airport-archive", { id: crowdId }],
+      ["crowd-airport-archive", { id: crowdId, reason: "   " }],
+      ["crowd-airport-archive", { id: crowdId, reason: "x".repeat(301) }],
+      ["crowd-airport-restore", { id: "not-an-id" }],
+      ["crowd-airport-restore", { id: crowdId, reason: "x".repeat(301) }],
+    ]) {
+      const result = await authed(env, action, body, airportToken);
+      expect(result.status, `${action}: ${JSON.stringify(body)}`).toBe(400);
+      expect(result.json).toMatchObject({ error: "invalid_input" });
+    }
+    expect(originalStorage(env)).toEqual(before);
+    expect(env.DB.get("SELECT * FROM crowd_airport_admin_overrides WHERE crowd_id = ?", crowdId)).toBeNull();
+    expect(env.DB.get("SELECT * FROM crowd_airport_admin_archive WHERE crowd_id = ?", crowdId)).toBeNull();
+    expect(env.DB.get("SELECT count(*) AS n FROM admin_audit_events WHERE domain = 'crowd-airports' AND target_id = ?", crowdId).n).toBe(0);
+  });
+});
+
 describe("admin management — 角色与授权", () => {
   it("按角色限制写操作，readonly 只读，吊销后 401", async () => {
     const env = makeEnv();

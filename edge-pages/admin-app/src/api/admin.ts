@@ -31,6 +31,7 @@ export type ContentItem = { id: string; title?: string; body?: string; author?: 
 export type AirportComment = { id: string; source: string; airport_id: string; airport_name?: string; airport_kind?: string; author?: string; author_id?: string; body?: string; created_at?: string; author_only?: boolean; hidden?: boolean };
 export type AirportReviewAirport = { id: string; name: string; kind: string; comment_count: number };
 export type AirportItem = { id: string; name: string; kind: string; url: string; subscribe_url?: string; summary?: string; author?: string; author_id?: string; approved?: boolean; detail_json?: string; has_subscription?: boolean; source?: string; created_at?: string; updated_at?: string; position?: number | null; agrees?: number; disagrees?: number; reason?: string; actor?: string; archived_at?: string };
+export type CrowdAirport = { id: string; name: string; url: string; summary: string; share: string; author: string; author_id: string; target: number; status: "open" | "funded" | "closed"; created_at: string; updated_at: string; period: string; total_price: number | null; details: string; group_id: string; joined: number; archived: boolean; archive_reason?: string; archived_at?: string };
 export type SponsorClaim = { id: string; owner?: string; claimed_amount?: number; confirmed_amount?: number; name?: string; anonymous?: boolean; status: string; created_at?: string; payment_time?: string; reviewed_at?: string };
 export type PageRequest = { q?: string; limit?: number; offset?: number; from?: string; to?: string; status?: string };
 export type PageResult<T> = { items: T[]; total: number; limit: number; offset: number; has_more: boolean };
@@ -113,6 +114,10 @@ export type AdminActionPayloads = {
   "ban-v2": { user_id: string | number; kinds?: string[]; reason: string };
   "unban-v2": { id: string | number; kind?: string; include_fingerprints?: boolean };
   "airports-v2": PageRequest & { kind?: string; approved?: string; has_subscription?: string; has_invite?: string; source?: string; sort?: string };
+  "crowd-airports-v2": PageRequest & { status?: string; archived?: string; sort?: string };
+  "crowd-airport-save": { id: string | number; name: string; url: string; share: string; summary: string; target: number; status: string; period: string; total_price: number | null; details: string };
+  "crowd-airport-archive": { id: string | number; reason: string };
+  "crowd-airport-restore": { id: string | number; reason?: string };
   "airports-archived": PageRequest;
   "airport-soft-delete": { id: string | number; reason: string };
   "airport-restore": { id: string | number; reason?: string };
